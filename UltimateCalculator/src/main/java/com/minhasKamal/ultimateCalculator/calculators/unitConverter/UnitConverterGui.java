@@ -95,7 +95,7 @@ public class UnitConverterGui extends JLabel {
 		for(int i=0; i<2; i++){
 			//Identification label
 			jlabelIdentifier[i]=new JLabel();
-			jlabelIdentifier[i].setBounds(18, 135+i*120, 40, 20);
+			jlabelIdentifier[i].setBounds(12, 134+i*120, 52, 24);
 			jlabelIdentifier[i].setFont(new Font("Vrinda", 1, 17));
 			
 			//combo boxes
@@ -118,7 +118,7 @@ public class UnitConverterGui extends JLabel {
 		jTFieldIO[1].setEditable(false);	//output is not editable
 		
 		//button
-		jButtonConvert.setBounds(173, 220, 90, 30);
+		jButtonConvert.setBounds(160, 220, 110, 30);
 		jButtonConvert.setText("Convert");
 		jButtonConvert.setBackground(new Color(194, 192, 191));
 		// End of Setting Bounds and Attributes 												#_______S_______#

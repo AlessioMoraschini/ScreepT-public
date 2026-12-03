@@ -58,15 +58,39 @@ public class CalculatorsLogicTest {
 			for (int from = 1; from <= 4; from++) {
 				for (int to = 1; to <= 4; to++) {
 					String src = Integer.toString(value, radix[from]).toUpperCase();
-					// the converter refuses long operands for the "wide" -> "narrow" conversions (see its length checks)
-					if ((from == 2 && to == 1 && src.length() >= 7) || (from == 3 && to == 1 && src.length() >= 6)
-							|| (from == 4 && to == 1 && src.length() >= 5) || (from == 4 && to == 2 && src.length() >= 10))
-						continue;
 					String expected = Integer.toString(value, radix[to]).toUpperCase();
 					assertEquals(src + " " + from + "->" + to, expected, b.conversion(from, to, src).toUpperCase());
 				}
 			}
 		}
+	}
+
+	@Test
+	public void baseConversionsKeepEveryDigit() {
+		BaseCalculatorOperation b = new BaseCalculatorOperation();
+		java.math.BigInteger big = new java.math.BigInteger("123456789012345678901234567890");
+		assertEquals(big.toString(2), b.conversion(3, 1, big.toString()));
+		assertEquals(big.toString(8), b.conversion(3, 2, big.toString()));
+		assertEquals(big.toString(16).toUpperCase(), b.conversion(3, 4, big.toString()));
+		assertEquals(big.toString(), b.conversion(4, 3, big.toString(16).toUpperCase()));
+		assertEquals(big.toString(), b.conversion(1, 3, big.toString(2)));
+		assertEquals("FF", b.conversion(3, 4, "255"));
+	}
+
+	@Test
+	public void baseArithmeticDoesNotOverflowAndRefusesDivisionByZero() {
+		BaseCalculatorOperation b = new BaseCalculatorOperation();
+		java.math.BigInteger nine = new java.math.BigInteger("9999999999999999999");
+		assertEquals(nine.multiply(nine).toString(), b.operation(3, nine.toString(), nine.toString(), "x"));
+		assertEquals(nine.add(nine).toString(), b.operation(3, nine.toString(), nine.toString(), "+"));
+		assertEquals("", b.operation(3, "5", "0", "/"));
+	}
+
+	@Test
+	public void unparsableBaseValuesStayUnchanged() {
+		BaseCalculatorOperation b = new BaseCalculatorOperation();
+		assertEquals("12.5", b.conversion(3, 1, "12.5"));
+		assertEquals("12.5", b.operation(3, "12.5", "1", "+"));
 	}
 
 	@Test

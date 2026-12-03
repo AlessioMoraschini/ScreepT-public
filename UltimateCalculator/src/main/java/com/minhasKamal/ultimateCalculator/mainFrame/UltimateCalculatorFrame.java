@@ -29,6 +29,7 @@ import javax.swing.UIManager;
 
 import com.minhasKamal.ultimateCalculator.calculators.advancedCalculator.AdvancedCalculator;
 import com.minhasKamal.ultimateCalculator.calculators.baseCalculator.BaseCalculator;
+import com.minhasKamal.ultimateCalculator.calculators.compoundInterest.CompoundInterestCalculator;
 import com.minhasKamal.ultimateCalculator.calculators.dateCalculator.DateCalculator;
 import com.minhasKamal.ultimateCalculator.calculators.equationCalculator.EquationCalculator;
 import com.minhasKamal.ultimateCalculator.calculators.primeNumberHunter.PrimeNumberHunter;
@@ -124,6 +125,8 @@ public class UltimateCalculatorFrame{
   			new DateCalculator();
   		}else if(evt.getActionCommand()=="Prime Number"){
   			new PrimeNumberHunter();
+  		}else if("Compound Interest".equals(evt.getActionCommand())){
+  			new CompoundInterestCalculator();
   		}
   		
   		gui.dispose();

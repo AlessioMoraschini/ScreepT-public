@@ -62,7 +62,7 @@ public class UltimateCalculatorFrameGui extends JFrame {
 
 	/***##Constructor##***/
 	public UltimateCalculatorFrameGui() {
-		modes=7;
+		modes=8;
 		
 		initialComponent();
 		
@@ -124,6 +124,7 @@ public class UltimateCalculatorFrameGui extends JFrame {
 			jCBItemMode[2].setText("Base"); jCBItemMode[3].setText("Equation");
 			jCBItemMode[4].setText("Unit Converter"); jCBItemMode[5].setText("Date Calculator");
 			jCBItemMode[6].setText("Prime Number");
+			jCBItemMode[7].setText("Compound Interest");
 		
 		jMenuItemInstruction.setText("Instruction"); 
 		jMenuItemInstruction.setIcon(new ImageIcon(getClass().getResource("/res/imgs/InstructionIcon.png")));

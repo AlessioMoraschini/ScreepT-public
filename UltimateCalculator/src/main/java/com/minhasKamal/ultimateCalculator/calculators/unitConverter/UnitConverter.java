@@ -264,7 +264,7 @@ public class UnitConverter extends UltimateCalculatorFrame{
 	//Convert Button//
 	private void jButtonConvertActionPerformed(){
 		try{
-			double input=Double.parseDouble(jTFieldIO[0].getText());
+			double input=com.minhasKamal.ultimateCalculator.utils.NumberText.parse(jTFieldIO[0].getText());
 			double output=0.0;
 			
 			if(SelectedIndex==1){
@@ -285,7 +285,7 @@ public class UnitConverter extends UltimateCalculatorFrame{
 				output = unitConvOperPower.Power(from, to, input);
 			}
 			
-			jTFieldIO[1].setText(output+"");
+			jTFieldIO[1].setText(com.minhasKamal.ultimateCalculator.utils.NumberText.format(output));
 		}catch(Exception e){
 			if(buttonPressed) new Message("Math Error!\n   Please input correctly.", 420);
 			else jTFieldIO[1].setText("");

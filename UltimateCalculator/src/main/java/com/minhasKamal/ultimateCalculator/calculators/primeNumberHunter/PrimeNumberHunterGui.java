@@ -87,7 +87,7 @@ public class PrimeNumberHunterGui extends JLabel{
     	jLabelFT.setText(" Find Prime Number From                                        To");
     	jLabelFT.setFont(new Font("Arial", 0, 13));
     	jLabelFT.setBorder(new SoftBevelBorder(BevelBorder.LOWERED));
-    	jLabelFT.setForeground(new Color(24, 23, 25));
+    	jLabelFT.setForeground(com.minhasKamal.ultimateCalculator.utils.CalculatorTheme.ink(new Color(24, 23, 25)));
     	jLabelFT.setBounds(9, 8, 488, 35);
     	
     	for(int i=0; i<2; i++){
@@ -104,16 +104,16 @@ public class PrimeNumberHunterGui extends JLabel{
     	jLabelOutput.setText(" Total Prime Numbers Found ");
     	jLabelOutput.setFont(new Font("Arial", 0, 13));
     	jLabelOutput.setBorder(new SoftBevelBorder(BevelBorder.LOWERED));
-    	jLabelOutput.setForeground(new Color(24, 23, 25));
+    	jLabelOutput.setForeground(com.minhasKamal.ultimateCalculator.utils.CalculatorTheme.ink(new Color(24, 23, 25)));
 		jLabelOutput.setBounds(9, 50, 410, 35);
     	
     	jTFieldOutput.setEditable(false);
     	jTFieldOutput.setBounds(180, 53, 236, 30);
-    	jTFieldOutput.setForeground(new Color(24, 23, 25));
+    	jTFieldOutput.setForeground(com.minhasKamal.ultimateCalculator.utils.CalculatorTheme.ink(new Color(24, 23, 25)));
     	jTFieldOutput.setBackground(new Color(234, 233, 225));
     	
     	jTPaneOutput.setEditable(false);
-    	jTPaneOutput.setForeground(new Color(24, 23, 25));
+    	jTPaneOutput.setForeground(com.minhasKamal.ultimateCalculator.utils.CalculatorTheme.ink(new Color(24, 23, 25)));
     	jTPaneOutput.setFont(new Font("Lucida Console", 0, 13));
     	
     	jSPaneOutput.setViewportView(jTPaneOutput);

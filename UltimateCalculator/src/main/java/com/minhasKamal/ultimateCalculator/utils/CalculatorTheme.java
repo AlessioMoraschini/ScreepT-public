@@ -37,6 +37,15 @@ public final class CalculatorTheme {
 		return panel != null && luminance(panel) < 0.4f;
 	}
 
+	/** Text colour for a colour written for the light look: unchanged there, the theme text colour in a dark one */
+	public static Color ink(Color light) {
+		if (!isDarkLaf()) {
+			return light;
+		}
+		Color text = UIManager.getColor("Label.foreground");
+		return text != null ? text : new Color(0xDFE1E5);
+	}
+
 	/** Background texture, darkened when a dark look and feel is active */
 	public static ImageIcon background(URL resource) {
 		ImageIcon icon = new ImageIcon(resource);

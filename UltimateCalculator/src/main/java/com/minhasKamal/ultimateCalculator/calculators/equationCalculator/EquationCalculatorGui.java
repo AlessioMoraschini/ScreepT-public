@@ -145,16 +145,16 @@ public class EquationCalculatorGui extends JTabbedPane{
 	    for(int i=0; i<6; i++){
 	    	jLabelaxbyc[i]=new JLabel();
 	    	jLabelaxbyc[i].setFont(new Font("Gabriola", 0, 26));
-	    	jLabelaxbyc[i].setSize(40, 30);
+	    	jLabelaxbyc[i].setSize(48, 50);
 	    }
-	    jLabelaxbyc[0].setLocation(70, 40); jLabelaxbyc[0].setText("x  +");
-	    jLabelaxbyc[1].setLocation(152, 40); jLabelaxbyc[1].setText("y  =");
-	    jLabelaxbyc[2].setLocation(70, 100); jLabelaxbyc[2].setText("x  +");
-	    jLabelaxbyc[3].setLocation(152, 100); jLabelaxbyc[3].setText("y  =");
-	    jLabelaxbyc[4].setLocation(29, 210); jLabelaxbyc[4].setText("x =");
-	    jLabelaxbyc[5].setLocation(29, 260); jLabelaxbyc[5].setText("y =");
+	    jLabelaxbyc[0].setLocation(66, 30); jLabelaxbyc[0].setText("x  +");
+	    jLabelaxbyc[1].setLocation(148, 30); jLabelaxbyc[1].setText("y  =");
+	    jLabelaxbyc[2].setLocation(66, 90); jLabelaxbyc[2].setText("x  +");
+	    jLabelaxbyc[3].setLocation(148, 90); jLabelaxbyc[3].setText("y  =");
+	    jLabelaxbyc[4].setLocation(25, 200); jLabelaxbyc[4].setText("x =");
+	    jLabelaxbyc[5].setLocation(25, 250); jLabelaxbyc[5].setText("y =");
 
-	    jButtonaxbycSolve.setBounds(24, 155, 60, 30);
+	    jButtonaxbycSolve.setBounds(14, 155, 80, 30);
 	    jButtonaxbycSolve.setText("Solve");
 	    
 	    
@@ -186,23 +186,23 @@ public class EquationCalculatorGui extends JTabbedPane{
 	    for(int i=0; i<12; i++){
 	    	jLabelaxbyczd[i]=new JLabel();
 	    	jLabelaxbyczd[i].setFont(new Font("Gabriola", 0, 22));
-	    	jLabelaxbyczd[i].setSize(40, 30);
+	    	jLabelaxbyczd[i].setSize(48, 50);
 	    }
-	    jLabelaxbyczd[0].setLocation(58, 15); jLabelaxbyczd[0].setText("x +");
-	    jLabelaxbyczd[1].setLocation(123, 15); jLabelaxbyczd[1].setText("y +");
-	    jLabelaxbyczd[2].setLocation(188, 15); jLabelaxbyczd[2].setText("z =");
-	    jLabelaxbyczd[3].setLocation(58, 65); jLabelaxbyczd[3].setText("x +");
-	    jLabelaxbyczd[4].setLocation(123, 65); jLabelaxbyczd[4].setText("y +");
-	    jLabelaxbyczd[5].setLocation(188, 65); jLabelaxbyczd[5].setText("z =");
-	    jLabelaxbyczd[6].setLocation(58, 115); jLabelaxbyczd[6].setText("x +");
-	    jLabelaxbyczd[7].setLocation(123, 115); jLabelaxbyczd[7].setText("y +");
-	    jLabelaxbyczd[8].setLocation(188, 115); jLabelaxbyczd[8].setText("z =");
-	    jLabelaxbyczd[9].setLocation(25, 195); jLabelaxbyczd[9].setText("x =");
-	    jLabelaxbyczd[10].setLocation(25, 238); jLabelaxbyczd[10].setText("y =");
-	    jLabelaxbyczd[11].setLocation(25, 280); jLabelaxbyczd[11].setText("z =");
+	    jLabelaxbyczd[0].setLocation(54, 5); jLabelaxbyczd[0].setText("x +");
+	    jLabelaxbyczd[1].setLocation(119, 5); jLabelaxbyczd[1].setText("y +");
+	    jLabelaxbyczd[2].setLocation(184, 5); jLabelaxbyczd[2].setText("z =");
+	    jLabelaxbyczd[3].setLocation(54, 55); jLabelaxbyczd[3].setText("x +");
+	    jLabelaxbyczd[4].setLocation(119, 55); jLabelaxbyczd[4].setText("y +");
+	    jLabelaxbyczd[5].setLocation(184, 55); jLabelaxbyczd[5].setText("z =");
+	    jLabelaxbyczd[6].setLocation(54, 105); jLabelaxbyczd[6].setText("x +");
+	    jLabelaxbyczd[7].setLocation(119, 105); jLabelaxbyczd[7].setText("y +");
+	    jLabelaxbyczd[8].setLocation(184, 105); jLabelaxbyczd[8].setText("z =");
+	    jLabelaxbyczd[9].setLocation(21, 185); jLabelaxbyczd[9].setText("x =");
+	    jLabelaxbyczd[10].setLocation(21, 228); jLabelaxbyczd[10].setText("y =");
+	    jLabelaxbyczd[11].setLocation(21, 270); jLabelaxbyczd[11].setText("z =");
 	    
 	    
-	    jButtonaxbyczdSolve.setBounds(15, 155, 60, 30);
+	    jButtonaxbyczdSolve.setBounds(5, 155, 80, 30);
 	    jButtonaxbyczdSolve.setText("Solve");
 	    
 	    
@@ -222,21 +222,21 @@ public class EquationCalculatorGui extends JTabbedPane{
 	    for(int i=0; i<8; i++){
 	    	jLabelax2bxc[i]=new JLabel();
 	    	jLabelax2bxc[i].setFont(new Font("Gabriola", 0, 28));
-	    	jLabelax2bxc[i].setSize(40, 30);
+	    	jLabelax2bxc[i].setSize(48, 50);
 	    }
-	    jLabelax2bxc[0].setLocation(70, 60); jLabelax2bxc[0].setText("x");
-	    jLabelax2bxc[1].setLocation(84, 53); jLabelax2bxc[1].setText("2"); 
+	    jLabelax2bxc[0].setLocation(66, 50); jLabelax2bxc[0].setText("x");
+	    jLabelax2bxc[1].setLocation(80, 43); jLabelax2bxc[1].setText("2"); 
 	    	jLabelax2bxc[1].setFont(new Font("Gabriola", 0, 17));
-	    jLabelax2bxc[2].setLocation(98, 60); jLabelax2bxc[2].setText("+");
-	    jLabelax2bxc[3].setLocation(165, 60); jLabelax2bxc[3].setText("x   =");
-	    jLabelax2bxc[4].setLocation(25, 200); jLabelax2bxc[4].setText("x  =");
-	    jLabelax2bxc[5].setLocation(39, 204); jLabelax2bxc[5].setText("1");
+	    jLabelax2bxc[2].setLocation(94, 50); jLabelax2bxc[2].setText("+");
+	    jLabelax2bxc[3].setLocation(161, 50); jLabelax2bxc[3].setText("x   =");
+	    jLabelax2bxc[4].setLocation(21, 190); jLabelax2bxc[4].setText("x  =");
+	    jLabelax2bxc[5].setLocation(35, 194); jLabelax2bxc[5].setText("1");
 	    	jLabelax2bxc[5].setFont(new Font("Gabriola", 0, 16));
-	    jLabelax2bxc[6].setLocation(25, 250); jLabelax2bxc[6].setText("x  =");
-	    jLabelax2bxc[7].setLocation(39, 254); jLabelax2bxc[7].setText("2");
+	    jLabelax2bxc[6].setLocation(21, 240); jLabelax2bxc[6].setText("x  =");
+	    jLabelax2bxc[7].setLocation(35, 244); jLabelax2bxc[7].setText("2");
 	    	jLabelax2bxc[7].setFont(new Font("Gabriola", 0, 16));
 
-	    jButtonax2bxcSolve.setBounds(20, 130, 60, 30);
+	    jButtonax2bxcSolve.setBounds(10, 130, 80, 30);
 	    jButtonax2bxcSolve.setText("Solve");
 
 	    
@@ -260,28 +260,28 @@ public class EquationCalculatorGui extends JTabbedPane{
 	    for(int i=0; i<13; i++){
 	    	jLabelax3bx2cxd[i]=new JLabel();
 	    	jLabelax3bx2cxd[i].setFont(new Font("Gabriola", 0, 22));
-	    	jLabelax3bx2cxd[i].setSize(40, 30);
+	    	jLabelax3bx2cxd[i].setSize(48, 50);
 	    }
-	    jLabelax3bx2cxd[0].setLocation(51, 45); jLabelax3bx2cxd[0].setText("x");
-	    jLabelax3bx2cxd[1].setLocation(63, 38); jLabelax3bx2cxd[1].setText("3");
+	    jLabelax3bx2cxd[0].setLocation(47, 35); jLabelax3bx2cxd[0].setText("x");
+	    jLabelax3bx2cxd[1].setLocation(59, 28); jLabelax3bx2cxd[1].setText("3");
 	    	jLabelax3bx2cxd[1].setFont(new Font("Gabriola", 0, 17));
-	    jLabelax3bx2cxd[2].setLocation(71, 45); jLabelax3bx2cxd[2].setText("+");
-	    jLabelax3bx2cxd[3].setLocation(121, 45); jLabelax3bx2cxd[3].setText("x");
-	    jLabelax3bx2cxd[4].setLocation(133, 38); jLabelax3bx2cxd[4].setText("2");
+	    jLabelax3bx2cxd[2].setLocation(67, 35); jLabelax3bx2cxd[2].setText("+");
+	    jLabelax3bx2cxd[3].setLocation(117, 35); jLabelax3bx2cxd[3].setText("x");
+	    jLabelax3bx2cxd[4].setLocation(129, 28); jLabelax3bx2cxd[4].setText("2");
 	    	jLabelax3bx2cxd[4].setFont(new Font("Gabriola", 0, 19));
-	    jLabelax3bx2cxd[5].setLocation(141, 45); jLabelax3bx2cxd[5].setText("+");
-	    jLabelax3bx2cxd[6].setLocation(191, 45); jLabelax3bx2cxd[6].setText("x  =");
-	    jLabelax3bx2cxd[7].setLocation(20, 165); jLabelax3bx2cxd[7].setText("x   =");
-	    jLabelax3bx2cxd[8].setLocation(30, 169); jLabelax3bx2cxd[8].setText("1");	
+	    jLabelax3bx2cxd[5].setLocation(137, 35); jLabelax3bx2cxd[5].setText("+");
+	    jLabelax3bx2cxd[6].setLocation(187, 35); jLabelax3bx2cxd[6].setText("x  =");
+	    jLabelax3bx2cxd[7].setLocation(16, 155); jLabelax3bx2cxd[7].setText("x   =");
+	    jLabelax3bx2cxd[8].setLocation(26, 159); jLabelax3bx2cxd[8].setText("1");	
 	    	jLabelax3bx2cxd[8].setFont(new Font("Gabriola", 0, 15));
-	    jLabelax3bx2cxd[9].setLocation(20, 213); jLabelax3bx2cxd[9].setText("x   =");
-	    jLabelax3bx2cxd[10].setLocation(30, 215); jLabelax3bx2cxd[10].setText("2");
+	    jLabelax3bx2cxd[9].setLocation(16, 203); jLabelax3bx2cxd[9].setText("x   =");
+	    jLabelax3bx2cxd[10].setLocation(26, 205); jLabelax3bx2cxd[10].setText("2");
 			jLabelax3bx2cxd[10].setFont(new Font("Gabriola", 0, 15));
-	    jLabelax3bx2cxd[11].setLocation(20, 261); jLabelax3bx2cxd[11].setText("x   =");
-	    jLabelax3bx2cxd[12].setLocation(30, 264); jLabelax3bx2cxd[12].setText("3");
+	    jLabelax3bx2cxd[11].setLocation(16, 251); jLabelax3bx2cxd[11].setText("x   =");
+	    jLabelax3bx2cxd[12].setLocation(26, 254); jLabelax3bx2cxd[12].setText("3");
 			jLabelax3bx2cxd[12].setFont(new Font("Gabriola", 0, 14));
 
-	    jButtonax3bx2cxdSolve.setBounds(10, 105, 60, 30);
+	    jButtonax3bx2cxdSolve.setBounds(0, 105, 80, 30);
 	    jButtonax3bx2cxdSolve.setText("Solve");
 		// End of Setting Bounds and Attributes 												#_______S_______#
 

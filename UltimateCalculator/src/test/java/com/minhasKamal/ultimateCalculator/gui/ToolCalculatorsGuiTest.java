@@ -126,28 +126,28 @@ public class ToolCalculatorsGuiTest extends CalculatorWindowTestBase {
 		setText(io[0], "1500");
 		select(units[0], 5);
 		select(units[1], 6);
-		assertEquals("1.5", io[1].getText());
+		assertEquals(1.5, com.minhasKamal.ultimateCalculator.utils.NumberText.parse(io[1].getText()), 1e-9);
 
 		// temperature: 100 Celsius -> Fahrenheit
 		select(category, 2);
 		setText(io[0], "100");
 		select(units[0], 0);
 		select(units[1], 1);
-		assertEquals("212.0", io[1].getText());
+		assertEquals(212.0, com.minhasKamal.ultimateCalculator.utils.NumberText.parse(io[1].getText()), 1e-9);
 
 		// time: 2 Hour -> Minute
 		select(category, 5);
 		setText(io[0], "2");
 		select(units[0], 4);
 		select(units[1], 3);
-		assertEquals("120.0", io[1].getText());
+		assertEquals(120.0, com.minhasKamal.ultimateCalculator.utils.NumberText.parse(io[1].getText()), 1e-9);
 
 		// weight: 1 Kilogram -> Gram
 		select(category, 1);
 		setText(io[0], "1");
 		select(units[0], 2);
 		select(units[1], 1);
-		assertEquals("1000.0", io[1].getText());
+		assertEquals(1000.0, com.minhasKamal.ultimateCalculator.utils.NumberText.parse(io[1].getText()), 1e-9);
 
 		// every other category answers with a number (from the first unit to the second)
 		for (int cat : new int[] { 3, 4, 6, 7 }) {
@@ -155,7 +155,7 @@ public class ToolCalculatorsGuiTest extends CalculatorWindowTestBase {
 			setText(io[0], "10");
 			select(units[0], 0);
 			select(units[1], 1);
-			assertTrue("category " + cat + ": " + io[1].getText(), Double.parseDouble(io[1].getText()) > 0);
+			assertTrue("category " + cat + ": " + io[1].getText(), com.minhasKamal.ultimateCalculator.utils.NumberText.parse(io[1].getText()) > 0);
 		}
 	}
 

@@ -1,0 +1,14 @@
+Compound Interest Instruction:
+Four levels, from the simplest to the full set of settings: Basic, Medium, Advanced, Nerd. Each level keeps the settings of the previous one. Every level starts from the same result. A setting hidden at the current level is not applied: it uses its neutral value (no contributions, yearly compounding, no fees, no inflation, no tax), and going back to a lower level resets the settings that level hides. The line "Assuming:" under the settings lists what is hidden.
+
+
+# Basic: initial capital, annual rate (%) and years. The result is the final balance, the total invested and the interest earned.
+
+# Medium: adds a periodic contribution (amount and frequency) and the compounding frequency.
+
+# Advanced: adds the timing of contributions (end or start of the period), an annual fee on the balance (%), inflation (%) and a tax on the gains (%). The real value is the balance in today's money.
+
+# Nerd: adds continuous compounding, the effective annual rate, the real rate after inflation, the doubling time, and a sensitivity table (balance after tax for rates close to yours and different years).
+
+
+Chart: the blue area is the invested capital, the orange area is the interest. Hover to read every series at a given year. Click a series in the legend to show or hide it. The table under the chart lists the balance year by year.

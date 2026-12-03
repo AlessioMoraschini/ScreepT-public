@@ -104,7 +104,7 @@ public class DateCalculatorGui extends JLabel {
     	
     	//button
     	jButtonCalculate.setText("Calculate");
-    	jButtonCalculate.setBounds(200, 190, 80, 30);
+    	jButtonCalculate.setBounds(176, 190, 104, 30);
     	jButtonCalculate.setBackground(new Color(244, 243, 241));
     	
     	//output
