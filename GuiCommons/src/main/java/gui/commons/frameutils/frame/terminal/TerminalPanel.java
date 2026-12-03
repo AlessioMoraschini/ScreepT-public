@@ -97,6 +97,10 @@ public class TerminalPanel extends JPanel {
 	/** Windows: ConPTY gives the best fidelity; where it does not attach (no output at all) winpty is used for the rest of the run */
 	private static volatile boolean conPtyBroken;
 	private Runnable onExit;
+	/** Variables added to the environment of the shell (null: none) */
+	private java.util.Map<String, String> extraEnvironment;
+	/** Typed into the shell as soon as it prints something (it is ready to read) */
+	private volatile String pendingInput;
 	private float fontSize = 14f;
 	private volatile boolean dirty;
 	private boolean adjustingScrollBar;
@@ -192,6 +196,20 @@ public class TerminalPanel extends JPanel {
 	 * Runs a program in this terminal instead of the shell, with its colours and its live output (the previous one, if any, is closed).
 	 * Enter, after it ended, calls the restart action.
 	 */
+	/** Variables added to (or replacing) the environment of the shells started from now on */
+	public void setExtraEnvironment(java.util.Map<String, String> environment) {
+		this.extraEnvironment = environment == null ? null : new java.util.HashMap<String, String>(environment);
+	}
+
+	/** Types {@code text} into the shell once it has started and printed its first output (add "" to press Enter) */
+	public void sendWhenReady(String text) {
+		if (gotOutput && session != null) {
+			sendString(text);
+		} else {
+			pendingInput = text;
+		}
+	}
+
 	public void startCommand(String directory, String[] command) throws IOException {
 		this.command = command == null ? null : command.clone();
 		start(directory);
@@ -214,7 +232,11 @@ public class TerminalPanel extends JPanel {
 	}
 
 	private void launch(String directory, boolean useConPty) throws IOException {
-		final PtySession pty = new PtySession(command != null ? command : ShellLauncher.command(), directory, ShellLauncher.environment(), screen.cols, screen.rows, useConPty);
+		java.util.Map<String, String> environment = ShellLauncher.environment();
+		if (extraEnvironment != null) {
+			environment.putAll(extraEnvironment);
+		}
+		final PtySession pty = new PtySession(command != null ? command : ShellLauncher.command(), directory, environment, screen.cols, screen.rows, useConPty);
 		session = pty;
 		gotOutput = false;
 
@@ -303,6 +325,20 @@ public class TerminalPanel extends JPanel {
 		int read;
 		while ((read = pty.read(buffer)) > 0) {
 			gotOutput = true;
+			final String input = pendingInput;
+			if (input != null && session == pty) {
+				pendingInput = null;
+				// the prompt is being printed: a moment more and the shell reads the line
+				Timer typing = new Timer(300, e -> {
+					if (session == pty) {
+						sendString(input);
+					} else {
+						pendingInput = input;
+					}
+				});
+				typing.setRepeats(false);
+				typing.start();
+			}
 			pending.put(buffer, 0, read);
 			pending.flip();
 			chars.clear();
