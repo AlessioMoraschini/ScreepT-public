@@ -166,7 +166,7 @@ public class ToolCalculatorsGuiTest extends CalculatorWindowTestBase {
 		JTextField[] io = field(c, "jTFieldIO");
 		setText(io[0], "3");
 		clickButton((JButton) field(c, "jButtonConvert"));
-		assertEquals("same unit keeps the value", "3.0", io[1].getText());
+		assertEquals("same unit keeps the value (no useless decimals)", "3", io[1].getText());
 		// not a number: the combos clear the output without any dialog
 		setText(io[0], "abc");
 		select(units[1], 1);
@@ -174,7 +174,7 @@ public class ToolCalculatorsGuiTest extends CalculatorWindowTestBase {
 		// changing the category resets the output
 		setText(io[0], "5");
 		select(units[1], 0);
-		assertEquals("5.0", io[1].getText());
+		assertEquals("5", io[1].getText());
 		select((JComboBox<?>) field(c, "jCBoxTypeSelection"), 1);
 		assertEquals("", io[1].getText());
 	}
