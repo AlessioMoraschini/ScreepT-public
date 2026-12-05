@@ -44,7 +44,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.junit.After;
-import org.junit.Ignore;
 import org.junit.Test;
 
 import various.common.light.i18n.I18n.Language;
@@ -169,7 +168,6 @@ public class I18nPacksTest {
 	}
 
 	@Test
-	@Ignore("BUG: 5 packs (es, fr, de, pt, zh) miss ids that en and it have: app.no_compatible_editor, tree.rules_master, tree.rules_select_all, tree.filter_rules_off_tip")
 	public void everyPackHasEveryIdOfTheEnglishMaster() throws Exception {
 		Set<String> master = read("en").values.keySet();
 		for (String code : codes()) {

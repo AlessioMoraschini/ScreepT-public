@@ -41,7 +41,6 @@ import javax.swing.JTextField;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -333,26 +332,19 @@ public class ConversionUtilsTest {
 
 	@Test
 	public void hsbString() {
-		assertEquals("0.00-1.00-1.00", ConversionUtils.getHsbString(Color.RED, "-"));
-		assertEquals("0.00-0.00-1.00", ConversionUtils.getHsbString(Color.WHITE, "-"));
-		assertEquals("0.00-0.00-0.00", ConversionUtils.getHsbString(Color.BLACK, "-"));
+		assertEquals("0.0000-1.0000-1.0000", ConversionUtils.getHsbString(Color.RED, "-"));
+		assertEquals("0.0000-0.0000-1.0000", ConversionUtils.getHsbString(Color.WHITE, "-"));
+		assertEquals("0.0000-0.0000-0.0000", ConversionUtils.getHsbString(Color.BLACK, "-"));
 	}
 
 	@Test
 	public void hsbFromString() {
 		Color fb = Color.PINK;
-		assertEquals(Color.RED, ConversionUtils.getColorFromHsbString("0.00-1.00-1.00", "-", fb));
+		assertEquals(Color.RED, ConversionUtils.getColorFromHsbString("0.0000-1.0000-1.0000", "-", fb));
 		assertEquals(Color.WHITE, ConversionUtils.getColorFromHsbString("0,00-0,00-1,00", "-", fb));
 		assertEquals(new Color(Color.HSBtoRGB(0.5f, 1f, 1f)), ConversionUtils.getColorFromHsbString(" 0.5 - 1 - 1 ", "-", fb));
 		assertEquals(fb, ConversionUtils.getColorFromHsbString(null, "-", fb));
 		assertEquals(fb, ConversionUtils.getColorFromHsbString("x-y-z", "-", fb));
-	}
-
-	@Test
-	@Ignore("BUG: hsbToRgb mixes int/float scales and builds Color(float>1,..): throws or returns garbage for any input (unused method)")
-	public void hsbToRgbConvertsPrimaryColors() {
-		assertEquals(Color.WHITE, ConversionUtils.hsbToRgb(0f, 0f, 1f));
-		assertEquals(Color.RED, ConversionUtils.hsbToRgb(0f, 1f, 1f));
 	}
 
 	// ---------------------------------------------------------------- text field increments

@@ -116,7 +116,7 @@ public class GenericFileChooserDialog {
         	boolean png = givenExtension.toLowerCase().contains("png");
         	boolean others = Arrays.asList(writerNames).contains(givenExtension);
         	if(!jpeg && !jpg && !png && !others){
-        		dialogHelper.error("Please select a valid file between "+Arrays.toString(writerNames), "Wrong File format");
+        		dialogHelper.error(I18n.fmt("msg.select_valid_file_between", Arrays.toString(writerNames)), I18n.t("msg.wrong_file_format"));
         	}else {
         		correctFile = selectedFile;
         		currentConf.getFileOpt().setLastSrcFolderPath(correctFile.getAbsolutePath());
@@ -443,7 +443,7 @@ public class GenericFileChooserDialog {
         	File selectedFile = fileChooser.getSelectedFile();
         	String givenExtension = FilenameUtils.getExtension(selectedFile.getName());
         	if(selectedFile==null||!Arrays.asList(writerNames).contains(givenExtension)) {
-        		dialogHelper.error("Please select a valid file between "+Arrays.toString(writerNames), "Wrong File format");
+        		dialogHelper.error(I18n.fmt("msg.select_valid_file_between", Arrays.toString(writerNames)), I18n.t("msg.wrong_file_format"));
         	}else {
         		correctFile = selectedFile;
         		currentConf.getFileOpt().setLastDstFolderPath(correctFile.getParentFile().getAbsolutePath());

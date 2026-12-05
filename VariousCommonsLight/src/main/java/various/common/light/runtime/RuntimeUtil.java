@@ -83,7 +83,7 @@ public class RuntimeUtil {
 		return percentage + "%";
 	}
 
-	public static String getHostAdress() {
+	public static String getHostAddress() {
 		try {
 			java.net.InetAddress addr = java.net.InetAddress.getLocalHost();
 			return addr.getHostAddress();

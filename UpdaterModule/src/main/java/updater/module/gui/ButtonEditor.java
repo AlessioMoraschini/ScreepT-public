@@ -202,13 +202,13 @@ class ButtonEditor extends DefaultCellEditor {
 
 							boolean uninstalled = pluginManager.removePlugin(refreshedPlugin, updateChoice);
 							if (uninstalled) {
-								String message = "Plugin uninstalled correctly. Files are marked for delete and will be removed at next restart ;)";
+								String message = I18n.t("msg.plugin_uninstalled_restart");
 								logger.info(message);
-								PluginManagerGUI.dialogHelper.info(message, "Plugin uninstalled");
+								PluginManagerGUI.dialogHelper.info(message, I18n.t("msg.plugin_uninstalled"));
 							} else {
-								String message = "An error occurred during plugin removal! Delete will be re-tried on exit.";
+								String message = I18n.t("msg.plugin_removal_error");
 								logger.warn(message);
-								PluginManagerGUI.dialogHelper.warn(message, "An error occurred");
+								PluginManagerGUI.dialogHelper.warn(message, I18n.t("common.an_error_occurred"));
 							}
 
 							pluginManagerInterface.setInstalling(false);
@@ -218,25 +218,25 @@ class ButtonEditor extends DefaultCellEditor {
 
 								PluginDTO downloaded = pluginManager.downloadPlugin(refreshedPlugin);
 								pluginManager.installPlugin(downloaded, true);
-								String message = "Installation completed! Plugin will be available after application restart.";
+								String message = I18n.t("msg.plugin_installed_restart");
 								logger.info(message);
-								PluginManagerGUI.dialogHelper.info(message, "Plugin installed");
+								PluginManagerGUI.dialogHelper.info(message, I18n.t("msg.plugin_installed"));
 
 							} catch (Throwable e) {
 								if (e instanceof ProgressBarInterruptedException) {
-									String message = "Installation process interrupted by user.";
+									String message = I18n.t("msg.installation_interrupted");
 									logger.info(message);
-									PluginManagerGUI.dialogHelper.info(message, "Interrupted by user");
+									PluginManagerGUI.dialogHelper.info(message, I18n.t("msg.interrupted_by_user"));
 
 								} else if(e instanceof TimeoutException) {
-									String message = "Server is unreachable!";
+									String message = I18n.t("msg.server_unreachable");
 									logger.error(message, e);
-									PluginManagerGUI.dialogHelper.error(message, "An error occurred");
+									PluginManagerGUI.dialogHelper.error(message, I18n.t("common.an_error_occurred"));
 
 								} else {
-									String message = "An error occurred during installation";
+									String message = I18n.t("msg.installation_error");
 									logger.error(message, e);
-									PluginManagerGUI.dialogHelper.error(message, "An error occurred");
+									PluginManagerGUI.dialogHelper.error(message, I18n.t("common.an_error_occurred"));
 								}
 							} finally {
 								pluginManagerInterface.setInstalling(false);
@@ -249,7 +249,7 @@ class ButtonEditor extends DefaultCellEditor {
 
 				} else {
 					logger.warn("Exiting, installation already in progress.");
-					new JOptionHelper(pluginManagerInterface.getFrame()).warn("Must wait current installation to finish before to start another one!", "Already installing");
+					new JOptionHelper(pluginManagerInterface.getFrame()).warn(I18n.t("msg.wait_installation"), I18n.t("msg.already_installing"));
 				}
 
 				logger.info("Refreshing elements...");

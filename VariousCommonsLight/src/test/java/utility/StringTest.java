@@ -9,7 +9,6 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 
 import org.junit.BeforeClass;
-import org.junit.Ignore;
 import org.junit.Test;
 
 import test.util.utils.TestUtils;
@@ -42,40 +41,6 @@ public class StringTest {
 	public void testFileRead() throws IOException {
 		TestUtils.print(StringWorker.makeCRLFvisible(testEOLFile));
 		FileWorker.writeStringToFile(StringWorker.makeCRLFvisible(LFTEST), testEOLFileDest, true);
-	}
-	
-	@Test
-	@Ignore
-	public void testTextAreaRMLF() throws InterruptedException {
-		JFrame frame = new JFrame("Test shortcuts");
-		JTextArea textAreaS = new JTextArea();
-		JScrollPane scrollPane = new JScrollPane(textAreaS);
-		scrollPane.setViewportView(textAreaS);
-		frame.add(scrollPane);
-		frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-		frame.setVisible(true);
-		frame.setAlwaysOnTop(true);
-		GuiUtils.centerComponent(frame, 50);
-		textAreaS.setText( StringWorker.makeCRLFvisible(sourceStringCRLF));
-		
-		while(true) {
-			Thread.sleep(400);
-		}
-	}
-	
-	@Test
-	@Ignore
-	public void testCrLfReplace() throws IOException {
-		
-		ArrayList<String> total = new ArrayList<>();
-		
-		TestUtils.printHeader("#", 60, "TRANSFORM TO - TEST");
-		for (EOL eolA : EOL.values()) {
-			total.addAll(transformTo(eolA));
-		}
-		
-		writeAllToFile(total);
-		
 	}
 	
 	private ArrayList<String> transformTo(EOL output) throws IOException {

@@ -40,9 +40,9 @@ import javax.swing.plaf.ColorUIResource;
 
 import various.common.light.utility.log.SafeLogger;
 
-public class GUIStyelSettings{
+public class GUIStyleSettings{
 
-	static SafeLogger logger = new SafeLogger(GUIStyelSettings.class);
+	static SafeLogger logger = new SafeLogger(GUIStyleSettings.class);
 	
 	private static String level = "mini";
 	
@@ -80,7 +80,7 @@ public class GUIStyelSettings{
 			UIManager.put( "nimbusSelectionForeground", new Color(10, 10, 10));
 			UIManager.setLookAndFeel(style);
 			
-			GUIStyelSettings.applySizeToAllWindowsNimbus(nimbusSize, true);
+			GUIStyleSettings.applySizeToAllWindowsNimbus(nimbusSize, true);
 			
     		return true;
 		} catch (ClassNotFoundException | InstantiationException | IllegalAccessException
@@ -251,7 +251,7 @@ public class GUIStyelSettings{
 					return true;
 				}
 			}
-			GUIStyelSettings.applySizeToAllWindowsNimbus(nimbusSize, false);
+			GUIStyleSettings.applySizeToAllWindowsNimbus(nimbusSize, false);
 		} catch (ClassNotFoundException e) {
 			logger.error("Exception happened!", e);
 		} catch (InstantiationException e) {
@@ -290,7 +290,7 @@ public class GUIStyelSettings{
 					return true;
 				}
 			}
-			GUIStyelSettings.applySizeToAllWindowsNimbus(nimbusSize, true);
+			GUIStyleSettings.applySizeToAllWindowsNimbus(nimbusSize, true);
 		} catch (ClassNotFoundException e) {
 			logger.error("Exception happened!", e);
 		} catch (InstantiationException e) {

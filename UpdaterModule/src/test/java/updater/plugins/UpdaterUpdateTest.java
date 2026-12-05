@@ -72,8 +72,8 @@ public class UpdaterUpdateTest {
 		runs.put("badhash", new Run("badhash", "badhash"));
 		runs.put("missing", new Run("missing", "missing"));
 		runs.put("destRefused", new Run("destRefused", "ok", "backup current=Yes;not valid=No", "cancel"));
-		runs.put("askAgain", new Run("askAgain", "ok", "backup current=Cancel;are you sure=No;backup current=No"));
-		runs.put("cancelConfirmed", new Run("cancelConfirmed", "ok", "backup current=Cancel;are you sure=Yes"));
+		runs.put("askAgain", new Run("askAgain", "ok", "backup current=Cancel;exit the update=No;backup current=No"));
+		runs.put("cancelConfirmed", new Run("cancelConfirmed", "ok", "backup current=Cancel;exit the update=Yes"));
 		runs.put("noini", new Run("noini", "noini"));
 		runs.put("fail", new Run("fail", "fail"));
 		ExecutorService pool = Executors.newFixedThreadPool(4);
@@ -152,7 +152,7 @@ public class UpdaterUpdateTest {
 	@Test
 	public void cancelledQuestionAsksAgainBeforeUpdating() throws Exception {
 		ChildJvm r = ended("askAgain", 0);
-		assertTrue(r.output, r.output.contains("Are you sure"));
+		assertTrue(r.output, r.output.contains("Exit the update procedure"));
 		assertEquals("new", text(new File(runs.get("askAgain").app, "ScreepT_new.jar")));
 	}
 

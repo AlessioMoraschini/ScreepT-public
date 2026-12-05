@@ -3,7 +3,6 @@ package utility;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-import org.junit.Ignore;
 import org.junit.Test;
 
 import various.common.light.utility.reflection.ReflectionLibChecker;
@@ -13,7 +12,6 @@ public class LibCheckerTest {
 	boolean loggerEnabled = true;
 	
 	@Test
-	@Ignore
 	public void TestClass() {
 		ReflectionLibChecker.setLoggerEnabled(loggerEnabled);
 		
@@ -30,7 +28,6 @@ public class LibCheckerTest {
 	}
 	
 	@Test
-	@Ignore
 	public void TestMethod() {
 		ReflectionLibChecker.setLoggerEnabled(loggerEnabled);
 		assertTrue(ReflectionLibChecker.checkMethod("java.lang.String", "equals", Object.class));

@@ -475,9 +475,14 @@ public class StringWorker {
 	}
 
 	public static String replaceSpacesWithTabs(String source, int tabSize) {
-		String[] lines = source.split(EOL.defaultEol.eol);
+		// -1 keeps the trailing empty line: the text keeps its ending (no line added at every use)
+		String[] lines = source.split(Pattern.quote(EOL.defaultEol.eol), -1);
 		StringBuilder builder = new StringBuilder();
-		for (String line : lines) {
+		for (int l = 0; l < lines.length; l++) {
+			String line = lines[l];
+			if (l > 0) {
+				builder.append(EOL.defaultEol.eol);
+			}
 
 			int lineLength = line.length();
 			String convertedBlock = "";
@@ -497,7 +502,7 @@ public class StringWorker {
 				}
 			}
 
-			builder.append(convertedBlock).append(buffer).append(EOL.defaultEol.eol);
+			builder.append(convertedBlock).append(buffer);
 		}
 
 		return builder.toString();
@@ -771,12 +776,26 @@ public class StringWorker {
 		return checkWildcardMatch(toCheck, wildcardExpression, false);
 	}
 
+	/** Regex of a wildcard expression: ? = one optional character, * = any text, everything else is literal */
 	public static String getWildcardRegex(String wildcardExpression, boolean ignoreCase) {
-		String wildcardRegex =  trimToEmpty(wildcardExpression).replace("?", ".?").replace("*", ".*?");
-		if(ignoreCase)
-			wildcardRegex = "(?i)" + wildcardRegex.toLowerCase();
-
-		return wildcardRegex;
+		String expression = trimToEmpty(wildcardExpression);
+		StringBuilder regex = new StringBuilder(ignoreCase ? "(?i)" : "");
+		StringBuilder literal = new StringBuilder();
+		for (char c : expression.toCharArray()) {
+			if (c == '*' || c == '?') {
+				if (literal.length() > 0) {
+					regex.append(Pattern.quote(literal.toString()));
+					literal.setLength(0);
+				}
+				regex.append(c == '*' ? ".*?" : ".?");
+			} else {
+				literal.append(c);
+			}
+		}
+		if (literal.length() > 0) {
+			regex.append(Pattern.quote(literal.toString()));
+		}
+		return regex.toString();
 	}
 
 	public static boolean checkWildcardMatch(String toCheck, String wildcardExpression, boolean ignoreCase) {
@@ -788,7 +807,7 @@ public class StringWorker {
 			toCheck = toCheck.toLowerCase();
 		}
 
-		return trimToEmpty(toCheck).matches(trimToEmpty(wildcardExpression).replace("?", ".?").replace("*", ".*?"));
+		return trimToEmpty(toCheck).matches(getWildcardRegex(wildcardExpression, false));
 	}
 
 	/**

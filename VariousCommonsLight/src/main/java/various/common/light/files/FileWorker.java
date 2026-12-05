@@ -18,6 +18,8 @@
  */
 package various.common.light.files;
 
+import various.common.light.i18n.I18n;
+
 import static java.lang.System.out;
 
 import java.io.BufferedReader;
@@ -410,7 +412,7 @@ public class FileWorker {
 		logger.info("loadFileTxtArea -> Start...");
 
 		if(extensionFilter != null && !FilenameUtils.getExtension(txtFile.getAbsolutePath()).equals(extensionFilter)) {
-			dialogHelper.warn("Please select a valid "+ extensionFilter +" file!", null);
+			dialogHelper.warn(I18n.fmt("msg.select_valid_ext_file", extensionFilter), null);
 
 		} else {
 			BufferedReader reader;
@@ -433,7 +435,7 @@ public class FileWorker {
 				}
 
 			} catch (Exception e1) {
-				dialogHelper.error("[Error loading the selected file]", (String)null);
+				dialogHelper.error(I18n.t("msg.error_loading_file"), (String)null);
 				logger.error("Exception happened!", e1);
 				return false;
 			}
@@ -620,7 +622,8 @@ public class FileWorker {
 		}
 
 		String fileRead = readFileAsString(fileToCheck);
-		if(fileRead != null && fileRead.equals(textArea.getText())) {
+		// the document of a text area holds only \n: the EOL of the file is not a change of content
+		if(fileRead != null && StringWorker.normalizeStringToLF(fileRead).equals(StringWorker.normalizeStringToLF(textArea.getText()))) {
 			return true;
 		}
 

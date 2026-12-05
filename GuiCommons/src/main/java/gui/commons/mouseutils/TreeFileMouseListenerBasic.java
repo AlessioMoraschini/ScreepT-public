@@ -146,7 +146,7 @@ public class TreeFileMouseListenerBasic {
 	        public void actionPerformed(ActionEvent arg0) {
 
 	            TreePath[] treeSelArr = tree.getSelectionPaths();
-            	if(treeSelArr.length!= 0 && new JOptionHelperExtended(null).yesOrNo("Are you sure to delete?", "Delete?")){	        		
+            	if(treeSelArr.length!= 0 && new JOptionHelperExtended(null).yesOrNo(I18n.t("msg.delete_q"), I18n.t("msg.delete_title"))){	        		
 		            for(TreePath tp : treeSelArr) {
 		            	
 	            		String path = tp.getLastPathComponent().toString();
@@ -159,7 +159,7 @@ public class TreeFileMouseListenerBasic {
 			        }
 
 	            }else {
-	            	String msg = "Skipped after user request!";
+	            	String msg = I18n.t("msg.skipped_by_user");
 			    	logger.debug(msg);
 	            }
             	

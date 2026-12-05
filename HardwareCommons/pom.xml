@@ -14,6 +14,10 @@
 
 	<packaging>jar</packaging>
 
+	<properties>
+		<skipFatJar>true</skipFatJar>
+	</properties>
+
 	<name>HardwareCommons</name>
 	<description>This module is made to gather informations about the underlying hardware, mainly with the use of Oshi project. Cointaning a standalone buidable GUI too.</description>
 	<url>${project.main.url}</url>
@@ -79,7 +83,8 @@
 							<goal>single</goal>
 						</goals>
 						<configuration>
-							<skipAssembly>false</skipAssembly>
+							<!-- standalone fat jar: nobody uses it, build it with -DskipFatJar=false -->
+							<skipAssembly>${skipFatJar}</skipAssembly>
 							<overwrite>true</overwrite>
 							<archive>
 								<manifest>

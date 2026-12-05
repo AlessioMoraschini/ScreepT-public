@@ -141,7 +141,7 @@ public class PluginManager {
 			boolean throwHashException = false;
 			if(askUserIfUnverifiedChecksum) {
 				String askMessage = plugin.getName() + " -> File integrity cannot be verified, install anyway?";
-				if(PluginManagerGUI.dialogHelper.yesOrNo(askMessage, "File verification failed")) {
+				if(PluginManagerGUI.dialogHelper.yesOrNo(askMessage, I18n.t("msg.file_verification_failed"))) {
 					String message = "Hash [" + plugin.getCheckSum() + "] not verified for file: " + plugin.localFile;
 					logger.error(message);
 					throw new Exception(message);

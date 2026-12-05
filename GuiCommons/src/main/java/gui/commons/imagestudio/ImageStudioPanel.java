@@ -795,9 +795,9 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 				try {
 					MetadataStripper.Result r = get();
 					if (!r.supported) {
-						text = "This format cannot be cleaned directly.";
+						text = I18n.t("msg.format_not_cleanable");
 					} else if (r.removed.isEmpty()) {
-						text = "No metadata to remove.";
+						text = I18n.t("msg.no_metadata");
 					} else {
 						StringBuilder t = new StringBuilder("<html><body style='width:190px'>");
 						for (String item : r.removed) {
@@ -806,7 +806,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 						text = t.append("</body></html>").toString();
 					}
 				} catch (Exception e) {
-					text = "Metadata not readable.";
+					text = I18n.t("msg.metadata_unreadable");
 				}
 				lblMetaSummary.setText(text);
 			}
@@ -896,7 +896,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		try {
 			MetadataStripper.Result r = MetadataStripper.processFile(file, new MetadataStripper.Options());
 			if (!r.supported) {
-				JOptionPane.showMessageDialog(this, "The metadata of this format cannot be removed without re-saving the image.\nUse the cleaning tool with \"re-save\" ticked.", "Clean metadata", JOptionPane.INFORMATION_MESSAGE);
+				JOptionPane.showMessageDialog(this, I18n.t("msg.metadata_needs_resave"), I18n.t("msg.clean_metadata"), JOptionPane.INFORMATION_MESSAGE);
 				return;
 			}
 			NativeFileChooser chooser = new NativeFileChooser();
@@ -924,11 +924,11 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		try {
 			MetadataStripper.Result r = MetadataStripper.processFile(file, new MetadataStripper.Options());
 			if (!r.supported) {
-				JOptionPane.showMessageDialog(this, "The metadata of this format cannot be removed without re-saving the image.\nUse the cleaning tool with \"re-save\" ticked.", "Clean metadata", JOptionPane.INFORMATION_MESSAGE);
+				JOptionPane.showMessageDialog(this, I18n.t("msg.metadata_needs_resave"), I18n.t("msg.clean_metadata"), JOptionPane.INFORMATION_MESSAGE);
 				return;
 			}
 			if (!r.changed()) {
-				JOptionPane.showMessageDialog(this, "There is nothing to remove from this file.", "Clean metadata", JOptionPane.INFORMATION_MESSAGE);
+				JOptionPane.showMessageDialog(this, I18n.t("msg.metadata_nothing_to_remove"), I18n.t("msg.clean_metadata"), JOptionPane.INFORMATION_MESSAGE);
 				return;
 			}
 			Object[] options = {"Cancel", "Remove the metadata"};

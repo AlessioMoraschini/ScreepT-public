@@ -18,6 +18,8 @@
  */
 package various.common.light.files;
 
+import various.common.light.i18n.I18n;
+
 import java.awt.Dimension;
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -69,7 +71,7 @@ public class FileVarious {
 
 			File selectedFile = fileChooser.getSelectedFile();
 			if(selectedFile==null||!selectedFile.isDirectory()) {
-				new JOptionHelper(parent).error("Select a directory!", "Select a directory");
+				new JOptionHelper(parent).error(I18n.t("msg.select_directory_excl"), I18n.t("msg.select_directory"));
 			}else {
 				correctFile = selectedFile;
 			}
@@ -667,12 +669,12 @@ public class FileVarious {
 	 * NB the extension must be preceeded by a dot
 	 */
 	public static File changeExtension(File file, String newExtension) {
-		int extensionLenght = (FilenameUtils.getExtension(file.getName())).length();
+		int extensionLength = (FilenameUtils.getExtension(file.getName())).length();
 		String noExt="";
-		if(extensionLenght==0) {
-			noExt = file.getAbsolutePath().substring(0, file.getAbsolutePath().length()-(extensionLenght));
+		if(extensionLength==0) {
+			noExt = file.getAbsolutePath().substring(0, file.getAbsolutePath().length()-(extensionLength));
 		}else {
-			noExt = file.getAbsolutePath().substring(0, file.getAbsolutePath().length()-(extensionLenght+1));
+			noExt = file.getAbsolutePath().substring(0, file.getAbsolutePath().length()-(extensionLength+1));
 		}
 
 		file= new File(noExt + newExtension);

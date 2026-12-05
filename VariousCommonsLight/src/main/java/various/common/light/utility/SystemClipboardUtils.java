@@ -48,7 +48,7 @@ public class SystemClipboardUtils {
 	
 	public static boolean pasteFilesFromClipboard(File destination, Clipboard clipboard, JOptionHelper dialogHelper) throws IOException {
 		List<File> clipboardFiles = getClipboardFiles(clipboard);
-		if(!clipboardFiles.isEmpty() && dialogHelper.yesOrNo("Paste " + clipboardFiles.size() + " files into " + destination.getName() + " ?")) {
+		if(!clipboardFiles.isEmpty() && dialogHelper.yesOrNo(I18n.fmt("msg.paste_files_into_q", clipboardFiles.size(), destination.getName()))) {
 			// TODO subfolders
 			for(File file : clipboardFiles) {
 				boolean copy = true;

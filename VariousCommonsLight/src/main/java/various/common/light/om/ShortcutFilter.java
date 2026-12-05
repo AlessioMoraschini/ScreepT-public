@@ -5,6 +5,6 @@ import java.awt.event.KeyEvent;
 @FunctionalInterface
 public interface ShortcutFilter {
 	
-	public boolean isShorctutEnabled(KeyEvent e);
+	public boolean isShortcutEnabled(KeyEvent e);
 
 }

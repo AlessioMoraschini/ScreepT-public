@@ -140,6 +140,19 @@ public final class UiSweep {
 	private static final Pattern SKIP_METHOD_CLASS = Pattern.compile("(?i).*(Robot|Locker|Keyboard|Hook|Terminal|ConPty).*");
 
 	/**
+	 * A buffer plus a long is the signature of raw memory reads (sun.misc.Unsafe with a base address):
+	 * invoked with made-up arguments it crashes the JVM instead of throwing, so it is never swept
+	 */
+	private static boolean rawMemoryAccess(java.lang.reflect.Method m) {
+		boolean buffer = false, address = false;
+		for (Class<?> p : m.getParameterTypes()) {
+			buffer |= java.nio.Buffer.class.isAssignableFrom(p);
+			address |= p == long.class;
+		}
+		return buffer && address;
+	}
+
+	/**
 	 * Calls every method of every class of the module (not only the interface ones) with neutral arguments, twice (empty/zero and
 	 * "1"/1/true), under the same guard of {@link #run}: it reaches the logic that the interface sweep never calls.
 	 * A call that throws is part of the exercise; one that does not return in time is left behind.
@@ -243,7 +256,7 @@ public final class UiSweep {
 				if (System.currentTimeMillis() > deadline) {
 					return count[0];
 				}
-				if (m.isSynthetic() || m.isBridge() || SKIP_METHOD.matcher(m.getName()).matches()) {
+				if (m.isSynthetic() || m.isBridge() || SKIP_METHOD.matcher(m.getName()).matches() || rawMemoryAccess(m)) {
 					continue;
 				}
 				final boolean isStatic = Modifier.isStatic(m.getModifiers());

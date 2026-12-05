@@ -1,5 +1,7 @@
 package gui.commons.jmenu;
 
+import various.common.light.i18n.I18n;
+
 import java.awt.Font;
 import java.awt.Insets;
 import java.io.IOException;
@@ -61,11 +63,11 @@ public class BrowserOpenerMenu extends JMenu {
 				
 				} catch (IOException | InterruptedException e1) {
 					logger.error("Error adding browser listener for " + browser, e1);
-					dialogHelper.error("Cannot open " + url + " with " + browser.browserName + ": software not found.");
+					dialogHelper.error(I18n.fmt("msg.cannot_open_with_browser", url, browser.browserName));
 				
 				} catch (Exception e1) {
-					logger.error("Invalid source URL: " + url, e1);
-					dialogHelper.error("Invalid source URL: " + url);
+					logger.error(I18n.fmt("msg.invalid_url", url), e1);
+					dialogHelper.error(I18n.fmt("msg.invalid_url", url));
 				}
 			});
 			

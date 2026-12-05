@@ -182,8 +182,8 @@ public class ParentFrame extends JFrame{
 					String outString = StringWorker.normalizeStringToEol(source.getText(), lineSeparator == null ? EOL.defaultEol : lineSeparator);
 
 					if (selectedFile.exists()) {
-						if (dialogHelper.yesOrNo("File " + selectedFile.getName()
-								+ " exists, overwrite it?", I18n.t("common.overwrite"))) {
+						if (dialogHelper.yesOrNo(I18n.fmt("msg.file_exists_overwrite_q", selectedFile.getName())
+								, I18n.t("common.overwrite"))) {
 							done = FileWorker.writeStringToFile(outString, selectedFile, true);
 						}
 					} else {

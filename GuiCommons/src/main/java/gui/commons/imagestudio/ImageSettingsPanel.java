@@ -221,7 +221,7 @@ public class ImageSettingsPanel extends JPanel {
 				String name = file.getName();
 				applyAdobeSettings(PhotoshopPresets.read(file), name.substring(0, name.lastIndexOf('.')));
 			} catch (IOException e) {
-				javax.swing.JOptionPane.showMessageDialog(this, "Cannot read the preset:\n" + e.getMessage(), "Import preset", javax.swing.JOptionPane.WARNING_MESSAGE);
+				javax.swing.JOptionPane.showMessageDialog(this, I18n.fmt("msg.cannot_read_preset", e.getMessage()), I18n.t("msg.import_preset"), javax.swing.JOptionPane.WARNING_MESSAGE);
 			}
 			return;
 		}
@@ -233,7 +233,7 @@ public class ImageSettingsPanel extends JPanel {
 			updatePresetLabel();
 			onChange.run();
 		} catch (IOException e) {
-			javax.swing.JOptionPane.showMessageDialog(this, "Cannot read the preset:\n" + e.getMessage(), "Import preset", javax.swing.JOptionPane.WARNING_MESSAGE);
+			javax.swing.JOptionPane.showMessageDialog(this, I18n.fmt("msg.cannot_read_preset", e.getMessage()), I18n.t("msg.import_preset"), javax.swing.JOptionPane.WARNING_MESSAGE);
 		}
 	}
 
@@ -265,7 +265,7 @@ public class ImageSettingsPanel extends JPanel {
 			exportPreset();
 			return;
 		}
-		if (javax.swing.JOptionPane.showConfirmDialog(this, "Overwrite the preset " + currentPreset.getName() + " with the current settings?", "Save preset",
+		if (javax.swing.JOptionPane.showConfirmDialog(this, I18n.fmt("msg.overwrite_preset_q", currentPreset.getName()), I18n.t("msg.save_preset"),
 				javax.swing.JOptionPane.YES_NO_OPTION) == javax.swing.JOptionPane.YES_OPTION) {
 			writePreset(currentPreset);
 		}
@@ -278,7 +278,7 @@ public class ImageSettingsPanel extends JPanel {
 			presetFingerprint = ImageSettingsStore.fingerprint(settings);
 			updatePresetLabel();
 		} catch (IOException e) {
-			javax.swing.JOptionPane.showMessageDialog(this, "Cannot write the preset:\n" + e.getMessage(), "Save preset", javax.swing.JOptionPane.WARNING_MESSAGE);
+			javax.swing.JOptionPane.showMessageDialog(this, I18n.fmt("msg.cannot_write_preset", e.getMessage()), I18n.t("msg.save_preset"), javax.swing.JOptionPane.WARNING_MESSAGE);
 		}
 	}
 

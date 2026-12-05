@@ -18,6 +18,8 @@
  */
 package various.common.light.gui;
 
+import various.common.light.i18n.I18n;
+
 import java.awt.AWTException;
 import java.awt.Color;
 import java.awt.Component;
@@ -470,7 +472,7 @@ public class GuiUtils {
 	/**
 	 * Calculates current GUI heigth / screen height ratio (1 => full screen).
 	 *
-	 * Returns 0 in case of error, else the ratio guiHeigth/screenHeigth
+	 * Returns 0 in case of error, else the ratio guiHeight/screenHeight
 	 */
 	public static float getGuiToScreenHeitghtRatio(JComponent mainGui) {
 		if (mainGui == null) {
@@ -1206,7 +1208,7 @@ public class GuiUtils {
 		// SoundsManager.playSound(SoundsConfigurator.ERROR, null);
 		String exception = Arrays.deepToString(e.getStackTrace());
 		logger.error("error formatting " + extension + " string !", e);
-		dialogHelper.errorScroll("Error reading " + extension + " format: " + exception, "format Error");
+		dialogHelper.errorScroll(I18n.fmt("msg.error_reading_format", extension, exception), I18n.t("msg.format_error"));
 	}
 
 	public static String encapsulateInHtml(String original) {

@@ -375,7 +375,7 @@ public class ShellReadWritePanel extends ParentPanel {
 		if (interactive) {
 			if (process != null) {
 				checkBoxInteractive.setSelected(false);
-				dialogHelper.info("Stop the running command before switching to interactive mode.", "Interactive mode");
+				dialogHelper.info(I18n.t("msg.stop_command_before_interactive"), I18n.t("msg.interactive_mode"));
 				return;
 			}
 			if (terminal == null) {
@@ -419,7 +419,7 @@ public class ShellReadWritePanel extends ParentPanel {
 			terminal.start(folder.getAbsolutePath());
 		} catch (Exception e) {
 			logger.error("Can't start the interactive terminal", e);
-			dialogHelper.error("Can't start the interactive terminal: " + e.getMessage());
+			dialogHelper.error(I18n.fmt("msg.cannot_start_terminal", e.getMessage()));
 			setTerminalMode(false);
 		}
 	}
@@ -546,7 +546,7 @@ public class ShellReadWritePanel extends ParentPanel {
 					stopProcess();
 				} catch (Exception e) {
 					logger.error("Error stopping command", e);
-					dialogHelper.error("Can't stop command!");
+					dialogHelper.error(I18n.t("msg.cannot_stop_command"));
 				}
 			});
 		};
@@ -650,7 +650,7 @@ public class ShellReadWritePanel extends ParentPanel {
 
 				} catch (Exception e) {
 					logger.error("Error launching command", e);
-					dialogHelper.error("Error launching command!");
+					dialogHelper.error(I18n.t("msg.error_launching_command"));
 
 				}
 
@@ -750,8 +750,8 @@ public class ShellReadWritePanel extends ParentPanel {
 				String outString = StringWorker.normalizeStringToEol(commandTextArea.getText(), EOL.LF);
 
 				if (selectedFile.exists()) {
-					if (dialogHelper.yesOrNo("File " + selectedFile.getName()
-							+ " exists, overwrite it?", I18n.t("common.overwrite"))) {
+					if (dialogHelper.yesOrNo(I18n.fmt("msg.file_exists_overwrite_q", selectedFile.getName())
+							, I18n.t("common.overwrite"))) {
 						done = FileWorker.writeStringToFile(outString, selectedFile, true);
 					}
 				} else {
@@ -773,7 +773,7 @@ public class ShellReadWritePanel extends ParentPanel {
 					lblCurrentFile.setToolTipText(loadedFile.getCanonicalPath());
 
 				} else {
-					dialogHelper.error("Error while saving text to file");
+					dialogHelper.error(I18n.t("msg.error_saving_text"));
 				}
 			}
 

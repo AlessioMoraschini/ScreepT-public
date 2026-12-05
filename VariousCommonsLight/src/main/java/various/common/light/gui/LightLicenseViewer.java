@@ -426,7 +426,7 @@ public class LightLicenseViewer extends JDialog {
 			try {
 				Desktop.getDesktop().browse(FileVarious.getCanonicalFileSafe(loadedLicense).toURI());
 			} catch (Exception e1) {
-				dialogHelper.warn("Cannot open the browser: " + e1.getMessage());
+				dialogHelper.warn(I18n.fmt("msg.cannot_open_browser", e1.getMessage()));
 			}
 		});
 
@@ -521,7 +521,7 @@ public class LightLicenseViewer extends JDialog {
 		try {
 			fileContent = FileWorker.readFileAsString(licenseToLoad, "UTF-8");
 		} catch (Exception e) {
-			dialogHelper.warn("License file not found!");
+			dialogHelper.warn(I18n.t("msg.license_not_found"));
 			licenseLoadedCorrectly = false;
 		}
 
@@ -594,7 +594,7 @@ public class LightLicenseViewer extends JDialog {
 	// CHOICE
 
 	private boolean askExitRejecting() {
-		if (dialogHelper.yesOrNo("Are you sure to exit license acceptance? It's required to proceed.", "Exit license acceptance?")) {
+		if (dialogHelper.yesOrNo(I18n.t("msg.exit_license_q"), I18n.t("msg.exit_license_title"))) {
 			userChoice = UserLicenseChoice.REJECTED;
 			instance = null;
 			dispose();

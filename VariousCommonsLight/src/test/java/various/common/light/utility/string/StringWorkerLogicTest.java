@@ -39,7 +39,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -277,21 +276,21 @@ public class StringWorkerLogicTest {
 
 	@Test
 	public void replaceSpacesWithTabsConvertsOnlyFullTabSizedRuns() {
-		assertEquals("\ta" + EOLS, StringWorker.replaceSpacesWithTabs("    a", 4));
-		assertEquals("\t\tx" + EOLS, StringWorker.replaceSpacesWithTabs("        x", 4));
-		assertEquals("a\tb" + EOLS, StringWorker.replaceSpacesWithTabs("a    b", 4));
-		assertEquals("   a" + EOLS, StringWorker.replaceSpacesWithTabs("   a", 4));
-		assertEquals("a   " + EOLS, StringWorker.replaceSpacesWithTabs("a   ", 4));
+		assertEquals("\ta", StringWorker.replaceSpacesWithTabs("    a", 4));
+		assertEquals("\t\tx", StringWorker.replaceSpacesWithTabs("        x", 4));
+		assertEquals("a\tb", StringWorker.replaceSpacesWithTabs("a    b", 4));
+		assertEquals("   a", StringWorker.replaceSpacesWithTabs("   a", 4));
+		assertEquals("a   ", StringWorker.replaceSpacesWithTabs("a   ", 4));
 		assertEquals("\ta" + EOLS + "\tb" + EOLS,
-				StringWorker.replaceSpacesWithTabs("    a" + EOLS + "    b", 4));
+				StringWorker.replaceSpacesWithTabs("    a" + EOLS + "    b" + EOLS, 4));
 	}
 
 	@Test
-	public void spacesTabsRoundTripAddsATrailingTerminator_legacy() {
+	public void spacesTabsRoundTripKeepsTheText() {
 		String text = "    one" + EOLS + "        two" + EOLS + "three";
 		String tabbed = StringWorker.replaceSpacesWithTabs(text, 4);
 		String back = StringWorker.replaceTabsWithSpaces(tabbed, 4);
-		assertEquals(text + EOLS, back);
+		assertEquals(text, back);
 	}
 
 	@Test
@@ -302,7 +301,6 @@ public class StringWorkerLogicTest {
 	}
 
 	@Test
-	@Ignore("BUG: replaceSpacesWithTabs appends EOL.defaultEol after the last line even if the text did not end with one: every use adds a line")
 	public void replaceSpacesWithTabsKeepsTheTextEnding() {
 		assertEquals("\ta\n\tb", StringWorker.replaceSpacesWithTabs("    a\n    b", 4));
 		assertEquals("\ta", StringWorker.replaceSpacesWithTabs("    a", 4));
@@ -459,18 +457,18 @@ public class StringWorkerLogicTest {
 
 	@Test
 	public void wildcardRegexGeneration() {
-		assertEquals(".*?x.?", StringWorker.getWildcardRegex("*x?", false));
-		assertEquals("(?i).*?abc", StringWorker.getWildcardRegex("*ABC", true));
+		assertTrue("axb".matches(StringWorker.getWildcardRegex("*x?", false)));
+		assertTrue("fooabc".matches(StringWorker.getWildcardRegex("*ABC", true)));
+		assertFalse("fooabc".matches(StringWorker.getWildcardRegex("*ABC", false)));
 		assertEquals("", StringWorker.getWildcardRegex(null, false));
 	}
 
 	@Test
-	public void wildcardDotIsTreatedAsRegexAnyCharacter_legacy() {
-		// '.' is not escaped: "*.java" also matches "fooXjava"
-		assertTrue(StringWorker.checkWildcardMatch("fooXjava", "*.java"));
+	public void wildcardDotIsLiteral() {
+		assertTrue(StringWorker.checkWildcardMatch("foo.java", "*.java"));
+		assertFalse(StringWorker.checkWildcardMatch("fooXjava", "*.java"));
 	}
 
-	@Ignore("BUG: wildcard expression is used as raw regex: 'file(1)*' does not match 'file(1).txt', unbalanced '(' throws PatternSyntaxException")
 	@Test
 	public void wildcardWithRegexMetacharactersInFileNamesMustMatchLiterally() {
 		// legitimate file names contain parentheses, plus, brackets...

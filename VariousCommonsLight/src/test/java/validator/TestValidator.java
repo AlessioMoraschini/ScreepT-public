@@ -15,24 +15,6 @@ public class TestValidator {
 	private static AtomicInteger validationsPassed = new AtomicInteger(0);
 	private static AtomicInteger validationsFailed = new AtomicInteger(0);
 
-	@Test
-	@Ignore
-	public void testValidation() throws DynaValidatorException {
-		DynaObjectValidator<Integer> validator = getValidator();
-		
-		for (int i = 0; i < 10; i++) {
-			try {
-				int random = getRandomInt(1000);
-				validator.validate(random);
-				System.out.println(random + " is validated! :)");
-			} catch (Exception e) {
-				if (e instanceof DynaValidatorException) {
-					System.out.println(e.getMessage());
-				}
-			}
-		}
-	}
-
 //	@Test
 //	@Ignore
 	public static void main(String[] args) throws DynaValidatorException, InterruptedException {

@@ -151,6 +151,8 @@
 					<!-- four test JVMs per module: the interface sweep (it changes static state on purpose) never shares a JVM with the other tests, and both run at once -->
 					<forkCount>4</forkCount>
 					<reuseForks>true</reuseForks>
+					<!-- longest test classes first (times of the previous run, .surefire-* files): a module lasts about as long as its slowest class -->
+					<runOrder>balanced</runOrder>
 					<properties>
 						<property>
 							<name>listener</name>

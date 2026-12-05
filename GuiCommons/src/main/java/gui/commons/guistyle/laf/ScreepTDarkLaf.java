@@ -45,7 +45,7 @@ public class ScreepTDarkLaf extends FlatDarkLaf {
 	public static final String CLASS_NAME = ScreepTDarkLaf.class.getName();
 
 	/**
-	 * Developer defaults put by GUIStyelSettings for the light/Nimbus styles: they have priority over
+	 * Developer defaults put by GUIStyleSettings for the light/Nimbus styles: they have priority over
 	 * any LAF default, so they must be removed or they would leak into this theme (e.g. black menu text).
 	 */
 	private static final String[] LEGACY_OVERRIDES = {

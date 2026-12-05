@@ -13,7 +13,7 @@ import javax.swing.JTextArea;
 
 import test.util.utils.TestUtils;
 
-public class TestShorctutsFrame {
+public class TestShortcutsFrame {
 	
 	static int i = 0;
 	static final int maxAdvices = 50;

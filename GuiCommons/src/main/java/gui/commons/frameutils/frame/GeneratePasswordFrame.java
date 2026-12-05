@@ -346,7 +346,7 @@ public class GeneratePasswordFrame extends ParentFrame {
 				thisFrame.setCursor(GuiUtilsExtended.CURSOR_HAND);
 
 				if(source != null && source.value.length == 0){
-					dialogHelper.warn("You have to specify a password in order to get an hashed value!", "Invalid input");
+					dialogHelper.warn(I18n.t("msg.password_needed_for_hash"), I18n.t("msg.invalid_input"));
 
 				} else if(source != null && source.value != null) {
 					try {

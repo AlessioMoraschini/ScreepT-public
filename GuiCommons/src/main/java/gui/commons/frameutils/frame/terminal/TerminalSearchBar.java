@@ -18,6 +18,8 @@
  */
 package gui.commons.frameutils.frame.terminal;
 
+import various.common.light.i18n.I18n;
+
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -176,7 +178,7 @@ final class TerminalSearchBar extends JPanel {
 			text = "Invalid";
 			error = true;
 		} else if (total == 0) {
-			text = "No results";
+			text = I18n.t("msg.no_results");
 			error = true;
 		} else {
 			text = (current + 1) + " / " + total + (capped ? "+" : "");

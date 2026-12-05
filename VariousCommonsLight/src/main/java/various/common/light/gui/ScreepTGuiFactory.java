@@ -293,8 +293,7 @@ public class ScreepTGuiFactory {
 
 				if (!targetFrame.isAlwaysOnTopSupported()) {
 					logger.warn("User tried to set Always on top, but it seems it's not supported in this device!");
-					new JOptionHelper(targetFrame).warn("It seems that \"Always on top\" is not supported on this system :(",
-							"\"Always on top\" not supported");
+					new JOptionHelper(targetFrame).warn(I18n.t("msg.always_on_top_unsupported"), I18n.t("msg.always_on_top_unsupported_title"));
 				}
 
 				targetFrame.setAlwaysOnTop(true);

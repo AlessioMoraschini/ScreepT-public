@@ -215,13 +215,13 @@ public class MainStandAloneUpdater {
 								destBackupDir = FileWorker.renameJavaObjFile(destBackupDir);
 								FileWorker.copyDirectoryContents(mainRootDirectory, destBackupDir);
 							} else {
-								validDirectory = !dialogHelper.yesOrNo("Destination (" + destBackupDir + ") is not valid: wanna choose another one?", "Invalid Backup destination");
+								validDirectory = !dialogHelper.yesOrNo(I18n.fmt("msg.backup_dest_invalid_q", destBackupDir), I18n.t("msg.backup_dest_invalid_title"));
 							}
 						} while (!validDirectory);
 					}
 
 					if (JOptionHelper.CANC == choice) {
-						if(dialogHelper.yesOrNo("Are you sure to exit update Procedure?", "Exit procedure?")) {
+						if(dialogHelper.yesOrNo(I18n.t("msg.exit_update_q"), I18n.t("msg.exit_procedure_title"))) {
 							launchJar(MAIN_LAUNCHER_JAR);
 						}
 					} else {
@@ -287,14 +287,14 @@ public class MainStandAloneUpdater {
 
 			} else {
 				String fileData = "UpdaterJar => "+updaterJar+"; updates folder => "+updatesFolder;
-				dialogHelper.error("Updates data or updater jar not found, exiting updated procedure." + fileData, " (Updates not found)");
+				dialogHelper.error(I18n.fmt("msg.updates_not_found", fileData), I18n.t("msg.updates_not_found_title"));
 			}
 
 			launchJar(MAIN_LAUNCHER_JAR);
 
 		} catch (Throwable e) {
 
-			dialogHelper.errorScroll("Cannot update, an error occurred: " + e.getClass(), e.getClass().getCanonicalName(), e);
+			dialogHelper.errorScroll(I18n.fmt("msg.cannot_update_error", e.getClass()), e.getClass().getCanonicalName(), e);
 			logger.error(e.getClass().getCanonicalName(), e);
 
 			try {
@@ -402,7 +402,7 @@ public class MainStandAloneUpdater {
 			logger.warn("No folder to zip found inside: " + CURRENT_DIR);
 		}
 
-		if(!zipErrorFolders.isEmpty() && !dialogHelper.yesOrNo("Some folders have not been zipped (see log). Proceed anyway?")) {
+		if(!zipErrorFolders.isEmpty() && !dialogHelper.yesOrNo(I18n.t("msg.folders_not_zipped_q"))) {
 			signalErrorAndExit1(new Exception(
 					FileVarious.getStringFromFiles(zipErrorFolders, EOL.getOsBasedEOL().eol)));
 		}

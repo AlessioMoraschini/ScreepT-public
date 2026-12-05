@@ -308,15 +308,15 @@ public class ConversionUtils {
 	public static String getHsbString(Color sourceColor, String separator) {
 
 		float[] hsb = Color.RGBtoHSB(sourceColor.getRed(), sourceColor.getGreen(), sourceColor.getBlue(), null);
-		String result = "";
-		for(float curr : hsb) {
-			String currString = String.format("%.2f", curr);
-			result = result.concat(currString).concat(separator);
+		// 4 decimals bring back the same RGB; Locale.ROOT: always a dot, never the separator
+		StringBuilder result = new StringBuilder();
+		for (float curr : hsb) {
+			if (result.length() > 0) {
+				result.append(separator);
+			}
+			result.append(String.format(java.util.Locale.ROOT, "%.4f", curr));
 		}
-		if (result.length() > 0) {
-			result = result.substring(0, result.length()-1);
-		}
-		return result;
+		return result.toString();
 	}
 
 	public static Color getColorFromHsbString(String rawHsbColorStr, String separator, Color defaultFallBack) {
@@ -335,34 +335,6 @@ public class ConversionUtils {
 		} catch(Exception e) {
 			return defaultFallBack;
 		}
-	}
-
-	/**
-	 * REMEMBER: hsv is the same as HSB, while hsl is another format
-	 * @param hue
-	 * @param saturation
-	 * @param value
-	 * @return
-	 * @throws RuntimeException
-	 */
-	public static Color hsbToRgb(float hue, float saturation, float value) throws RuntimeException{
-
-	    int h = (int)(hue * 6);
-	    value = value * 256;
-	    int f = (int)hue * 6 - h * 256;
-	    int p = (int)(value * (1 - saturation) * 256);
-	    int q = (int)(value * (1 - f * saturation) * 256);
-	    int t = (int)(value * (1 - (1 - f) * saturation) * 256);
-
-	    switch (h) {
-	      case 0: return new Color(value, t, p);
-	      case 1: return new Color(q, value, p);
-	      case 2: return new Color(p, value, t);
-	      case 3: return new Color(p, q, value);
-	      case 4: return new Color(t, p, value);
-	      case 5: return new Color(value, p, q);
-	      default: throw new RuntimeException("Something went wrong when converting from HSV to RGB. Input was " + hue + ", " + saturation + ", " + value);
-	    }
 	}
 
 	/**

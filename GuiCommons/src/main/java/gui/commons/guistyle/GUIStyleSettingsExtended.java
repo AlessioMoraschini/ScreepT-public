@@ -42,11 +42,11 @@ import gui.commons.treeutils.TreeUtils;
 import gui.commons.utils.ImageWorkerExtended;
 import initializer.configs.impl.om.GuiOption;
 import resources.GeneralConfig;
-import various.common.light.gui.GUIStyelSettings;
+import various.common.light.gui.GUIStyleSettings;
 
-public class GUIStyelSettingsExtended extends GUIStyelSettings {
+public class GUIStyleSettingsExtended extends GUIStyleSettings {
 
-	static Logger logger = Logger.getLogger(GUIStyelSettingsExtended.class);
+	static Logger logger = Logger.getLogger(GUIStyleSettingsExtended.class);
 	
 	public static final String jgoodiesPlastic = "com.jgoodies.looks.plastic.PlasticLookAndFeel";
 	public static final String jgoodiesPlasticXP = "com.jgoodies.looks.plastic.PlasticXPLookAndFeel";
@@ -93,7 +93,7 @@ public class GUIStyelSettingsExtended extends GUIStyelSettings {
 				UIManager.put("Button.foreground", Color.BLACK);
 			}
 			
-			GUIStyelSettingsExtended.applySizeToAllWindowsNimbus(nimbusSize, true);
+			GUIStyleSettingsExtended.applySizeToAllWindowsNimbus(nimbusSize, true);
 			
     		return true;
 		} catch (Throwable e3) {
@@ -135,7 +135,7 @@ public class GUIStyelSettingsExtended extends GUIStyelSettings {
 					return true;
 				}
 			}
-			GUIStyelSettingsExtended.applySizeToAllWindowsNimbus(nimbusSize, false);
+			GUIStyleSettingsExtended.applySizeToAllWindowsNimbus(nimbusSize, false);
 		} catch (Throwable e) {
 			logger.error("Exception happened!", e);
 		}
@@ -167,7 +167,7 @@ public class GUIStyelSettingsExtended extends GUIStyelSettings {
 					return true;
 				}
 			}
-			GUIStyelSettingsExtended.applySizeToAllWindowsNimbus(nimbusSize, true);
+			GUIStyleSettingsExtended.applySizeToAllWindowsNimbus(nimbusSize, true);
 		} catch (Throwable e) {
 			logger.error("Exception happened!", e);
 		} 

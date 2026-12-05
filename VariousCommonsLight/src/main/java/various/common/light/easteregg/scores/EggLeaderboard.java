@@ -18,6 +18,8 @@
  */
 package various.common.light.easteregg.scores;
 
+import various.common.light.i18n.I18n;
+
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -228,7 +230,7 @@ public final class EggLeaderboard {
 		});
 		clear.addActionListener(e -> {
 			EggScores.Game game = list.getSelectedValue();
-			if (game != null && JOptionPane.showConfirmDialog(dialog, "Delete the saved scores of " + game.name + "?", "Clear scores",
+			if (game != null && JOptionPane.showConfirmDialog(dialog, I18n.fmt("msg.delete_scores_q", game.name), I18n.t("msg.clear_scores"),
 					JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
 				EggScores.clear(game.id);
 				list.repaint();

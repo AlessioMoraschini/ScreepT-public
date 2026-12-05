@@ -28,7 +28,7 @@ public class EasterEggShortcutListener extends KeyListenerParent implements KeyE
 			
 			for(EasterEgg egg : manager.getEasterEggs()) {
 				
-				if(egg.getShortcutFilter().isShorctutEnabled(e)) {
+				if(egg.getShortcutFilter().isShortcutEnabled(e)) {
 					egg.getAction().run();
 				}
 			}

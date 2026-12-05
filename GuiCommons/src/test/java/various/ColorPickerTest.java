@@ -6,12 +6,9 @@ import static org.junit.Assert.assertNotEquals;
 import java.awt.Color;
 import java.util.Arrays;
 
-import javax.swing.JFrame;
 
-import org.junit.Ignore;
 import org.junit.Test;
 
-import gui.commons.frameutils.frame.ColorPickerFrame;
 import various.common.light.utility.manipulation.ConversionUtils;
 
 public class ColorPickerTest {
@@ -19,18 +16,18 @@ public class ColorPickerTest {
 	public static Color testColor = new Color(34, 122, 219);
 
 	@Test
-	@Ignore
-	public void testColorPickerFrame() throws InterruptedException {
-		ColorPickerFrame picker = new ColorPickerFrame(null);
-		picker.setVisible(true);
-		picker.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-
-		while(true) {
-			Thread.sleep(1000);
+	public void hsbStringGivesBackTheSameColor() {
+		// the HSB field of the color picker shows this string: reading it back must not shift the colour
+		for (int r = 0; r < 256; r += 5) {
+			for (int g = 0; g < 256; g += 5) {
+				for (int b = 0; b < 256; b += 5) {
+					Color c = new Color(r, g, b);
+					assertEquals(c, ConversionUtils.getColorFromHsbString(ConversionUtils.getHsbString(c, ":"), ":", null));
+				}
+			}
 		}
-		
 	}
-	
+
 	@Test
 	public void testConversion() {
 		float[] hsb = Color.RGBtoHSB(testColor.getRed(), testColor.getGreen(), testColor.getBlue(), null);
@@ -43,7 +40,6 @@ public class ColorPickerTest {
 	}
 	
 	@Test
-	@Ignore
 	public void testCOnversionString() {
 		String hsbStr = ConversionUtils.getHsbString(testColor, ":");
 		float[] hsb = Color.RGBtoHSB(testColor.getRed(), testColor.getGreen(), testColor.getBlue(), null);

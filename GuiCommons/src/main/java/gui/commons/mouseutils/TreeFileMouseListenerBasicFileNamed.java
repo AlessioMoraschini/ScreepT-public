@@ -261,8 +261,7 @@ public class TreeFileMouseListenerBasicFileNamed implements KeyListener {
 
 	            TreePath[] treeSelArr = tree.getSelectionPaths();
 	            String currFilesString = (treeSelArr.length == 1)? ((FileNamed)treeSelArr[0].getLastPathComponent()).toString() : "selected files" ;
-            	if(treeSelArr.length!= 0 && new JOptionHelperExtended(null).yesOrNo("Are you sure to delete "+currFilesString+" from disk(cannot be undone)? "
-            			+ "All eventual selected folders will be deleted with all the file contained in them!", null)){
+            	if(treeSelArr.length!= 0 && new JOptionHelperExtended(null).yesOrNo(I18n.fmt("msg.delete_from_disk_q", currFilesString), null)){
 		            for(TreePath tp : treeSelArr) {
 
 		            	FileNamed node = (FileNamed)tp.getLastPathComponent();
@@ -277,7 +276,7 @@ public class TreeFileMouseListenerBasicFileNamed implements KeyListener {
 			        }
 
 	            }else {
-	            	String msg = "Skipped after user request!";
+	            	String msg = I18n.t("msg.skipped_by_user");
 			    	logger.debug(msg);
 			    	// cancelled by user: no message needed
 	            }

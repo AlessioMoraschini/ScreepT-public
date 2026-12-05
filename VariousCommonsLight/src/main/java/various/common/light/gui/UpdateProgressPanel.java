@@ -18,6 +18,8 @@
  */
 package various.common.light.gui;
 
+import various.common.light.i18n.I18n;
+
 import java.awt.Color;
 import java.awt.Dialog.ModalityType;
 import java.awt.Dimension;
@@ -265,7 +267,7 @@ public class UpdateProgressPanel {
 				new Thread(new Runnable() {
 					@Override
 					public void run() {
-						if (skipAskOnClose || new JOptionHelper(dialog).yesOrNo("Stop process?", "Stop process?")) {
+						if (skipAskOnClose || new JOptionHelper(dialog).yesOrNo(I18n.t("msg.stop_process_q"), I18n.t("msg.stop_process_q"))) {
 							stopProcess.set(true);
 							disposeDialog();
 						} else {
