@@ -29,6 +29,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Vector;
 
@@ -649,5 +650,93 @@ public class INItializerRoundTripTest {
 		assertEquals(one, t.getLastOpenedFiles().getList().get(1).mFile);
 		String stored = new Wini(iniFile).get(INItializer.TEXT_EDITOR_OPT, "lastOpenedFiles");
 		assertEquals(two.getAbsolutePath() + "," + one.getAbsolutePath(), stored);
+	}
+
+	// ------------------------------------------------------------------ robustness and dump
+
+	@Test
+	public void emptyIniLoadsEveryDefault() throws IOException {
+		INItializer r = open();
+		r.readConfigIniFile();
+		assertEquals(GenericOption.DEFAULT_USERNAME, r.getGenOpt().getUserName());
+		assertEquals(GenericOption.DEFAULT_CHARSET, r.getGenOpt().getCharset());
+		assertEquals(FileOptions.DEFAULT_LAST_DEST_FOLDER_PATH, r.getFileOpt().getLastDstFolderPath());
+		assertEquals(FileOptions.DEFAULT_AUTOSAVE_INTERVAL, r.getFileOpt().getAutosaveInterval());
+		assertEquals(GuiOption.DEFAULT_GUI_STYLE, r.getGuiOpt().getPreferredStyle());
+		assertEquals(TextEditorOption.DEFAULT_TAB_SIZE, r.getTextEditorOpt().getTabSize());
+		assertEquals(Arrays.asList(SteganOption.DEFAULT_IMG_RECENT_PATH), r.getSteganOpt().getImgRecentPath());
+	}
+
+	@Test
+	public void aBrokenValueDoesNotStopTheFollowingOptions() throws IOException {
+		INItializer w = open();
+		w.writeCurrentConfigIniFile();
+		Wini wini = new Wini(iniFile);
+		wini.put(INItializer.TEXT_EDITOR_OPT, "EOL", "NOPE");
+		wini.put(INItializer.TEXT_EDITOR_OPT, "tabSize", "7");
+		wini.put(INItializer.IMAGE_CONVERTER_OPT, "quality", "42");
+		wini.store();
+
+		INItializer r = open();
+		r.readConfigIniFile();
+		assertEquals(savedEol, r.getTextEditorOpt().getEol());
+		assertEquals(7, r.getTextEditorOpt().getTabSize());
+		assertEquals(42, r.getImageConvertionOpt().getQuality());
+	}
+
+	@Test
+	public void recentKeyImagePathsWithDuplicatesKeepTheirSeparators() throws IOException {
+		INItializer w = open();
+		w.getSteganOpt().getImgRecentPath().clear();
+		w.getSteganOpt().getImgRecentPath().addAll(Arrays.asList("a.png", "b.png", "a.png"));
+		w.writeCurrentConfigIniFile();
+		assertEquals("a.png,b.png,a.png", new Wini(iniFile).get(INItializer.STEGA_OPT, "imgKeyRecentPath"));
+
+		INItializer r = open();
+		r.readConfigIniFile();
+		assertEquals(Arrays.asList("a.png", "b.png", "a.png"), r.getSteganOpt().getImgRecentPath());
+	}
+
+	@Test
+	public void localeWithCountryRoundTrips() throws IOException {
+		INItializer w = open();
+		w.getGenOpt().setLocale(Locale.ITALY);
+		w.writeCurrentConfigIniFile();
+
+		INItializer r = open();
+		r.readConfigIniFile();
+		assertEquals(Locale.ITALY, r.getGenOpt().getLocale());
+	}
+
+	@Test
+	public void dumpShowsEveryStoredValueWithoutSideEffects() throws IOException {
+		INItializer w = open();
+		w.writeCurrentConfigIniFile();
+		String dump = w.toStringa();
+		Wini stored = new Wini(iniFile);
+		int keys = 0;
+		for (String section : stored.keySet()) {
+			assertTrue(section, dump.contains("[" + section + "]"));
+			for (Map.Entry<String, String> entry : stored.get(section).entrySet()) {
+				assertTrue(section + "." + entry.getKey(), dump.contains("\n" + entry.getKey() + " = " + entry.getValue() + "\n"));
+				keys++;
+			}
+		}
+		assertTrue("every section is stored", keys > 100);
+
+		w.getGenOpt().setUserName("");
+		w.toStringa();
+		assertEquals("the dump does not normalize the beans", "", w.getGenOpt().getUserName());
+	}
+
+	@Test
+	public void dumpChangesWithAnyStoredOption() throws IOException {
+		INItializer w = open();
+		String before = w.toStringa();
+		w.getTextEditorOpt().keepOriginalEol = !w.getTextEditorOpt().keepOriginalEol;
+		assertFalse("unsaved changes are detected for every option", before.equals(w.toStringa()));
+		w.getTextEditorOpt().keepOriginalEol = !w.getTextEditorOpt().keepOriginalEol;
+		w.getGuiOpt().applyUiSizePreset(UiSizePreset.BIG);
+		assertFalse(before.equals(w.toStringa()));
 	}
 }

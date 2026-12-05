@@ -28,15 +28,22 @@ import java.awt.Frame;
 import java.awt.GraphicsConfiguration;
 import java.awt.GraphicsDevice;
 import java.awt.GraphicsEnvironment;
+import java.awt.Image;
 import java.awt.Insets;
 import java.awt.KeyboardFocusManager;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.Window;
+import java.awt.event.KeyEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.io.File;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.util.Arrays;
 
 import javax.swing.Icon;
+import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -44,15 +51,28 @@ import javax.swing.JPanel;
 import javax.swing.JPasswordField;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
+import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
+import javax.swing.event.AncestorEvent;
+import javax.swing.event.AncestorListener;
 
 import various.common.light.gui.GuiUtils;
 import various.common.light.gui.ScreenMemory;
 import various.common.light.utility.log.SafeLogger;
 import various.common.light.utility.string.StringWorker;
 
+/**
+ * Message, question and input dialogs of the application.
+ * <p>
+ * Every dialog is built by {@link #showPaneDialog(JOptionPane, String, Image)}: modal, always on top, centered on
+ * the monitor in use, closed by Esc like by the X (no answer), and for the first seconds it takes the focus back
+ * from windows opened meanwhile (e.g. while the application starts). Subclasses change the look through
+ * {@link #messageIcon(int)} and {@link #windowIcon(int)}; test fakes override the {@code show...Common} methods.
+ * <p>
+ * Messages are shown only while advices are enabled ({@link #setAdvicesEnabled(boolean)}); questions always.
+ */
 public class JOptionHelper {
 
 	public enum DefaultSysIcons {
@@ -96,20 +116,24 @@ public class JOptionHelper {
 	public static final Object[] defaultOptions = new Object[]{"Yes", "No"};
 	public static final Object[] okOnlyOptions = new Object[]{"OK"};
 
+	/** For this long after it opens, a dialog takes the focus back from other windows */
+	private static final long FOCUS_GUARD_MILLIS = 4000;
+
 	// LAZY ICON INITIALIZERS
 	public static Icon ICON_ERR_REF;
 	public static Icon ICON_WARN_REF;
 	public static Icon ICON_INFO_REF;
 	public static Icon ICON_QUESTION_REF;
 
-	public Dimension IF_SCROLLABLE_DEF_DIMENSION = new Dimension( 500, 500 );
+	public Dimension IF_SCROLLABLE_DEF_DIMENSION = new Dimension(500, 500);
 
 	public static Font DEFAULT_FONT = new Font(Font.SANS_SERIF, Font.PLAIN, 16);
 
 	public boolean enabledAdvices = true;
 
-	// Parent component to center and refer to
+	/** Component the dialogs refer to (see {@link #getDialogParent()}) */
 	protected Component parentComponent;
+	/** Point on the monitor to use when no window is visible */
 	protected Point lastKnownLocation;
 
 	public static void init() {
@@ -120,18 +144,363 @@ public class JOptionHelper {
 		DEFAULT_FONT = new Font(Font.SANS_SERIF, Font.PLAIN, 16);
 	}
 
-	public JOptionHelper (Component parentComponent) {
-		setParentComponent(parentComponent);
-		this.enabledAdvices = true;
+	public JOptionHelper(Component parentComponent) {
+		this(parentComponent, true);
 	}
 
-	public JOptionHelper (Component parentComponent, boolean enableAdvices) {
-		this(parentComponent);
+	public JOptionHelper(Component parentComponent, boolean enableAdvices) {
+		this.parentComponent = parentComponent;
 		this.enabledAdvices = enableAdvices;
 	}
 
 	public void setParentComponent(Component parent) {
 		this.parentComponent = parent;
+	}
+
+	public void setAdvicesEnabled(boolean enabled) {
+		enabledAdvices = enabled;
+	}
+
+	/** Remembers a point of the monitor in use (moved 10 px inside it); the given point is not changed */
+	public void setLastKnownLocation(Point location) {
+		this.lastKnownLocation = location == null ? null : new Point(location.x + 10, location.y + 10);
+	}
+
+	public Dimension getIF_SCROLLABLE_DEF_DIMENSION() {
+		return IF_SCROLLABLE_DEF_DIMENSION;
+	}
+
+	public void setIF_SCROLLABLE_DEF_DIMENSION(Dimension iF_SCROLLABLE_DEF_DIMENSION) {
+		IF_SCROLLABLE_DEF_DIMENSION = iF_SCROLLABLE_DEF_DIMENSION;
+	}
+
+	// ------------------------------------------------------------------ messages (blank texts get a default)
+
+	/** Error with the message also as title */
+	public void error(String msg) {
+		msg = orDefault(msg, DEF_ERR_MSG);
+		showMessageCommon(msg, msg, ERR, okOnlyOptions, okOnlyOptions[0]);
+	}
+
+	public void error(String msg, String title) {
+		showMessageCommon(orDefault(msg, DEF_ERR_MSG), orDefault(title, DEF_ERR_MSG), ERR, okOnlyOptions, okOnlyOptions[0]);
+	}
+
+	/** Shows the error and logs it with its cause */
+	public void error(String msg, SafeLogger logger, Throwable e) {
+		error(msg);
+		logger.error(msg, e);
+	}
+
+	/** Shows the error and logs it */
+	public void error(String msg, SafeLogger logger) {
+		error(msg);
+		logger.error(msg);
+	}
+
+	/** Warning with the message also as title */
+	public void warn(String msg) {
+		msg = orDefault(msg, DEF_WARN_MSG);
+		showMessageCommon(msg, msg, WARN, okOnlyOptions, okOnlyOptions[0]);
+	}
+
+	public void warn(String msg, String title) {
+		showMessageCommon(orDefault(msg, DEF_WARN_MSG), orDefault(title, DEF_WARN_MSG), WARN, okOnlyOptions, okOnlyOptions[0]);
+	}
+
+	/** Information with the message also as title */
+	public void info(String msg) {
+		msg = orDefault(msg, DEF_INFO_MSG);
+		showMessageCommon(msg, msg, INFO, okOnlyOptions, okOnlyOptions[0]);
+	}
+
+	public void info(String msg, String title) {
+		showMessageCommon(orDefault(msg, DEF_INFO_MSG), orDefault(title, DEF_INFO_MSG), INFO, okOnlyOptions, okOnlyOptions[0]);
+	}
+
+	/** Shows the information and logs it */
+	public void info(String msg, SafeLogger logger) {
+		info(msg);
+		logger.info(msg);
+	}
+
+	public void question(String msg, String title) {
+		showMessageCommon(orDefault(msg, DEF_INFO_MSG), orDefault(title, DEF_INFO_MSG), QUESTION, okOnlyOptions, okOnlyOptions[0]);
+	}
+
+	public void plainMsg(String msg, String title) {
+		showMessageCommon(orDefault(msg, "Information message not specified"), orDefault(title, "Message"), PLAIN, okOnlyOptions, okOnlyOptions[0]);
+	}
+
+	/** Message of the given type with a single OK button */
+	public void showTypedOKDialog(String msg, String title, int msgType) {
+		showMessageCommon(msg, title, msgType, okOnlyOptions, okOnlyOptions[0]);
+	}
+
+	// ------------------------------------------------------------------ long messages in a scrollable text
+
+	/** Long error asked as a yes/no question (shown even with advices disabled): true for yes */
+	public boolean errorScroll(String msg, String title) {
+		return showYNMessageCommon(getScrollableDialogPanel(orDefault(msg, DEF_ERR_MSG)), title, ERR, false, false, false);
+	}
+
+	/** Long error followed by the stack trace of the cause */
+	public void errorScroll(String msg, String title, Throwable e) {
+		showMessageCommon(getScrollableDialogPanel(withStackTrace(orDefault(msg, DEF_ERR_MSG), e)), title, ERR, okOnlyOptions, okOnlyOptions[0]);
+	}
+
+	/**
+	 * Long error followed by the stack trace of the cause, with the given buttons (shown even with advices disabled)
+	 * @return the chosen option, null when the dialog is closed without a choice
+	 */
+	public Object errorScroll(String msg, String title, Throwable e, Object[] options, int msgOption) {
+		return chooseOption(getScrollableDialogPanel(withStackTrace(orDefault(msg, DEF_ERR_MSG), e)), title, ERR, options, msgOption);
+	}
+
+	public void warnScroll(String msg, String title) {
+		showMessageCommon(getScrollableDialogPanel(orDefault(msg, DEF_WARN_MSG)), title, WARN, okOnlyOptions, okOnlyOptions[0]);
+	}
+
+	/**
+	 * Long warning followed by the stack trace of the cause, with the given buttons (shown even with advices disabled)
+	 * @return the chosen option, null when the dialog is closed without a choice
+	 */
+	public Object warnScroll(String msg, String title, Throwable e, Object[] options, int msgOption) {
+		return chooseOption(getScrollableDialogPanel(withStackTrace(orDefault(msg, DEF_WARN_MSG), e)), title, WARN, options, msgOption);
+	}
+
+	public void infoScroll(String msg, String title) {
+		showMessageCommon(getScrollableDialogPanel(orDefault(msg, DEF_INFO_MSG)), title, INFO, okOnlyOptions, okOnlyOptions[0]);
+	}
+
+	public void infoScroll(String msg, String title, Dimension dimension) {
+		JScrollPane scroller = getScrollableDialogPanel(orDefault(msg, DEF_INFO_MSG));
+		scroller.setMinimumSize(dimension);
+		scroller.setPreferredSize(dimension);
+		showMessageCommon(scroller, title, INFO, okOnlyOptions, okOnlyOptions[0]);
+	}
+
+	// ------------------------------------------------------------------ questions
+
+	/** Yes/no question: true only for yes */
+	public boolean showYNDialog(String msg, String title, int msgType) {
+		return showYNMessageCommon(msg, title, msgType, false, false, false);
+	}
+
+	/** Yes/no question with the warning icon: true only for yes */
+	public boolean showYNDialogWarn(String msg, String title, int msgType) {
+		return showYNMessageCommon(msg, title, msgType, false, true, false);
+	}
+
+	/** Yes/no question: null when closed without an answer, "No" is the default button */
+	public Boolean showYNOrNullDialog(String msg, String title, int msgType) {
+		return showYNMessageCommon(msg, title, msgType, true, false, false);
+	}
+
+	/** Yes/no warning: null when closed without an answer, "No" is the default button */
+	public Boolean showYNOrNullDialogWarn(String msg, String title) {
+		return showYNMessageCommon(msg, title, WARN, true, true, false);
+	}
+
+	public boolean yesOrNo(String msg, String title) {
+		return showYNMessageCommon(orDefault(msg, "Choose an Option"), orDefault(title, "Choose an option"), QUESTION, false, false, false);
+	}
+
+	/** Yes/no question with the message also as title */
+	public boolean yesOrNo(String msg) {
+		msg = orDefault(msg, "Choose an Option");
+		return showYNMessageCommon(msg, msg, QUESTION, false, false, false);
+	}
+
+	public boolean askOverwriteFile(File file) {
+		String msg = GuiUtils.encapsulateInHtml("<b>File already exists</b>, do you want to overwrite it?<br>" + file);
+		return yesOrNo(msg, "Overwrite?");
+	}
+
+	/** @return {@link #OK} for yes, {@link #NO} for no, {@link #CANC} for cancel or when closed (X, Esc) */
+	public int yesNoOrCanc(String msg, String title) {
+		Boolean answer = showYNMessageCommon(orDefault(msg, "Information message not specified"), orDefault(title, "Plain"), QUESTION, true, false, true);
+		return answer == null ? CANC : answer ? OK : NO;
+	}
+
+	/**
+	 * Asks yes/no/cancel only when the precondition holds.
+	 * @return false without asking when the precondition is false; else true for yes, false for no, null for cancel or closed
+	 */
+	public Boolean askYorNPrecond(String title, String msg, Component parent, boolean precondition) {
+		if (!precondition) {
+			return false;
+		}
+		int answer = yesNoOrCanc(msg, title);
+		return answer == OK ? Boolean.TRUE : (answer == NO ? Boolean.FALSE : null);
+	}
+
+	// ------------------------------------------------------------------ input
+
+	/** @return the text typed, empty when the dialog is closed */
+	public String askForString(String msg, String title) {
+		return askForString(orDefault(msg, "Insert a String"), orDefault(title, "Specify a String"), "New");
+	}
+
+	/** @return the text typed, empty when the dialog is closed */
+	public String askForString(String msg) {
+		msg = orDefault(msg, "Insert a String");
+		return askForString(msg, msg, "New");
+	}
+
+	/** @return the text typed, empty when the dialog is closed */
+	public String askForString(String msg, String title, String initialValue) {
+		String typed = askForStringNullable(msg, title, initialValue, new Object[]{"Confirm"});
+		return typed == null ? "" : typed;
+	}
+
+	/** @return the text typed, null when the dialog is closed */
+	public String askForStringNullable(String msg, String title) {
+		return askForStringNullable(msg, title, "", new Object[]{"Confirm"});
+	}
+
+	/** @return the text typed, null when the dialog is closed */
+	public String askForStringNullable(String msg, String title, String initialVal) {
+		return askForStringNullable(msg, title, initialVal, new Object[]{"Confirm"});
+	}
+
+	/**
+	 * Text field with the initial value selected, ready to be overwritten.
+	 * @return the text typed, null when the dialog is closed without confirming
+	 */
+	public String askForStringNullable(Object msg, String title, String initialValue, Object[] options) {
+		JOptionPane pane = new JOptionPane(styled(msg), QUESTION, JOptionPane.OK_CANCEL_OPTION, null, options, firstOf(options));
+		pane.setWantsInput(true);
+		pane.setInitialSelectionValue(initialValue);
+		pane.setComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT);
+		showPaneDialog(pane, title, windowIcon(QUESTION));
+
+		Object typed = pane.getInputValue();
+		return typed == JOptionPane.UNINITIALIZED_VALUE ? null : (String) typed;
+	}
+
+	/** @return the password typed, null when the dialog is closed */
+	public char[] askForPasswordNullable(String msg, String title, int maxLength, String confirmBtnText) {
+		Choice<char[]> result = askForPasswordNullable(msg, title, maxLength, new Object[] {confirmBtnText});
+		return result != null ? result.value : null;
+	}
+
+	/**
+	 * Password field (focused when the dialog opens) with the given buttons. maxLength is not enforced.
+	 * @return the index of the button pressed with the password typed, null when the dialog is closed
+	 */
+	public Choice<char[]> askForPasswordNullable(String msg, String title, int maxLength, Object[] options) {
+		JPanel panel = new JPanel();
+		final JPasswordField password = new JPasswordField(10);
+		panel.add(new JLabel(msg));
+		panel.add(password);
+		password.addAncestorListener(new AncestorListener() {
+			@Override
+			public void ancestorAdded(AncestorEvent event) {
+				SwingUtilities.invokeLater(password::requestFocusInWindow);
+			}
+			@Override
+			public void ancestorRemoved(AncestorEvent event) { }
+			@Override
+			public void ancestorMoved(AncestorEvent event) { }
+		});
+
+		JOptionPane pane = new JOptionPane(panel, QUESTION, JOptionPane.DEFAULT_OPTION, null, options, firstOf(options));
+		int pressed = Arrays.asList(options).indexOf(showPaneDialog(pane, title, windowIcon(QUESTION)));
+		return pressed >= 0 ? new Choice<char[]>(pressed, password.getPassword()) : null;
+	}
+
+	// ------------------------------------------------------------------ dialogs (overridable)
+
+	/**
+	 * Yes/no (or yes/no/cancel) question.
+	 * @param allowNull null instead of false when closed without an answer; the last button is then the default
+	 * @param warningType warning icon instead of the question one
+	 * @return true for yes; null for cancel; false or null (see allowNull) when closed
+	 */
+	public Boolean showYNMessageCommon(Object msg, String title, int msgType, boolean allowNull, boolean warningType, boolean cancEnabled) {
+		Object[] options = cancEnabled ? defaultOptionsExtended : defaultOptions;
+		JOptionPane pane = new JOptionPane(styled(msg), msgType, cancEnabled ? YES_OR_NO_CANC : YES_OR_NO,
+				warningType ? ICON_WARN_REF : ICON_QUESTION_REF, options, allowNull ? options[options.length - 1] : options[0]);
+		Object answer = showPaneDialog(pane, title, windowIcon(warningType ? WARN : QUESTION));
+
+		if (!isAnswer(answer)) {
+			return allowNull ? null : false;
+		}
+		if (cancEnabled && answer.equals(defaultOptionsExtended[2])) {
+			return null;
+		}
+		return answer.equals(options[0]);
+	}
+
+	/** Question with the given buttons; returns the button chosen, null when closed without a choice */
+	public String showYNMessageCommon(Object msg, String title, int msgType, boolean warningType, String[] optionsAvailable, int initialOptionIndex) {
+		JOptionPane pane = new JOptionPane(styled(msg), msgType, YES_OR_NO_CANC, warningType ? ICON_WARN_REF : ICON_QUESTION_REF,
+				optionsAvailable, optionsAvailable[initialOptionIndex]);
+		Object answer = showPaneDialog(pane, title, windowIcon(warningType ? WARN : QUESTION));
+		return isAnswer(answer) ? (String) answer : null;
+	}
+
+	/** Message with the given buttons; nothing is shown while advices are disabled */
+	protected void showMessageCommon(Object msg, String title, int msgType, Object[] choiceOptions, Object defaultOption) {
+		if (!enabledAdvices) {
+			return;
+		}
+		JOptionPane pane = new JOptionPane(styled(msg), msgType, JOptionPane.DEFAULT_OPTION, messageIcon(msgType), choiceOptions, defaultOption);
+		showPaneDialog(pane, title, windowIcon(msgType));
+	}
+
+	/**
+	 * Shows the pane in a modal, always on top dialog centered on the monitor in use and returns the pane value once
+	 * it is closed. Esc closes it like the X: no answer. For the first seconds the dialog takes the focus back from
+	 * other windows (while the application starts they may steal it from a question).
+	 */
+	protected Object showPaneDialog(final JOptionPane pane, String title, Image windowIcon) {
+		GraphicsConfiguration monitor = getCurrentMonitor(getDialogParent());
+		final JDialog dialog = new JDialog(getDialogWindow(), title, Dialog.ModalityType.APPLICATION_MODAL, monitor);
+		dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+		dialog.setContentPane(pane);
+		if (windowIcon != null) {
+			dialog.setIconImage(windowIcon);
+		}
+		dialog.pack();
+		dialog.getRootPane().registerKeyboardAction(e -> dialog.dispose(),
+				KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
+		// a button (or Enter in the input field) sets the value: the dialog closes
+		pane.addPropertyChangeListener(evt -> {
+			String property = evt.getPropertyName();
+			if (dialog.isVisible() && (JOptionPane.VALUE_PROPERTY.equals(property) || JOptionPane.INPUT_VALUE_PROPERTY.equals(property))) {
+				dialog.setVisible(false);
+			}
+		});
+
+		Rectangle bounds = monitor.getBounds();
+		dialog.setLocation(bounds.x + (bounds.width - dialog.getWidth()) / 2, bounds.y + (bounds.height - dialog.getHeight()) / 2);
+		dialog.setAlwaysOnTop(true);
+		dialog.addWindowListener(new FocusGuard(dialog, pane));
+		dialog.setVisible(true);
+		dialog.dispose();
+		return pane.getValue();
+	}
+
+	/** Icon inside message dialogs */
+	protected Icon messageIcon(int msgType) {
+		switch (msgType) {
+			case ERR: return ICON_ERR_REF;
+			case WARN: return ICON_WARN_REF;
+			case QUESTION: return ICON_QUESTION_REF;
+			default: return ICON_INFO_REF;
+		}
+	}
+
+	/** Icon of the dialog window (title bar, task bar), null for the default one */
+	protected Image windowIcon(int msgType) {
+		Icon icon = messageIcon(msgType);
+		try {
+			return icon == null ? null : GuiUtils.iconToImage(icon);
+		} catch (RuntimeException e) {
+			return null;
+		}
 	}
 
 	/**
@@ -154,17 +523,7 @@ public class JOptionHelper {
 		return parentComponent;
 	}
 
-	/** Centers the dialog on its parent, or on the monitor last used by the application when no window is visible */
-	protected void placeDialog(JDialog dialog) {
-		Component parent = getDialogParent();
-		if (parent != null) {
-			dialog.setLocationRelativeTo(parent);
-		} else {
-			ScreenMemory.centerOnLastScreen(dialog);
-		}
-	}
-
-	/** Window owning the dialogs: the parent itself when it is a window (getWindowAncestor skips it) */
+	/** Window owning the dialogs: the parent itself when it is a window (getWindowAncestor skips it), null if none */
 	protected Window getDialogWindow() {
 		Component parent = getDialogParent();
 		if (parent == null) {
@@ -173,734 +532,123 @@ public class JOptionHelper {
 		}
 		return parent instanceof Window ? (Window) parent : SwingUtilities.getWindowAncestor(parent);
 	}
-	public void setLastKnownLocation(Point location) {
-		this.lastKnownLocation = location;
-		lastKnownLocation.x += 10;
-		lastKnownLocation.y += 10;
-	}
 
-	/**
-	 * Shows a customizable message dialog that remains alwaysOnTop. Returns true if ok is selected, false in other cases
-	 * msgType can be error, info, warn, exc...
-	 */
-	public boolean showYNDialog(String msg, String title, int msgType) {
-
-		return showYNMessageCommon(msg, title, msgType, false, false, false);
-	}
-
-	/**
-	 * Shows a warning customizable message dialog that remains alwaysOnTop. Returns true if ok is selected, false in other cases
-	 * msgType can be error, info, warn, exc...
-	 */
-	public boolean showYNDialogWarn(String msg, String title, int msgType) {
-
-		return showYNMessageCommon(msg, title, msgType, false, true, false);
-	}
-
-	/**
-	 * Shows a customizable message dialog that remains alwaysOnTop. Returns true if ok is selected, false in other cases
-	 * msgType can be error, info, warn, exc...
-	 */
-	public Boolean showYNOrNullDialog(String msg, String title, int msgType) {
-
-		return showYNMessageCommon(msg, title, msgType, true, false, false);
-	}
-
-	/**
-	 * Shows a customizable message dialog that remains alwaysOnTop. Returns true if ok is selected, false in other cases
-	 * msgType can be error, info, warn, exc...
-	 */
-	public Boolean showYNOrNullDialogWarn(String msg, String title) {
-
-		return showYNMessageCommon(msg, title, JOptionPane.WARNING_MESSAGE, true, true, false);
-	}
-
-	/**
-	 * Shows a customizable message dialog that remains alwaysOnTop. Returns true if ok is selected, false in other cases
-	 * msgType can be error, info, warn, exc...
-	 */
-	public void showTypedOKDialog(String msg, String title, int msgType) {
-
-		showMessageCommon(msg, title, msgType, okOnlyOptions, okOnlyOptions[0]);
-	}
-
-	/**
-	 * Shows an error message
-	 * @param msg nullable, but should be not null and not empty to be clear to user
-	 * @param title nullable
-	 */
-	public void error(String msg) {
-		if (enabledAdvices) {
-			msg = (!StringWorker.isEmpty(msg)) ? msg : DEF_ERR_MSG;
-			showMessageCommon(msg, msg, ERR, okOnlyOptions, okOnlyOptions[0]);
-		}
-	}
-
-	public void error(String msg, SafeLogger logger, Throwable e) {
-		error(msg);
-		logger.error("Cannot import theme.", e);
-	}
-
-	public void error(String msg, SafeLogger logger) {
-		error(msg);
-		logger.error("Cannot import theme.");
-	}
-
-	/**
-	 * Shows an error message
-	 * @param msg nullable, but should be not null and not empty to be clear to user
-	 * @param title nullable
-	 */
-	public void error(String msg, String title) {
-		if (enabledAdvices) {
-			title = (!StringWorker.isEmpty(title)) ? title : DEF_ERR_MSG;
-			msg = (!StringWorker.isEmpty(msg)) ? msg : DEF_ERR_MSG;
-			showMessageCommon(msg, title, ERR, okOnlyOptions, okOnlyOptions[0]);
-		}
-	}
-
-	/**
-	 * Shows an error message within a scrollable panel, useful to show long messages
-	 *
-	 * @param msg nullable, but should be not null and not empty to be clear to user
-	 * @param title nullable
-	 */
-	public boolean errorScroll(String msg, String title) {
-		msg = (!StringWorker.isEmpty(msg)) ? msg : DEF_ERR_MSG;
-		JScrollPane scroller = getScrollableDialogPanel(msg);
-		GuiUtils.scrollJScrollPane(scroller, false);
-		return showYNMessageCommon(scroller, title, ERR, false, false, false);
-	}
-
-	/**
-	 * Shows an error message within a scrollable panel, useful to show long messages
-	 * This version pretty prints an exception/error (throwable)
-	 *
-	 * @param msg nullable, but should be not null and not empty to be clear to user
-	 * @param title nullable
-	 */
-	public void errorScroll( String msg, String title, Throwable e) {
-		if (enabledAdvices) {
-			msg = (!StringWorker.isEmpty(msg)) ? msg : DEF_ERR_MSG;
-			String exception = Arrays.deepToString(e.getStackTrace());
-			String newMsg = msg+"\n\n"+exception;
-			JScrollPane scroller = getScrollableDialogPanel(newMsg);
-			GuiUtils.scrollJScrollPane(scroller, false);
-			showMessageCommon(scroller, title, ERR, okOnlyOptions, okOnlyOptions[0]);
-		}
-	}
-
-	/**
-	 * Shows an error message within a scrollable panel, useful to show long messages. The default options are YES/NO
-	 * This version pretty prints an exception/error (throwable)
-	 *
-	 * @param msg nullable, but should be not null and not empty to be clear to user
-	 * @param title nullable
-	 *
-	 * @return the selected object between options, or null if nothing is selected
-	 */
-	public Object errorScroll(String msg, String title, Throwable e, Object[] options, int msgOption) {
-		Object res = null ;
-		try {
-			msg = (!StringWorker.isEmpty(msg)) ? msg : DEF_ERR_MSG;
-			String exception = Arrays.deepToString(e.getStackTrace());
-			String newMsg = msg + "\n\n" + exception;
-			JScrollPane scroller = getScrollableDialogPanel(newMsg);
-			GuiUtils.scrollJScrollPane(scroller, false);
-			res = JEnhancedOptionPane.showInputDialog(title, false, getDialogParent(), scroller, msgOption, options, ERR, ICON_ERR_REF, null);
-		} catch (Exception e2) {
-		}
-
-		return res;
-	}
-
-	/**
-	 * Shows a warning message
-	 * @param msg nullable, but should be not null and not empty to be clear to user
-	 * @param title nullable
-	 */
-	public void warn(String msg, String title) {
-		if (enabledAdvices) {
-			title = (!StringWorker.isEmpty(title)) ? title : DEF_WARN_MSG;
-			msg = (!StringWorker.isEmpty(msg)) ? msg : DEF_WARN_MSG;
-			showMessageCommon(msg, title, WARN, okOnlyOptions, okOnlyOptions[0]);
-		}
-	}
-
-	/**
-	 * Shows a warning message
-	 * @param msg nullable, but should be not null and not empty to be clear to user
-	 * @param title nullable
-	 */
-	public void warn(String msg) {
-		if (enabledAdvices) {
-			msg = (!StringWorker.isEmpty(msg)) ? msg : DEF_WARN_MSG;
-			showMessageCommon(msg, msg, WARN, okOnlyOptions, okOnlyOptions[0]);
-		}
-	}
-
-	/**
-	 * Shows a warning message within a scrollable panel, useful to show long messages
-	 *
-	 * @param msg nullable, but should be not null and not empty to be clear to user
-	 * @param title nullable
-	 */
-	public void warnScroll(String msg, String title) {
-		if (enabledAdvices) {
-			msg = (!StringWorker.isEmpty(msg)) ? msg : DEF_WARN_MSG;
-			JScrollPane scroller = getScrollableDialogPanel(msg);
-			GuiUtils.scrollJScrollPane(scroller, false);
-			showMessageCommon(scroller, title, WARN, okOnlyOptions, okOnlyOptions[0]);
-		}
-	}
-
-	/**
-	 * Shows an error message within a scrollable panel, useful to show long messages. The default options are YES/NO
-	 * This version pretty prints an exception/error (throwable)
-	 *
-	 * @param msg nullable, but should be not null and not empty to be clear to user
-	 * @param title nullable
-	 *
-	 * @return the selected object between options, or null if nothing is selected
-	 */
-	public Object warnScroll(String msg, String title, Throwable e, Object[] options, int msgOption) {
-		Object res = null ;
-		try {
-			msg = (!StringWorker.isEmpty(msg)) ? msg : DEF_WARN_MSG;
-			String exception = Arrays.deepToString(e.getStackTrace());
-			String newMsg = msg + "\n\n" + exception;
-			JScrollPane scroller = getScrollableDialogPanel(newMsg);
-			GuiUtils.scrollJScrollPane(scroller, false);
-			res = JEnhancedOptionPane.showInputDialog(title, false, getDialogParent(), scroller, msgOption, options, ERR, ICON_WARN_REF, null);
-		} catch (Exception e2) {
-		}
-
-		return res;
-	}
-
-	/**
-	 * Shows a INFO message
-	 * @param msg nullable, but should be not null and not empty to be clear to user
-	 * @param title nullable
-	 */
-	public void info(String msg) {
-		if (enabledAdvices) {
-			msg = (!StringWorker.isEmpty(msg)) ? msg : DEF_INFO_MSG;
-			showMessageCommon(msg, msg, INFO, okOnlyOptions, okOnlyOptions[0]);
-		}
-	}
-
-	/**
-	 * Shows a INFO message
-	 * @param msg nullable, but should be not null and not empty to be clear to user
-	 * @param title nullable
-	 */
-	public void info(String msg, String title) {
-		if (enabledAdvices) {
-			title = (!StringWorker.isEmpty(title)) ? title : DEF_INFO_MSG;
-			msg = (!StringWorker.isEmpty(msg)) ? msg : DEF_INFO_MSG;
-			showMessageCommon(msg, title, INFO, okOnlyOptions, okOnlyOptions[0]);
-		}
-	}
-
-	public void info(String msg, SafeLogger logger) {
-		error(msg);
-		logger.info(msg);
-	}
-
-
-	/**
-	 * Shows a information message within a scrollable panel, useful to show long messages
-	 *
-	 * @param msg nullable, but should be not null and not empty to be clear to user
-	 * @param title nullable
-	 */
-	public void infoScroll(String msg, String title) {
-		if (enabledAdvices) {
-			msg = (!StringWorker.isEmpty(msg)) ? msg : DEF_INFO_MSG;
-			JScrollPane scroller = getScrollableDialogPanel(msg);
-			showMessageCommon(scroller, title, INFO, okOnlyOptions, okOnlyOptions[0]);
-		}
-	}
-
-	/**
-	 * Shows a information message within a scrollable panel, useful to show long messages
-	 *
-	 * @param msg nullable, but should be not null and not empty to be clear to user
-	 * @param title nullable
-	 */
-	public void infoScroll(String msg, String title, Dimension dimension) {
-		if (enabledAdvices) {
-			msg = (!StringWorker.isEmpty(msg)) ? msg : DEF_INFO_MSG;
-			JScrollPane scroller = getScrollableDialogPanel(msg);
-			scroller.setMinimumSize(dimension);
-			scroller.setPreferredSize(dimension);
-			showMessageCommon(scroller, title, INFO, okOnlyOptions, okOnlyOptions[0]);
-		}
-	}
-
-	/**
-	 * Shows a Question message
-	 * @param msg nullable, but should be not null and not empty to be clear to user
-	 * @param title nullable
-	 */
-	public void question(String msg, String title) {
-		if (enabledAdvices) {
-			title = (!StringWorker.isEmpty(title)) ? title : DEF_INFO_MSG;
-			msg = (!StringWorker.isEmpty(msg)) ? msg : DEF_INFO_MSG;
-			showMessageCommon(msg, title, QUESTION, okOnlyOptions, okOnlyOptions[0]);
-		}
-	}
-
-	/**
-	 * Shows a plain message
-	 * @param msg nullable, but should be not null and not empty to be clear to user
-	 * @param title nullable
-	 */
-	public void plainMsg(String msg, String title) {
-		if (enabledAdvices) {
-			title = (!StringWorker.isEmpty(title)) ? title : "Message";
-			msg = (!StringWorker.isEmpty(msg)) ? msg : "Information message not specified";
-			showMessageCommon(msg, title, PLAIN, okOnlyOptions, okOnlyOptions[0]);
-		}
-	}
-
-	/**
-	 * Shows a question and return boolean choice
-	 * @param msg nullable, but should be not null and not empty to be clear to user
-	 * @param title nullable
-	 */
-	public boolean yesOrNo(String msg, String title) {
-
-		title = (!StringWorker.isEmpty(title)) ? title : "Choose an option";
-		msg = (!StringWorker.isEmpty(msg)) ? msg : "Choose an Option";
-
-		return showYNMessageCommon(msg, title, QUESTION, false, false, false);
-	}
-
-	/**
-	 * Shows a question and return boolean choice
-	 * @param msg nullable, but should be not null and not empty to be clear to user
-	 * @param title nullable
-	 */
-	public boolean yesOrNo(String msg) {
-
-		msg = (!StringWorker.isEmpty(msg)) ? msg : "Choose an Option";
-
-		return showYNMessageCommon(msg, msg, QUESTION, false, false, false);
-	}
-
-	public boolean askOverwriteFile(File file) {
-		String msg = GuiUtils.encapsulateInHtml("<b>File already exists</b>, do you want to overwrite it?<br>" + file);
-		return yesOrNo(msg, "Overwrite?");
-	}
-
-	/**
-	 * Shows a question and return int choice (OK|NO|CANC)
-	 * @param msg nullable, but should be not null and not empty to be clear to user
-	 * @param title nullable
-	 */
-	public int yesNoOrCanc(String msg, String title) {
-
-		title = (!StringWorker.isEmpty(title)) ? title : "Plain";
-		msg = (!StringWorker.isEmpty(msg)) ? msg : "Information message not specified";
-		Boolean boolRes = showYNMessageCommon(msg, title, QUESTION, true, false, true);
-		int result = boolRes == null ? CANC : boolRes ? OK : NO;
-
-		// TODO check for bug when pressing X|ESC -> return no but should return canc
-
-		return result;
-	}
-
-	public String askForString(String msg, String title) {
-
-		title = (!StringWorker.isEmpty(title)) ? title : "Specify a String";
-		msg = (!StringWorker.isEmpty(msg)) ? msg : "Insert a String";
-
-		return askForString(msg, title, "New");
-	}
-
-	public String askForString(String msg) {
-
-		msg = (!StringWorker.isEmpty(msg)) ? msg : "Insert a String";
-
-		return askForString(msg, msg, "New");
-	}
-
-	public String askForString(String msg, String title, String initialValue) {
-		String unsafe = askForStringNullable(msg, title, initialValue, new Object[]{"Confirm"});
-		unsafe = unsafe == null ? "" : unsafe;
-
-		return unsafe;
-	}
-
-	/**
-	 * Returns null if cancel is pressed
-	 * @param msg
-	 * @param title
-	 * @return selected string, or null if dialog is closed
-	 */
-	public String askForStringNullable(String msg, String title) {
-
-		return askForStringNullable(msg, title, "", new Object[]{"Confirm"});
-	}
-
-	/**
-	 * Returns null if cancel is pressed
-	 * @param msg
-	 * @param title
-	 * @param initialVal
-	 * @return selected string, or null if dialog is closed
-	 */
-	public String askForStringNullable(String msg, String title, String initialVal) {
-
-		return askForStringNullable(msg, title, initialVal, new Object[]{"Confirm"});
-	}
-
-	/**
-	 * Shows a customizable message dialog that remains alwaysOnTop. Returns true if ok is selected, false in other cases
-	 * msgType can be error, info, warn, exc...
-	 */
-	public String askForStringNullable(Object msg, String title, String initialValue, Object options[]) {
-
-		final JOptionPane pane = new JOptionPane(
-				msg instanceof String ? getLabelStyledText((String)msg) : msg, JOptionPane.QUESTION_MESSAGE,
-				JOptionPane.OK_CANCEL_OPTION, null,
-				options, initialValue);
-		pane.setWantsInput(true);
-		pane.setComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT);
-		pane.selectInitialValue();
-		pane.setInitialSelectionValue(initialValue);
-		final JDialog dialog = pane.createDialog(getDialogParent(), title);
-		placeDialog(dialog);
-		dialog.setAutoRequestFocus(true);
-		dialog.setModal(true);
-
-		GuiUtils.launchThreadSafeSwing(new Runnable() {
-			@Override
-			public void run() {
-				try {
-					Point center = GuiUtils.getCenter(dialog);
-					GuiUtils.mouseMove(center);
-					Thread.sleep(100);
-					GuiUtils.mouseClick(center.x, center.y);
-				} catch (InterruptedException e) {}
-			}
-		});
-
-		dialog.setAlwaysOnTop(true);
-		dialog.setVisible(true);
-
-		final Object value = pane.getInputValue();
-		return (value == JOptionPane.UNINITIALIZED_VALUE) ? null : (String) value;
-	}
-
-	public char[] askForPasswordNullable(String msg, String title, int maxLength, String confirmBtnText) {
-
-		Object[] options = new Object[] {confirmBtnText};
-		Choice<char[]> result = askForPasswordNullable(msg, title, maxLength, options);
-
-		return result != null ? result.value : null;
-	}
-
-	public Choice<char[]> askForPasswordNullable(String msg, String title, int maxLength, Object[] options) {
-
-		JPanel panel = new JPanel();
-		JLabel label = new JLabel(msg);
-		JPasswordField pass = new JPasswordField(10);
-		panel.add(label);
-		panel.add(pass);
-
-		int option = JOptionPane.showOptionDialog(getDialogParent(), panel, title,
-				JOptionPane.NO_OPTION, QUESTION,
-				null, options, options[0]);
-
-		if(option != JOptionPane.DEFAULT_OPTION) {
-			return new Choice<char[]>(option, pass.getPassword());
-
-		} else {
-			return null;
-		}
-	}
-
-	public void setAdvicesEnabled(boolean enabled) {
-		enabledAdvices = enabled;
-	}
-	public Dimension getIF_SCROLLABLE_DEF_DIMENSION() {
-		return IF_SCROLLABLE_DEF_DIMENSION;
-	}
-
-	public void setIF_SCROLLABLE_DEF_DIMENSION(Dimension iF_SCROLLABLE_DEF_DIMENSION) {
-		IF_SCROLLABLE_DEF_DIMENSION = iF_SCROLLABLE_DEF_DIMENSION;
-	}
-
-	// PRIVATE METHODS
-
-	protected JScrollPane getScrollableDialogPanel(String preloadedMsg) {
-		preloadedMsg = (preloadedMsg == null)? "" : preloadedMsg;
-
-		JTextArea textArea = new JTextArea("Insert your Text here");
-		JScrollPane scrollPane = new JScrollPane();
-		scrollPane.setViewportView(textArea);
-		scrollPane.setVisible(true);
-		scrollPane.setBackground(Color.DARK_GRAY);
-		scrollPane.setForeground(Color.white);
-		textArea.setBackground(Color.DARK_GRAY);
-		textArea.setForeground(Color.white);
-		textArea.setLineWrap(true);
-		textArea.setWrapStyleWord(true);
-		textArea.setMargin(new Insets(6,6,6,6));
-		textArea.setFont(new Font("Segoe UI", Font.PLAIN, 18));
-		scrollPane.setPreferredSize(IF_SCROLLABLE_DEF_DIMENSION);
-
-		textArea.setText(preloadedMsg);
-		GuiUtils.scrollJScrollPane(scrollPane, false);
-		textArea.requestFocus();
-		textArea.setCaretPosition(0);
-
-		return scrollPane;
-	}
-
-	public Boolean showYNMessageCommonOld(Object msg, String title, int msgType, boolean allowNull, boolean warningType, boolean cancEnabled) {
-
-		Icon icon = warningType? ICON_WARN_REF : ICON_QUESTION_REF;
-		int option = cancEnabled ? YES_OR_NO_CANC : YES_OR_NO;
-		Object[] optionsAvailable = cancEnabled ? defaultOptionsExtended : defaultOptions;
-
-		final JOptionPane optionPane = new JOptionPane(
-				msg instanceof String ? getLabelStyledText((String)msg) : msg,
-        		msgType,
-        		option,
-        		icon,
-        		optionsAvailable,
-        		allowNull ? optionsAvailable[optionsAvailable.length - 1] : optionsAvailable[0]);
-
-		final JDialog dialog = optionPane.createDialog(getDialogParent(), title);
-		try {
-			dialog.setAlwaysOnTop(true);
-			dialog.enableInputMethods(true);
-			placeDialog(dialog);
-			centerOnParentMonitor(dialog, getDialogParent());
-//			GuiUtils.moveRelativeTo(dialog, getDialogParent());
-			dialog.toFront();
-			dialog.setVisible(true);
-			dialog.dispose();
-		} catch (Exception e) {
-		}
-
-		final Object value = optionPane.getValue();
-		if (value != null) {
-			return (cancEnabled && value.equals(defaultOptionsExtended[2])) ? null : (value.equals(optionsAvailable[0]));
-		} else {
-			return (allowNull) ? null : false;
-		}
-	}
-	
+	/** Monitor of the visible parent, else the one of {@link #lastKnownLocation}, else the one last used by the application */
 	protected GraphicsConfiguration getCurrentMonitor(Component parent) {
 		if (parent != null && parent.isShowing() && parent.getGraphicsConfiguration() != null) {
 			return parent.getGraphicsConfiguration();
 		}
-
 		GraphicsEnvironment ge = GraphicsEnvironment.getLocalGraphicsEnvironment();
 		Point reference = lastKnownLocation;
 		if (reference == null) {
-			// no visible parent: use the monitor where the application was last used
 			Rectangle lastScreen = ScreenMemory.getLastScreenBounds();
 			reference = new Point((int) lastScreen.getCenterX(), (int) lastScreen.getCenterY());
 		}
-		for (GraphicsDevice gd : ge.getScreenDevices()) {
-			GraphicsConfiguration gc = gd.getDefaultConfiguration();
+		for (GraphicsDevice device : ge.getScreenDevices()) {
+			GraphicsConfiguration gc = device.getDefaultConfiguration();
 			if (gc.getBounds().contains(reference)) {
 				return gc;
 			}
 		}
 		return ge.getDefaultScreenDevice().getDefaultConfiguration();
 	}
-	
-	public Boolean showYNMessageCommon(Object msg, String title, int msgType, boolean allowNull, boolean warningType, boolean cancEnabled) {
 
-		Icon icon = warningType ? ICON_WARN_REF : ICON_QUESTION_REF;
-		int option = cancEnabled ? YES_OR_NO_CANC : YES_OR_NO;
-		Object[] optionsAvailable = cancEnabled ? defaultOptionsExtended : defaultOptions;
+	/** Read-only scrollable text for long messages, scrolled to the top */
+	protected JScrollPane getScrollableDialogPanel(String text) {
+		JTextArea textArea = new JTextArea(text == null ? "" : text);
+		textArea.setEditable(false);
+		textArea.setBackground(Color.DARK_GRAY);
+		textArea.setForeground(Color.WHITE);
+		textArea.setLineWrap(true);
+		textArea.setWrapStyleWord(true);
+		textArea.setMargin(new Insets(6, 6, 6, 6));
+		textArea.setFont(new Font("Segoe UI", Font.PLAIN, 18));
+		textArea.setCaretPosition(0);
 
-		final JOptionPane optionPane = new JOptionPane(msg instanceof String ? getLabelStyledText((String) msg) : msg,
-				msgType, option, icon, optionsAvailable,
-				allowNull ? optionsAvailable[optionsAvailable.length - 1] : optionsAvailable[0]);
-
-		// *** MONITOR CORRETTO ***
-		GraphicsConfiguration gc = getCurrentMonitor(getDialogParent());
-
-		final JDialog dialog = new JDialog(getDialogWindow(), title,
-				Dialog.ModalityType.APPLICATION_MODAL, gc);
-
-		dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-		dialog.setContentPane(optionPane);
-		dialog.pack();
-		// Esc = close the window (no choice made: cancel), like the X
-		dialog.getRootPane().registerKeyboardAction(e -> dialog.dispose(), javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0), javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW);
-
-		// Chiudi quando cambia il valore
-		optionPane.addPropertyChangeListener(evt -> {
-			String prop = evt.getPropertyName();
-			if (dialog.isVisible() && evt.getSource() == optionPane
-					&& (prop.equals(JOptionPane.VALUE_PROPERTY) || prop.equals(JOptionPane.INPUT_VALUE_PROPERTY))) {
-				dialog.setVisible(false);
-			}
-		});
-
-		// Centra sul monitor corretto
-		Rectangle bounds = gc.getBounds();
-		dialog.setLocation(bounds.x + (bounds.width - dialog.getWidth()) / 2,
-				bounds.y + (bounds.height - dialog.getHeight()) / 2);
-
-		dialog.setAlwaysOnTop(true);
-		dialog.toFront();
-		// while the application is still starting, other windows may take the focus away from the question: for the
-		// first seconds the dialog takes it back (afterwards the user is free to switch to other windows)
-		final long shownAt = System.currentTimeMillis();
-		dialog.addWindowListener(new java.awt.event.WindowAdapter() {
-			@Override
-			public void windowOpened(java.awt.event.WindowEvent e) {
-				dialog.toFront();
-				dialog.requestFocus();
-			}
-
-			@Override
-			public void windowDeactivated(java.awt.event.WindowEvent e) {
-				if (dialog.isShowing() && System.currentTimeMillis() - shownAt < 4000) {
-					javax.swing.SwingUtilities.invokeLater(() -> {
-						if (dialog.isShowing()) {
-							dialog.toFront();
-							dialog.requestFocus();
-						}
-					});
-				}
-			}
-		});
-		dialog.setVisible(true);
-		dialog.dispose();
-
-		final Object value = optionPane.getValue();
-		// window closed without a choice (X or Esc): the value is UNINITIALIZED or CLOSED_OPTION, it is not an answer
-		if (value != null && value != JOptionPane.UNINITIALIZED_VALUE && !Integer.valueOf(JOptionPane.CLOSED_OPTION).equals(value)) {
-			return (cancEnabled && value.equals(defaultOptionsExtended[2])) ? null
-					: (value.equals(optionsAvailable[0]));
-		} else {
-			return allowNull ? null : false;
-		}
+		JScrollPane scrollPane = new JScrollPane(textArea);
+		scrollPane.setBackground(Color.DARK_GRAY);
+		scrollPane.setForeground(Color.WHITE);
+		scrollPane.setPreferredSize(IF_SCROLLABLE_DEF_DIMENSION);
+		GuiUtils.scrollJScrollPane(scrollPane, false);
+		return scrollPane;
 	}
 
-	
-	public static void centerOnParentMonitor(Component dialog, Component parent) {
-		GraphicsConfiguration gc = parent != null ? parent.getGraphicsConfiguration() : null;
-		Rectangle bounds = gc != null ? gc.getBounds() : ScreenMemory.getLastScreenBounds();
-		int W = dialog.getWidth();
-		int H = dialog.getHeight();
-		int x = bounds.x + (bounds.width - W) / 2;
-		int y = bounds.y + (bounds.height - H) / 2;
-		dialog.setLocation(x, y);
-	}
-
-	public String showYNMessageCommon(Object msg, String title, int msgType, boolean warningType, String[] optionsAvailable, int initialOptionIndex) {
-		Icon icon = warningType? ICON_WARN_REF : ICON_QUESTION_REF;
-		final JOptionPane optionPane = new JOptionPane(
-				msg instanceof String ? getLabelStyledText((String)msg) : msg,
-						msgType,
-						YES_OR_NO_CANC,
-						icon,
-						optionsAvailable,
-						optionsAvailable[initialOptionIndex]);
-
-		final JDialog dialog = optionPane.createDialog(getDialogParent(), title);
-		try {
-			dialog.setAlwaysOnTop(true);
-			dialog.enableInputMethods(true);
-			placeDialog(dialog);
-			dialog.toFront();
-			dialog.setVisible(true);
-			dialog.dispose();
-		} catch (Exception e) {
-		}
-
-		return (String) optionPane.getValue();
-	}
-
-	// Used internally to create other various dialogs without user input
-	protected void showMessageCommon(Object msg, String title, int msgType, Object[] choiceOptions, Object defaultOption) {
-		if (enabledAdvices) {
-
-			Icon icon = ICON_INFO_REF;
-			if (WARN == msgType) {
-				icon = ICON_WARN_REF;
-			} else if (ERR == msgType) {
-				icon = ICON_ERR_REF;
-			} else if (QUESTION == msgType) {
-				icon = ICON_QUESTION_REF;
-			}
-
-			final JOptionPane optionPane = new JOptionPane(
-					msg instanceof String ? getLabelStyledText((String) msg) : msg,
-					msgType,
-					JOptionPane.OK_OPTION,
-					icon,
-					choiceOptions,
-					defaultOption);
-
-			JDialog dialog = optionPane.createDialog(getDialogParent(), title);
-			dialog.setAlwaysOnTop(true);
-			placeDialog(dialog);
-			dialog.toFront();
-
-			try {
-				dialog.setIconImage(GuiUtils.iconToImage(icon));
-			} catch (Exception e1) {}
-
-			try {
-				dialog.setVisible(true);
-				dialog.dispose();
-			} catch (Exception e) {
-			}
-		}
-	}
-
+	/** Centered label with the dialogs font, for text messages */
 	public JLabel getLabelStyledText(String msg) {
 		JLabel label = new JLabel(msg, SwingConstants.CENTER);
 		label.setOpaque(false);
 		label.setFont(DEFAULT_FONT);
-		label.setVisible(true);
-		label.revalidate();
-		label.repaint();
-
 		return label;
 	}
 
-	/**
-	 * open dialog in parent JComponent, displaying msg
-	 * Check first precondition, if true ask to user else return false.
-	 * After, if OK executes actionOK.
-	 *
-	 * @return if OK return true, NO return false, else return null if cancel is pressed or window closed
-	 */
-	public Boolean askYorNPrecond(String title, String msg, Component parent, boolean precondition) {
-			int askSave = CANC;
-
-			if (precondition) {
-				askSave = yesNoOrCanc(msg, title);
-			}else {
-				return false;
-			}
-
-			if(askSave == OK){
-				return true;
-
-			}else if(askSave == NO) {
-				return false;
-			}
-
-			return null;
+	/** Answer chosen among the given options, null when closed without a choice */
+	private Object chooseOption(Object content, String title, int msgType, Object[] options, int optionType) {
+		JOptionPane pane = new JOptionPane(content, msgType, optionType, messageIcon(msgType), options, null);
+		Object answer = showPaneDialog(pane, title, windowIcon(msgType));
+		return isAnswer(answer) ? answer : null;
 	}
 
-	public class Choice<T>{
+	private Object styled(Object msg) {
+		return msg instanceof String ? getLabelStyledText((String) msg) : msg;
+	}
+
+	/** Pane value of a real choice: not null, not uninitialized (X or Esc), not CLOSED_OPTION */
+	private static boolean isAnswer(Object value) {
+		return value != null && value != JOptionPane.UNINITIALIZED_VALUE && !Integer.valueOf(JOptionPane.CLOSED_OPTION).equals(value);
+	}
+
+	private static Object firstOf(Object[] options) {
+		return options == null || options.length == 0 ? null : options[0];
+	}
+
+	private static String orDefault(String text, String def) {
+		return StringWorker.isEmpty(text) ? def : text;
+	}
+
+	/** The message followed by the full stack trace of the cause (with its own causes) */
+	static String withStackTrace(String msg, Throwable cause) {
+		if (cause == null) {
+			return msg;
+		}
+		StringWriter trace = new StringWriter();
+		cause.printStackTrace(new PrintWriter(trace));
+		return msg + "\n\n" + trace;
+	}
+
+	/** Brings the dialog to front when it opens, and back to front if another window takes the focus at once */
+	private static final class FocusGuard extends WindowAdapter {
+		private final JDialog dialog;
+		private final JOptionPane pane;
+		private final long openedAt = System.currentTimeMillis();
+
+		FocusGuard(JDialog dialog, JOptionPane pane) {
+			this.dialog = dialog;
+			this.pane = pane;
+		}
+
+		@Override
+		public void windowOpened(WindowEvent e) {
+			dialog.toFront();
+			dialog.requestFocus();
+			// focus on the input field (initial text selected) or on the default button
+			pane.selectInitialValue();
+		}
+
+		@Override
+		public void windowDeactivated(WindowEvent e) {
+			if (dialog.isShowing() && System.currentTimeMillis() - openedAt < FOCUS_GUARD_MILLIS) {
+				SwingUtilities.invokeLater(() -> {
+					if (dialog.isShowing()) {
+						dialog.toFront();
+						dialog.requestFocus();
+					}
+				});
+			}
+		}
+	}
+
+	/** Button pressed (index of the options) and value typed in an input dialog */
+	public static class Choice<T> {
 		public int option = -1;
 		public T value;
 

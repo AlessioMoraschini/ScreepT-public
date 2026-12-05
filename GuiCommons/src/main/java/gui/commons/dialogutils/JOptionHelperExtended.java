@@ -19,20 +19,19 @@
 package gui.commons.dialogutils;
 
 import java.awt.Component;
-import java.awt.Dialog;
-import java.awt.GraphicsConfiguration;
-import java.awt.Rectangle;
+import java.awt.Image;
 
 import javax.swing.Icon;
 import javax.swing.ImageIcon;
-import javax.swing.JDialog;
-import javax.swing.JOptionPane;
-import javax.swing.SwingUtilities;
 
 import resources.GeneralConfig;
 import resources.IconsPathConfigurator;
 import various.common.light.gui.dialogs.msg.JOptionHelper;
 
+/**
+ * {@link JOptionHelper} with the ScreepT icons and dialog font: big icons inside the dialogs, small ones on the
+ * window. The dialogs themselves (monitor, Esc, focus) are the ones of the parent class.
+ */
 public class JOptionHelperExtended extends JOptionHelper {
 
 	public static void init() {
@@ -48,116 +47,26 @@ public class JOptionHelperExtended extends JOptionHelper {
 	}
 
 	public JOptionHelperExtended(Component parentComponent, boolean enableAdvices) {
-		this(parentComponent);
-		this.enabledAdvices = enableAdvices;
+		super(parentComponent, enableAdvices);
 	}
 
-	// PRIVATE METHODS
 	@Override
-	public Boolean showYNMessageCommon(Object msg, String title, int msgType, boolean allowNull, boolean warningType,
-			boolean cancEnabled) {
-		Icon icon = warningType ? ICON_WARN_REF : ICON_QUESTION_REF;
-		int option = cancEnabled ? YES_OR_NO_CANC : YES_OR_NO;
-		Object[] optionsAvailable = cancEnabled ? defaultOptionsExtended : defaultOptions;
-
-		final JOptionPane optionPane = new JOptionPane(msg instanceof String ? getLabelStyledText((String) msg) : msg,
-				msgType, option, icon, optionsAvailable,
-				allowNull ? optionsAvailable[optionsAvailable.length - 1] : optionsAvailable[0]);
-
-		// *** MONITOR CORRETTO ***
-		GraphicsConfiguration gc = getCurrentMonitor(getDialogParent());
-
-		final JDialog dialog = new JDialog(getDialogWindow(), title,
-				Dialog.ModalityType.APPLICATION_MODAL, gc);
-
-		dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-		dialog.setContentPane(optionPane);
-		dialog.pack();
-
-		// Chiudi quando cambia il valore
-		optionPane.addPropertyChangeListener(evt -> {
-			String prop = evt.getPropertyName();
-			if (dialog.isVisible() && evt.getSource() == optionPane
-					&& (prop.equals(JOptionPane.VALUE_PROPERTY) || prop.equals(JOptionPane.INPUT_VALUE_PROPERTY))) {
-				dialog.setVisible(false);
-			}
-		});
-
-		// Centra sul monitor corretto
-		Rectangle bounds = gc.getBounds();
-		dialog.setLocation(bounds.x + (bounds.width - dialog.getWidth()) / 2,
-				bounds.y + (bounds.height - dialog.getHeight()) / 2);
-
-		dialog.setAlwaysOnTop(true);
-		dialog.toFront();
-		dialog.setVisible(true);
-		dialog.dispose();
-
-		final Object value = optionPane.getValue();
-		// window closed without a choice (X or Esc): the value is UNINITIALIZED or CLOSED_OPTION, it is not an answer
-		if (value != null && value != JOptionPane.UNINITIALIZED_VALUE && !Integer.valueOf(JOptionPane.CLOSED_OPTION).equals(value)) {
-			return (cancEnabled && value.equals(defaultOptionsExtended[2])) ? null
-					: (value.equals(optionsAvailable[0]));
-		} else {
-			return allowNull ? null : false;
+	protected Icon messageIcon(int msgType) {
+		switch (msgType) {
+			case WARN: return new ImageIcon(IconsPathConfigurator.ICON_BIG_GEN_WARNING);
+			case ERR: return new ImageIcon(IconsPathConfigurator.ICON_BIG_GEN_ERROR);
+			case QUESTION: return new ImageIcon(IconsPathConfigurator.ICON_BIG_GEN_QUESTION);
+			default: return new ImageIcon(IconsPathConfigurator.ICON_BIG_GEN_INFO);
 		}
 	}
 
-	// Used internally to create other various dialogs without user input
 	@Override
-	protected void showMessageCommon(Object msg, String title, int msgType, Object[] choiceOptions,
-			Object defaultOption) {
-		if (enabledAdvices) {
-			ImageIcon icon = new ImageIcon();
-			ImageIcon iconBig = new ImageIcon();
-			if (WARN == msgType) {
-				icon = new ImageIcon(IconsPathConfigurator.ICON_GEN_WARNING);
-				iconBig = new ImageIcon(IconsPathConfigurator.ICON_BIG_GEN_WARNING);
-			} else if (ERR == msgType) {
-				icon = new ImageIcon(IconsPathConfigurator.ICON_GEN_ERROR);
-				iconBig = new ImageIcon(IconsPathConfigurator.ICON_BIG_GEN_ERROR);
-			} else if (QUESTION == msgType) {
-				icon = new ImageIcon(IconsPathConfigurator.ICON_GEN_QUESTION);
-				iconBig = new ImageIcon(IconsPathConfigurator.ICON_BIG_GEN_QUESTION);
-			} else {
-				icon = new ImageIcon(IconsPathConfigurator.ICON_GEN_INFO);
-				iconBig = new ImageIcon(IconsPathConfigurator.ICON_BIG_GEN_INFO);
-			}
-
-			final JOptionPane optionPane = new JOptionPane(
-					msg instanceof String ? getLabelStyledText((String) msg) : msg, msgType, OK, iconBig, choiceOptions,
-					defaultOption);
-			
-			// *** MONITOR CORRETTO ***
-			GraphicsConfiguration gc = getCurrentMonitor(getDialogParent());
-
-			final JDialog dialog = new JDialog(getDialogWindow(), title,
-					Dialog.ModalityType.APPLICATION_MODAL, gc);
-
-			dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
-			dialog.setContentPane(optionPane);
-			dialog.pack();
-			dialog.setIconImage(icon.getImage());
-
-			// Chiudi quando cambia il valore
-			optionPane.addPropertyChangeListener(evt -> {
-				String prop = evt.getPropertyName();
-				if (dialog.isVisible() && evt.getSource() == optionPane
-						&& (prop.equals(JOptionPane.VALUE_PROPERTY) || prop.equals(JOptionPane.INPUT_VALUE_PROPERTY))) {
-					dialog.setVisible(false);
-				}
-			});
-			
-			// Centra sul monitor corretto
-			Rectangle bounds = gc.getBounds();
-			dialog.setLocation(bounds.x + (bounds.width - dialog.getWidth()) / 2,
-					bounds.y + (bounds.height - dialog.getHeight()) / 2);
-
-			dialog.setAlwaysOnTop(true);
-			dialog.toFront();
-			dialog.setVisible(true);
-			dialog.dispose();
+	protected Image windowIcon(int msgType) {
+		switch (msgType) {
+			case WARN: return new ImageIcon(IconsPathConfigurator.ICON_GEN_WARNING).getImage();
+			case ERR: return new ImageIcon(IconsPathConfigurator.ICON_GEN_ERROR).getImage();
+			case QUESTION: return new ImageIcon(IconsPathConfigurator.ICON_GEN_QUESTION).getImage();
+			default: return new ImageIcon(IconsPathConfigurator.ICON_GEN_INFO).getImage();
 		}
 	}
-
 }

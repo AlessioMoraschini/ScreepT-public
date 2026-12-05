@@ -40,7 +40,7 @@ public class FileOptions {
 	// DEFAULT VALUES (usfeul to keep valid object during iniLoad, in case of null read or exception)
 	public final static boolean DEFAULT_FLAG_AUTOSAVE = true;
 	public final static boolean DEFAULT_FLAG_OVERWRITE = false;
-	public final static int DEFAULT_AUTOSAVE_INTERVAL = 5;
+	public final static int DEFAULT_AUTOSAVE_INTERVAL = 5 * 60 * 1000; // milliseconds, like the minimum below
 	public final static String DEFAULT_LAST_SRC_FOLDER_PATH = INItializerParent.USER_PERSONAL_DIR;
 	public final static String DEFAULT_LAST_DEST_FOLDER_PATH = INItializerParent.USER_PERSONAL_DIR;
 	public final static int DEFAULT_MIN_AUTOSAVE_INTERVAL = 60000;
