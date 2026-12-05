@@ -455,36 +455,27 @@ public class FileWorker {
 	 * 	to ensure that it is a not existing one.
 	 */
 	public static File renameJavaObjFile(File file) {
-		String fileName=file.getPath();
-
-		String extension = "";
-		String name = "";
-
-		int idxOfDot = fileName.lastIndexOf('.');   //Get the last index of . to separate extension
-		if(idxOfDot>=0) {
-			extension = fileName.substring(idxOfDot + 1);
-			name = fileName.substring(0, idxOfDot);
-		}else {
-			name = fileName;
+		if (!file.exists()) {
+			return file;
 		}
-
-		Path path = Paths.get(fileName);
-		int counter = 1;
-		File f = null;
-		while(Files.exists(path)){
-			// if already with parentesis number
-			if(name.substring(name.length()-1, name.length()).equals(")")) {
-				idxOfDot = fileName.lastIndexOf('(');
-				name = fileName.substring(0, idxOfDot);
+		// only the name: a dot in a parent folder is not an extension
+		String fileName = file.getName();
+		int dot = fileName.lastIndexOf('.');
+		String base = dot > 0 ? fileName.substring(0, dot) : fileName;
+		String extension = dot > 0 ? fileName.substring(dot) : "";
+		java.util.regex.Matcher numbered = NUMBERED_NAME.matcher(base);
+		if (numbered.matches()) {
+			base = numbered.group(1); // "name(2)" counts again from "name"
+		}
+		for (int counter = 1;; counter++) {
+			File candidate = new File(file.getParentFile(), base + "(" + counter + ")" + extension);
+			if (!candidate.exists()) {
+				return candidate;
 			}
-		    fileName = name+"("+counter+")."+extension;
-		    path = Paths.get(fileName);
-		    counter++;
 		}
-		f = new File(fileName);
-
-		return f;
 	}
+
+	private static final java.util.regex.Pattern NUMBERED_NAME = java.util.regex.Pattern.compile("(.+)\\(\\d+\\)");
 
 	/**
 	 * This method is meant to delete all folder content, deleting recursively also the folders inside it.

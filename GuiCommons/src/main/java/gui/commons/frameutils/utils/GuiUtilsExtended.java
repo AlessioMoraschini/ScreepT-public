@@ -33,8 +33,6 @@ import org.apache.log4j.Logger;
 
 import gui.commons.dialogutils.JOptionHelperExtended;
 import resources.GeneralConfig;
-import resources.SoundsConfigurator;
-import resources.SoundsManagerExtended;
 import various.common.light.gui.GuiUtils;
 import various.common.light.utility.string.CustomCodeFormatter;
 import various.common.light.utility.string.StringWorker;
@@ -148,7 +146,6 @@ public class GuiUtilsExtended extends GuiUtils {
 			}
 
 			if (!suppported || error) {
-				SoundsManagerExtended.playSound(SoundsConfigurator.ERROR, null);
 				logger.warn("Format not supported or an error occurred :-> skipping text replace in text area. " + unsupportedAdvice);
 				dialogHelper.warn(GuiUtils.encapsulateInHtml("<b>Cannot format with current settings</b></br>" + unsupportedAdvice), "Cannot Format text");
 			}

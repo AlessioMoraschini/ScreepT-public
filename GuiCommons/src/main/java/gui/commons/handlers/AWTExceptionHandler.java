@@ -23,8 +23,6 @@ import javax.swing.SwingUtilities;
 import gui.commons.dialogutils.JOptionHelperExtended;
 import initializer.configs.arch.InitOwner;
 import resources.GeneralConfig;
-import resources.SoundsConfigurator;
-import resources.SoundsManagerExtended;
 import various.common.light.runtime.IParametricRunnable;
 import various.common.light.runtime.ParametricExceptionThread;
 import various.common.light.utility.log.SafeLogger;
@@ -106,7 +104,6 @@ public class AWTExceptionHandler implements Thread.UncaughtExceptionHandler{
 				Object res = options[1];
 				
 				if (ParametricExceptionThread.isCriticalError(t)) {
-					SoundsManagerExtended.playSound(SoundsConfigurator.ERROR, null);
 
 					String outOfMemoryPreamble = t instanceof OutOfMemoryError ? 
 							"Not Enough RAM memory allocated to this process, to solve this you can increase the max memory option in launcher panel.\n\n" : "";
@@ -119,7 +116,6 @@ public class AWTExceptionHandler implements Thread.UncaughtExceptionHandler{
 					
 				}else{
 					if (initOwner.getInitializer().getGenOpt().isExceptionAdvicesEnabled()) {
-						SoundsManagerExtended.playSound(SoundsConfigurator.SOUND_PLING, null);
 						res = new JOptionHelperExtended(null).warnScroll(
 								"An Exception occurred, but I'm still here ;) "
 										+ "\n\n(if you don't want to see this message you can disable it going to preferences->general options and deselecting the related checkbox)\n\n => PRESS \"Kill Application\" IF YOU WANT TO CLOSE, TRYING TO SAVE CURRENT WORK\n\n =>"

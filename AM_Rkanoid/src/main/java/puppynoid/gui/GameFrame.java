@@ -199,28 +199,15 @@ public class GameFrame extends JFrame implements KeyListener {
 		try {
 			muteButton.setSelectedImage(GameConfigs.IMG_FOLDER + "muted.png");
 			muteButton.setDeselectedImage(GameConfigs.IMG_FOLDER + "unmuted.png");
-			muteButton.setOnClickAction(() -> {
-				if(!muteButton.isSelected) {
-					soundsManager.pause();
-					SoundsManager.MUTED = true;
-					generalConfig.setProperty(GeneralConfig.KEY_BASE_MUTED, true, true);
-					generalConfig.setProperty(GeneralConfig.KEY_EFFECTS_MUTED, true, true);
-				} else {
-					soundsManager.resumeLoop();
-					SoundsManager.MUTED = false;
-					generalConfig.setProperty(GeneralConfig.KEY_BASE_MUTED, false, true);
-					generalConfig.setProperty(GeneralConfig.KEY_EFFECTS_MUTED, false, true);
-				}
-			});
+			// the action runs before the button flips its state: a click asks for the opposite of the current one
+			muteButton.setOnClickAction(() -> applyMuted(!muteButton.isSelected));
 		} catch (IOException e) {
 			e.printStackTrace();
 		}
 		
-		muteButton.isSelected = 
-				generalConfig.getProperties().getBooleanVarFromProps(GeneralConfig.KEY_BASE_MUTED, true)
-				&& generalConfig.getProperties().getBooleanVarFromProps(GeneralConfig.KEY_EFFECTS_MUTED, true);
-		muteButton.getOnClickAction().run();
-		
+		// a new level keeps the choice of the previous one (running the click action here used to flip it)
+		muteButton.isSelected = generalConfig.getProperties().getBooleanVarFromProps(GeneralConfig.KEY_BASE_MUTED, false)
+				&& generalConfig.getProperties().getBooleanVarFromProps(GeneralConfig.KEY_EFFECTS_MUTED, false);
 		SoundsManager.MUTED = muteButton.isSelected;
 		buttonList.add(muteButton);
 		
@@ -540,6 +527,19 @@ public class GameFrame extends JFrame implements KeyListener {
 	}
 
 	//////////////// SOUND METHODS /////////////////////
+
+	/** Mutes or unmutes music and effects together, and remembers it for the next levels */
+	private void applyMuted(boolean muted) {
+		if (muted) {
+			soundsManager.pause();
+		} else {
+			soundsManager.resumeLoop();
+		}
+		SoundsManager.MUTED = muted;
+		generalConfig.setProperty(GeneralConfig.KEY_BASE_MUTED, muted, true);
+		generalConfig.setProperty(GeneralConfig.KEY_EFFECTS_MUTED, muted, true);
+	}
+
 	public void playBackTheme() {
 		new Thread(new Runnable() {
 
@@ -560,15 +560,15 @@ public class GameFrame extends JFrame implements KeyListener {
 						currentGeneralVolume = generalConfig.loadFloat(GeneralConfig.KEY_BASE_VOLUME);
 						
 						boolean mutedBase = generalConfig.getProperties().getBooleanVarFromProps(
-								GeneralConfig.KEY_BASE_MUTED, true);
+								GeneralConfig.KEY_BASE_MUTED, false);
 						boolean mutedEffects = generalConfig.getProperties().getBooleanVarFromProps(
-								GeneralConfig.KEY_EFFECTS_MUTED, true);
+								GeneralConfig.KEY_EFFECTS_MUTED, false);
 						
 						muteButton.isSelected = mutedEffects && mutedBase;
 
 						if (paused || mutedBase) {
 							soundsManager.pause();
-						} else if (!paused || !mutedBase){
+						} else {
 							soundsManager.resumeLoop();
 						}
 						

@@ -273,6 +273,23 @@ public class FileWorkerTest {
 		write(first, "x");
 		assertEquals(new File(work, "fresh(2).txt"), FileWorker.renameJavaObjFile(fresh));
 		assertFalse(new File(work, "fresh(2).txt").exists());
+		// a numbered name counts from its base name
+		assertEquals(new File(work, "fresh(2).txt"), FileWorker.renameJavaObjFile(first));
+	}
+
+	@Test
+	public void renameJavaObjFileLooksOnlyAtTheName() throws IOException {
+		File dotted = new File(work, "parent.with.dots");
+		File folder = new File(dotted, "docs");
+		folder.mkdirs();
+		// no extension: no trailing dot, and the dots of the parent stay where they are
+		assertEquals(new File(dotted, "docs(1)"), FileWorker.renameJavaObjFile(folder));
+		File hidden = new File(dotted, ".gitignore");
+		write(hidden, "x");
+		assertEquals(new File(dotted, ".gitignore(1)"), FileWorker.renameJavaObjFile(hidden));
+		File archive = new File(dotted, "data.tar.gz");
+		write(archive, "x");
+		assertEquals(new File(dotted, "data.tar(1).gz"), FileWorker.renameJavaObjFile(archive));
 	}
 
 	@Test

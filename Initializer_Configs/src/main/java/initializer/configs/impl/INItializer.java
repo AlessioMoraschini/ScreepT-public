@@ -247,6 +247,7 @@ public class INItializer extends INItializerParent {
 		flag(GEN_OPT, "txtEditorFileMonitorActive", GenericOption.DEF_TxtEditorFileMonitorActive, genOpt::isTxtEditorFileMonitorActive, genOpt::setTxtEditorFileMonitorActive);
 		flag(GEN_OPT, "firstAccess", GenericOption.DEF_firstAccess, genOpt::isFirstAccess, genOpt::setFirstAccess);
 		flag(GEN_OPT, "exceptionAdvicesEnabled", GenericOption.DEF_exceptionAdvicesEnabled, genOpt::isExceptionAdvicesEnabled, genOpt::setExceptionAdvicesEnabled);
+		flag(GEN_OPT, "startupSound", GenericOption.DEF_startupSound, genOpt::isStartupSound, genOpt::setStartupSound);
 		flag(GEN_OPT, "automaticUpdateOn", GenericOption.DEF_automaticUpdateOn, genOpt::isAutomaticUpdateOn, genOpt::setAutomaticUpdateOn);
 		flag(GEN_OPT, "automaticPluginUpdateOn", GenericOption.DEF_automaticPluginUpdateOn, genOpt::isAutomaticPluginUpdateOn, genOpt::setAutomaticPluginUpdateOn);
 		key(GEN_OPT, "locale", raw -> genOpt.setLocale(parseLocale(raw, GenericOption.DEF_locale)), genOpt::getLocale);

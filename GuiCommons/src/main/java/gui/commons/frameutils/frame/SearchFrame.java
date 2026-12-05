@@ -25,8 +25,6 @@ import java.awt.Color;
 import java.awt.Cursor;
 
 import net.miginfocom.swing.MigLayout;
-import resources.SoundsConfigurator;
-import resources.SoundsManagerExtended;
 import various.common.light.om.SelectionDtoFull;
 
 import javax.swing.JTextField;
@@ -430,10 +428,8 @@ public class SearchFrame extends JFrame{
 			textSearchArea.setSelectionStart(indexStart);
 			textSearchArea.setSelectionEnd(indexStart + match.length());
 			end = false;
-			SoundsManagerExtended.playSound(SoundsConfigurator.CLICK_2, null);
 		}else {
 			end = true;
-			SoundsManagerExtended.playSound(SoundsConfigurator.CLICK_1, null);
 		}
 		
 		ifEndGoToStart(match, forward);

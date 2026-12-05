@@ -32,6 +32,7 @@ public class GenericOption {
 	public final static Integer DEFAULT_POS_Y = 1;
 	public final static boolean DEF_TxtEditorFileMonitorActive = true;
 	public final static boolean DEF_exceptionAdvicesEnabled = false;
+	public final static boolean DEF_startupSound = true;
 	public final static boolean DEF_automaticUpdateOn = true;
 	public final static boolean DEF_automaticPluginUpdateOn = true;
 	public final static Class<?> DEFAULT_PANEL_CLASS_AT_START = JPanel.class;
@@ -48,6 +49,8 @@ public class GenericOption {
 	private float generalVolume;
 	private boolean TxtEditorFileMonitorActive;
 	private boolean exceptionAdvicesEnabled;
+	/** Plays the 4 second startup theme */
+	private boolean startupSound;
 	private Class<?> lastPanelOpened;
 	private boolean automaticUpdateOn;
 	private boolean automaticPluginUpdateOn;
@@ -64,6 +67,7 @@ public class GenericOption {
 		TxtEditorFileMonitorActive = DEF_TxtEditorFileMonitorActive;
 		lastPanelOpened = DEFAULT_PANEL_CLASS_AT_START;
 		exceptionAdvicesEnabled = DEF_exceptionAdvicesEnabled;
+		startupSound = DEF_startupSound;
 		automaticUpdateOn = DEF_automaticUpdateOn;
 		automaticPluginUpdateOn = DEF_automaticPluginUpdateOn;
 		locale = DEF_locale;
@@ -124,6 +128,14 @@ public class GenericOption {
 
 	public void setExceptionAdvicesEnabled(boolean exceptionAdvicesEnabled) {
 		this.exceptionAdvicesEnabled = exceptionAdvicesEnabled;
+	}
+
+	public boolean isStartupSound() {
+		return startupSound;
+	}
+
+	public void setStartupSound(boolean startupSound) {
+		this.startupSound = startupSound;
 	}
 
 	public boolean isTxtEditorFileMonitorActive() {
