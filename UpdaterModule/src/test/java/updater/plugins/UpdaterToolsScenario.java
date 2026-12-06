@@ -105,7 +105,20 @@ public class UpdaterToolsScenario {
 			}
 			Thread.sleep(50);
 		}
-		throw new AssertionError("the tool did not finish");
+		throw new AssertionError("the tool did not finish; threads:\n" + threadDump());
+	}
+
+	/** What every thread is doing: shows where a tool that does not finish is stuck */
+	static String threadDump() {
+		StringBuilder s = new StringBuilder();
+		for (java.util.Map.Entry<Thread, StackTraceElement[]> e : Thread.getAllStackTraces().entrySet()) {
+			s.append("== ").append(e.getKey().getName()).append(" ").append(e.getKey().getState()).append('\n');
+			StackTraceElement[] st = e.getValue();
+			for (int i = 0; i < Math.min(st.length, 25); i++) {
+				s.append("   at ").append(st[i]).append('\n');
+			}
+		}
+		return s.toString();
 	}
 
 	static int count(String text, String what) {

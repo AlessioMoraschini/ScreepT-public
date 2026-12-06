@@ -138,7 +138,8 @@ public class DialogAutoAnswer {
 
 	private static void collect(Container c, List<AbstractButton> out) {
 		for (Component k : c.getComponents()) {
-			if (k instanceof AbstractButton)
+			// the arrows of the scroll bars of a long message are buttons too, but not the answer
+			if (k instanceof AbstractButton && javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.JScrollBar.class, k) == null)
 				out.add((AbstractButton) k);
 			else if (k instanceof Container)
 				collect((Container) k, out);

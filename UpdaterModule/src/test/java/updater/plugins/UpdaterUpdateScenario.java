@@ -29,7 +29,8 @@ import main.om.PropertiesDTO;
  * Run by {@link UpdaterUpdateTest} in a JVM of its own: the update of the application as the launcher starts it
  * (<i>updater.jar updater.jar UPDATES/updates ScreepT_new.jar</i>), with the working directory = the Application folder.
  * The updater always ends with System.exit, so the checks are made by the test on the files it leaves.
- * Argument: ok | badhash | missing.
+ * Argument: ok | badhash | missing | noini | fail; with the prefix "noexit:" System.exit is refused, so the code after the exit calls
+ * (the error handling and the final steps of the updater) runs too and the scenario ends by itself, printing EXIT BLOCKED and RETURNED.
  */
 public class UpdaterUpdateScenario {
 
@@ -44,6 +45,20 @@ public class UpdaterUpdateScenario {
 		DialogAutoAnswer.configure(args.length > 1 ? args[1] : null, args.length > 2 ? args[2] : null);
 		DialogAutoAnswer.start();
 		String mode = args[0];
+		final boolean exitBlocked = mode.startsWith("noexit:");
+		if (exitBlocked) {
+			mode = mode.substring("noexit:".length());
+			System.setSecurityManager(new SecurityManager() {
+				@Override
+				public void checkExit(int status) {
+					throw new SecurityException("exit " + status + " blocked");
+				}
+
+				@Override
+				public void checkPermission(java.security.Permission perm) {
+				}
+			});
+		}
 		if ("fail".equals(mode)) {
 			// a tool command without its arguments: the updater reports the failure and ends with exit code 1
 			MainStandAloneUpdater.main(new String[] { "-generateHashes" });
@@ -65,7 +80,16 @@ public class UpdaterUpdateScenario {
 			write("UPDATES/updates/lib/dep.jar", "dep");
 			write("UPDATES/updates/ROOT_DIR_APP_FILES/license.txt", "license");
 		}
-		MainStandAloneUpdater.main(new String[] { "updater.jar", "UPDATES/updates", "ScreepT_new.jar" });
+		try {
+			MainStandAloneUpdater.main(new String[] { "updater.jar", "UPDATES/updates", "ScreepT_new.jar" });
+		} catch (SecurityException e) {
+			System.out.println("EXIT BLOCKED " + e.getMessage());
+		}
+		if (exitBlocked) {
+			System.setSecurityManager(null);
+			System.out.println("RETURNED");
+			System.exit(0); // not halt(): the coverage agent writes its data in a shutdown hook
+		}
 		System.out.println("RETURNED"); // never: the updater always exits
 	}
 }

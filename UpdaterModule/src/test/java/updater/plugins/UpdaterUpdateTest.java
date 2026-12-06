@@ -76,6 +76,8 @@ public class UpdaterUpdateTest {
 		runs.put("cancelConfirmed", new Run("cancelConfirmed", "ok", "backup current=Cancel;exit the update=Yes"));
 		runs.put("noini", new Run("noini", "noini"));
 		runs.put("fail", new Run("fail", "fail"));
+		runs.put("noexitOk", new Run("noexitOk", "noexit:ok"));
+		runs.put("noexitBadhash", new Run("noexitBadhash", "noexit:badhash"));
 		ExecutorService pool = Executors.newFixedThreadPool(4);
 		try {
 			List<Future<?>> done = new ArrayList<Future<?>>();
@@ -170,6 +172,25 @@ public class UpdaterUpdateTest {
 		Run run = runs.get("noini");
 		assertEquals("new", text(new File(run.app, "ScreepT_new.jar")));
 		assertTrue("without a reference the old jar cannot be removed", new File(run.app, "ScreepT_old.jar").exists());
+	}
+
+	@Test
+	public void updateThatCannotExitStillCompletesAndRunsItsFinalSteps() throws Exception {
+		ChildJvm r = ended("noexitOk", 0);
+		Run run = runs.get("noexitOk");
+		assertEquals("new", text(new File(run.app, "ScreepT_new.jar")));
+		assertFalse("the old jar is deleted", new File(run.app, "ScreepT_old.jar").exists());
+		assertTrue("the exit is asked and refused: " + r.output, r.output.contains("EXIT BLOCKED"));
+		assertTrue(r.output, r.output.contains("RETURNED"));
+	}
+
+	@Test
+	public void refusedUpdateThatCannotExitReportsTheErrorAndStillCloses() throws Exception {
+		ChildJvm r = ended("noexitBadhash", 0);
+		Run run = runs.get("noexitBadhash");
+		assertTrue(r.output, r.output.contains("EXIT BLOCKED"));
+		assertTrue("nothing is touched", new File(run.app, "ScreepT_old.jar").exists());
+		assertFalse(new File(run.app, "ScreepT_new.jar").exists());
 	}
 
 	@Test

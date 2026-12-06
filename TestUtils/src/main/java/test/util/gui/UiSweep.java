@@ -81,6 +81,15 @@ public final class UiSweep {
 
 	/** Sweeps the classes of the module that contains the anchor class (only classes whose name matches the optional regex) */
 	public static Result run(Class<?> anchor, String nameRegex) throws Exception {
+		return run(anchor, nameRegex, PER_CLASS_MS);
+	}
+
+	/**
+	 * Same, with an own time limit for building one class: for a window that reads the real machine in its constructor (hardware,
+	 * network), whose time depends on the load of the computer, not on the code. A class is reported stuck only if it is still
+	 * running after the limit and the interface thread does not answer for as long again.
+	 */
+	public static Result run(Class<?> anchor, String nameRegex, long perClassMs) throws Exception {
 		Result result = new Result();
 		if (GraphicsEnvironment.isHeadless()) {
 			System.err.println("UiSweep: headless, nothing swept");
@@ -112,16 +121,16 @@ public final class UiSweep {
 				}
 				result.tried++;
 				current = name;
-				String outcome = buildOne(c);
+				String outcome = buildOne(c, perClassMs);
 				if (outcome == null) {
 					result.built++;
 					result.builtNames.add(name);
 				} else if (outcome.equals("HUNG")) {
-					if (!interfaceThreadAlive()) {
+					if (!interfaceThreadAlive(Math.max(15_000, perClassMs))) {
 						result.hung.add(name);
 						break; // the interface thread is stuck for good: the rest would only wait
 					}
-					result.failedNames.add(name + " <too slow: " + PER_CLASS_MS + " ms>"); // slow, not stuck: only a note
+					result.failedNames.add(name + " <too slow: " + perClassMs + " ms>"); // slow, not stuck: only a note
 				} else {
 					result.failedNames.add(name + " <" + outcome + ">");
 				}
@@ -208,7 +217,7 @@ public final class UiSweep {
 				}
 				calls += sweepClass(c);
 				disposeAll();
-				if (swing && !interfaceThreadAlive()) {
+				if (swing && !interfaceThreadAlive(15_000)) {
 					edtDead = true; // the interface thread is stuck for good: no component can be exercised any more
 				}
 			}
@@ -339,7 +348,7 @@ public final class UiSweep {
 
 	// ------------------------------------------------------------------ building
 
-	private static String buildOne(final Class<?> c) {
+	private static String buildOne(final Class<?> c, long perClassMs) {
 		final String[] outcome = { "no constructor worked" };
 		FutureTask<Void> task = new FutureTask<Void>(new Callable<Void>() {
 			@Override
@@ -373,7 +382,7 @@ public final class UiSweep {
 		});
 		SwingUtilities.invokeLater(task);
 		try {
-			task.get(PER_CLASS_MS, TimeUnit.MILLISECONDS);
+			task.get(perClassMs, TimeUnit.MILLISECONDS);
 		} catch (java.util.concurrent.TimeoutException e) {
 			return "HUNG";
 		} catch (Exception e) {
@@ -519,7 +528,7 @@ public final class UiSweep {
 		}
 	}
 
-	private static boolean interfaceThreadAlive() {
+	private static boolean interfaceThreadAlive(long waitMs) {
 		FutureTask<Void> probe = new FutureTask<Void>(new Callable<Void>() {
 			@Override
 			public Void call() {
@@ -528,7 +537,7 @@ public final class UiSweep {
 		});
 		SwingUtilities.invokeLater(probe);
 		try {
-			probe.get(15, TimeUnit.SECONDS);
+			probe.get(waitMs, TimeUnit.MILLISECONDS);
 			return true;
 		} catch (Exception e) {
 			return false;

@@ -50,11 +50,11 @@ public class ZipWorker {
 						outputFile.createNewFile();
 					}
 					
-				    ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(outputFile)); 
-				    zipFolder(zos, dirSrc, null, new UpdateProgressPanel(true), true, excludeParent);
-				    
-				    //close the stream 
-				    zos.close();
+				    // both streams are closed even when the zip fails (a folder without files): an open handle keeps the file locked on Windows
+				    try (FileOutputStream fileOut = new FileOutputStream(outputFile); ZipOutputStream zos = new ZipOutputStream(fileOut)) {
+				    	zipFolder(zos, dirSrc, null, new UpdateProgressPanel(true), true, excludeParent);
+				    	zos.close();
+				    }
 				    return outputFile;
 				    
 				}catch(Exception e){
@@ -81,6 +81,22 @@ public class ZipWorker {
 		return null;
 	}
 	
+	/**
+	 * Shows the progress window only if it is hidden, and always from the screen thread: the window turns modal a moment after its
+	 * creation, and setVisible(true) of a modal window called by a worker thread waits until the window is closed (the zip tool
+	 * froze, now and then, on the last file).
+	 */
+	private static void showWithoutBlocking(final java.awt.Window dialog) {
+		if (!dialog.isVisible()) {
+			javax.swing.SwingUtilities.invokeLater(new Runnable() {
+				@Override
+				public void run() {
+					dialog.setVisible(true);
+				}
+			});
+		}
+	}
+
 	/**
 	 * Internal usage method.
 	 */
@@ -147,7 +163,7 @@ public class ZipWorker {
 			if (autocloseProgbar) {
 				progressUpdater.forceClose();
 			} else {
-				progressUpdater.getDialog().setVisible(true);
+				showWithoutBlocking(progressUpdater.getDialog());
 			}
 			zos.closeEntry();
 			if (fis != null) {
@@ -255,7 +271,7 @@ public class ZipWorker {
 			progressUpdater.getDialog().setTitle("Unzipping file: " + new File(sourcePath).getName());
 			progressUpdater.getDialog().setMinimumSize(new Dimension(650, 120));
 			progressUpdater.getDialog().setPreferredSize(new Dimension(650, 120));
-			progressUpdater.getDialog().setVisible(true);
+			showWithoutBlocking(progressUpdater.getDialog());
 			progressUpdater.getGeneralBar().setIndeterminate(true);
 			
 			if(sourcePath == null || destFolderPath == null || !new File(sourcePath).exists()) {

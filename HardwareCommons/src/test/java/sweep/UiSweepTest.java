@@ -29,7 +29,9 @@ public class UiSweepTest {
 
 	@Test
 	public void everyWindowAndPanelThatCanBeBuiltRenders() throws Exception {
-		UiSweep.Result r = UiSweep.run(hw.commons.main.HwInfoFrame.class, null);
+		// HwInfoFrame reads the real hardware (oshi) in its constructor: how long it takes depends on the load of the computer, so the
+		// limit is wide; a class that really loops is still reported, after two minutes
+		UiSweep.Result r = UiSweep.run(hw.commons.main.HwInfoFrame.class, null, 120_000);
 		UiSweep.runMethods(hw.commons.main.HwInfoFrame.class, null);
 		java.nio.file.Files.write(java.nio.file.Paths.get("target", "uisweep.txt"), (r + " BUILT " + r.builtNames + " FAILED " + r.failedNames).getBytes("UTF-8"));
 		assertTrue("the interface thread got stuck on " + r.hung, r.hung.isEmpty());
