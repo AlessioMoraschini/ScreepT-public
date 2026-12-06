@@ -27,12 +27,18 @@ import javax.swing.table.TableCellRenderer;
 
 public class HeaderRenderer implements TableCellRenderer {
 
-    DefaultTableCellRenderer renderer;
+    TableCellRenderer renderer;
 
+    /** Left aligned header of the look and feel; created again on the same table it keeps the original renderer */
     public HeaderRenderer(JTable table) {
-        renderer = (DefaultTableCellRenderer)
-            table.getTableHeader().getDefaultRenderer();
-        renderer.setHorizontalAlignment(JLabel.LEFT);
+        TableCellRenderer current = table.getTableHeader().getDefaultRenderer();
+        if (current instanceof HeaderRenderer) {
+            current = ((HeaderRenderer) current).renderer;
+        }
+        renderer = current;
+        if (renderer instanceof DefaultTableCellRenderer) {
+            ((DefaultTableCellRenderer) renderer).setHorizontalAlignment(JLabel.LEFT);
+        }
     }
 
     @Override

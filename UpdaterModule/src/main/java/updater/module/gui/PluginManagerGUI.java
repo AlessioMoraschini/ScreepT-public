@@ -26,12 +26,10 @@ import java.awt.Font;
 import java.awt.Image;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.concurrent.TimeoutException;
 
-import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.BorderFactory;
 import javax.swing.JFrame;
@@ -42,11 +40,8 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.RowFilter;
-import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
-import javax.swing.border.EtchedBorder;
-import javax.swing.border.LineBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.event.ListSelectionEvent;
@@ -61,9 +56,7 @@ import net.miginfocom.swing.MigLayout;
 import updater.module.plugins.PluginDTO;
 import updater.module.plugins.PluginManager;
 import various.common.light.gui.GuiUtils;
-import various.common.light.gui.ScreepTGuiFactory;
 import various.common.light.gui.dialogs.msg.JOptionHelper;
-import various.common.light.gui.dialogs.msg.JOptionHelper.DefaultSysIcons;
 import various.common.light.utility.log.SafeLogger;
 import various.common.light.utility.string.StringWorker;
 
@@ -87,7 +80,7 @@ public class PluginManagerGUI extends JFrame implements IPluginManagerGui {
 	public static final String BUTTON_UPDATE_UNINSTALL = "Uninstall/Update";
 
 	// String name <-> string description <-> boolean already installed <-> checkBox select <-> jbutton uninstall (if installed)
-	private static final String[] columnNames = {"Plugin name", "DeScreepTion", "Status", "Plugin Action", "Last Version"};
+	private static final String[] columnNames = {"Plugin name", "Description", "Status", "Plugin Action", "Last Version"};
 
 	public static boolean active = false;
 
@@ -236,33 +229,18 @@ public class PluginManagerGUI extends JFrame implements IPluginManagerGui {
 			}
 		});
 
+		// closing while something is being installed needs a confirmation; otherwise the exit action runs and the window goes
 		addWindowListener(new java.awt.event.WindowAdapter() {
-		    @Override
-		    public void windowClosing(java.awt.event.WindowEvent windowEvent) {
-
-	        	logger.debug("Closing Frame: " + getClass().getName());
-	        	afterExitAction.run();
-	        	dispose();
-		    }
-		});
-
-		// default close operation(same as reset)
-		thisPanel.addWindowListener(new java.awt.event.WindowAdapter() {
-		    @Override
-		    public void windowClosing(java.awt.event.WindowEvent windowEvent) {
-
-		    	if(isInstalling) {
-		    		if(!askIfSureToClose()) {
-		    			return;
-		    		} else {
-		    			// TODO kill download/extract process (if install started then user cannot stop it) with boolean signal var
-		    		}
-		    	}
-
-		    	active = false;
-
-		    	dispose();
-		    }
+			@Override
+			public void windowClosing(java.awt.event.WindowEvent windowEvent) {
+				if (isInstalling && !askIfSureToClose()) {
+					return;
+				}
+				logger.debug("Closing Frame: " + getClass().getName());
+				active = false;
+				afterExitAction.run();
+				dispose();
+			}
 		});
 
 		table.addMouseMotionListener(new MouseAdapter() {
@@ -278,48 +256,28 @@ public class PluginManagerGUI extends JFrame implements IPluginManagerGui {
 			}
 		});
 
-		// listener for row selected: if there is no installer disable button
-		table.getSelectionModel().addListSelectionListener(new ListSelectionListener() {
-
-			@Override
-			public void valueChanged(ListSelectionEvent e) {
-				if(table.getSelectedRow() != -1){
-					try{
-						// Nothing to do on selection change
-					}catch(ArrayIndexOutOfBoundsException ex) {
-						logger.debug("Table selection listener triggered, but no rows selected ");
-					}
-				} // END IF sel != -1
-			}
-		}); // END table listener
-
 		textFieldSearch.getDocument().addDocumentListener(new DocumentListener() {
-
-			@Override
-			public void removeUpdate(DocumentEvent e) {
+			private void filter() {
 				try {
 					applyFilter();
 				} catch (Throwable e1) {
 					logger.error("Cannot filter and refresh table!", e1);
 				}
+			}
+
+			@Override
+			public void removeUpdate(DocumentEvent e) {
+				filter();
 			}
 
 			@Override
 			public void insertUpdate(DocumentEvent e) {
-				try {
-					applyFilter();
-				} catch (Throwable e1) {
-					logger.error("Cannot filter and refresh table!", e1);
-				}
+				filter();
 			}
 
 			@Override
 			public void changedUpdate(DocumentEvent e) {
-				try {
-					applyFilter();
-				} catch (Throwable e1) {
-					logger.error("Cannot filter and refresh table!", e1);
-				}
+				filter();
 			}
 		});
 
@@ -362,12 +320,6 @@ public class PluginManagerGUI extends JFrame implements IPluginManagerGui {
 
 	private String getRegexFromFilter() {
 		String expr = StringWorker.trimToEmpty(textFieldSearch.getText());
-//		boolean emptyExpression = StringWorker.isEmpty(expr);
-//
-//		String regex = emptyExpression
-//				? ""
-//				: StringWorker.getWildcardRegex(textFieldSearch.getText(), true);
-
 		return "(?i)" + expr;
 	}
 
@@ -500,11 +452,10 @@ public class PluginManagerGUI extends JFrame implements IPluginManagerGui {
 	    	String pluginName = (String)table.getValueAt(row, 0);
 			PluginDTO plugin = getPluginDTO(pluginName);
 	        JLabel labelItem = (JLabel)super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
-	        String warningHtml = plugin.getWarnings().isEmpty()
+	        String warningHtml = plugin == null || plugin.getWarnings().isEmpty()
 	        		? null
 	        		: GuiUtils.encapsulateInHtml(I18n.t("plug.warnings_found") + GuiUtils.getAsHtmlList(plugin.getWarnings())); // Could be value.toString()
 
-//	        warningHtml = GuiUtils.encapsulateInHtml("<b>This is a test:</b> <br>" + plugin.getName()); // TEST
 	        labelItem.setOpaque(false);
 	        if(warningHtml != null) {
 	        	labelItem.setToolTipText(warningHtml);
@@ -598,11 +549,7 @@ public class PluginManagerGUI extends JFrame implements IPluginManagerGui {
 
 	private boolean askIfSureToClose() {
 		String msg = I18n.t("plug.are_you_sure_to_close_plugin");
-		if (dialogHelper.showYNOrNullDialogWarn(msg, I18n.t("plug.exit_plugin_manager"))) {
-			return true;
-		}else {
-			return false;
-		}
+		return Boolean.TRUE.equals(dialogHelper.showYNOrNullDialogWarn(msg, I18n.t("plug.exit_plugin_manager")));
 	}
 
 	@Override
@@ -643,10 +590,6 @@ public class PluginManagerGUI extends JFrame implements IPluginManagerGui {
 	@Override
 	public JTable getTable() {
 		return table;
-	}
-
-	public Runnable getAfterExitAction() {
-		return afterExitAction;
 	}
 
 	public void setAfterExitAction(Runnable afterExitAction) {

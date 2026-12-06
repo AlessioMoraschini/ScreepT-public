@@ -18,42 +18,27 @@
  */
 package updater.module.gui;
 
-import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
-import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.swing.DefaultCellEditor;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTable;
 
 import updater.module.plugins.PluginDTO;
-import updater.module.plugins.PluginManager;
 import various.common.light.gui.GuiUtils;
-import various.common.light.gui.dialogs.msg.JOptionHelper;
-import various.common.light.om.exception.ProgressBarInterruptedException;
-import various.common.light.utility.log.SafeLogger;
-import various.common.light.utility.string.StringWorker;
-import various.common.light.i18n.I18n;
 
 class ButtonEditor extends DefaultCellEditor {
 	private static final long serialVersionUID = 2322648608181904669L;
 
-	private static SafeLogger logger = new SafeLogger(ButtonEditor.class);
-
 	protected JButton button;
 	protected JPanel editorPanel;
     private String label;
-    private boolean isPushed;
-
-    private static AtomicBoolean isRunning = new AtomicBoolean(false);
 
     private IPluginManagerGui pluginManagerInterface;
 
@@ -119,7 +104,6 @@ class ButtonEditor extends DefaultCellEditor {
         Rectangle cell = table.getCellRect(row, column, false);
         Dimension buttonSize = button.getPreferredSize();
         button.setBounds(Math.max(0, (cell.width - buttonSize.width) / 2), Math.max(0, (cell.height - buttonSize.height) / 2), buttonSize.width, buttonSize.height);
-        isPushed = true;
         return editorPanel;
     }
 
@@ -137,141 +121,10 @@ class ButtonEditor extends DefaultCellEditor {
 
     @Override
     public Object getCellEditorValue() {
-        if (isPushed) {
-
-        }
-        isPushed = false;
         return label;
     }
 
-    @Override
-    public boolean stopCellEditing() {
-        isPushed = false;
-        return super.stopCellEditing();
-    }
-
     public Runnable getActionOnClick(String pluginName) {
-    	return new Runnable() {
-			@Override
-			public void run() {
-
-				button.setEnabled(false);
-				isRunning.set(true);
-
-				logger.info("Starting plugin installation: " + pluginName);
-
-				boolean confirm = false;
-				boolean updateChoice = false;
-				if (!pluginManagerInterface.isInstalling()) {
-					pluginManagerInterface.setInstalling(true);
-
-					PluginDTO clickedButtonPlugin = pluginManagerInterface.getPluginDTO(pluginName);
-
-					boolean installed = clickedButtonPlugin.installationCompleted;
-					PluginManager pluginManager = pluginManagerInterface.getPluginManager();
-
-					try {
-
-						PluginDTO refreshedPlugin = pluginManager.retrieveFromCache(clickedButtonPlugin.getName());
-
-						String dynaMsg = getButtonString(refreshedPlugin, true);
-
-						if(!installed || refreshedPlugin.isUpToDate()) {
-							confirm = PluginManagerGUI.dialogHelper.yesOrNo(dynaMsg + refreshedPlugin.getName() + " ?");
-						} else {
-							String option = PluginManagerGUI.dialogHelper.showYNMessageCommon(
-									"Choose an option for " + refreshedPlugin.getName(),
-									"Update or remove " + refreshedPlugin.getName(),
-									JOptionPane.QUESTION_MESSAGE,
-									false,
-									new String[] {"Update", PluginManagerGUI.BUTTON_UNINSTALL},
-									0);
-							confirm = !StringWorker.isEmpty(option);
-							updateChoice = "Update".equals(option);
-						}
-
-						// a plugin that asks for a newer ScreepT than this one: the user is told, and where to get it
-						if (confirm && (!installed || updateChoice)) {
-							String problem = PluginManager.compatibilityProblem(refreshedPlugin);
-							if (problem != null) {
-								confirm = PluginManagerGUI.dialogHelper.yesOrNo(problem + " " + I18n.t("plug.continue_anyway"), I18n.t("plug.compatibility_title"));
-							}
-						}
-
-						if (confirm && installed) {
-
-							boolean uninstalled = pluginManager.removePlugin(refreshedPlugin, updateChoice);
-							if (uninstalled) {
-								String message = I18n.t("msg.plugin_uninstalled_restart");
-								logger.info(message);
-								PluginManagerGUI.dialogHelper.info(message, I18n.t("msg.plugin_uninstalled"));
-							} else {
-								String message = I18n.t("msg.plugin_removal_error");
-								logger.warn(message);
-								PluginManagerGUI.dialogHelper.warn(message, I18n.t("common.an_error_occurred"));
-							}
-
-							pluginManagerInterface.setInstalling(false);
-
-						} else if (confirm) {
-							try {
-
-								PluginDTO downloaded = pluginManager.downloadPlugin(refreshedPlugin);
-								pluginManager.installPlugin(downloaded, true);
-								String message = I18n.t("msg.plugin_installed_restart");
-								logger.info(message);
-								PluginManagerGUI.dialogHelper.info(message, I18n.t("msg.plugin_installed"));
-
-							} catch (Throwable e) {
-								if (e instanceof ProgressBarInterruptedException) {
-									String message = I18n.t("msg.installation_interrupted");
-									logger.info(message);
-									PluginManagerGUI.dialogHelper.info(message, I18n.t("msg.interrupted_by_user"));
-
-								} else if(e instanceof TimeoutException) {
-									String message = I18n.t("msg.server_unreachable");
-									logger.error(message, e);
-									PluginManagerGUI.dialogHelper.error(message, I18n.t("common.an_error_occurred"));
-
-								} else {
-									String message = I18n.t("msg.installation_error");
-									logger.error(message, e);
-									PluginManagerGUI.dialogHelper.error(message, I18n.t("common.an_error_occurred"));
-								}
-							} finally {
-								pluginManagerInterface.setInstalling(false);
-							}
-
-						}
-					} catch (Throwable e) {
-						logger.error("An error occurred", e);
-					}
-
-				} else {
-					logger.warn("Exiting, installation already in progress.");
-					new JOptionHelper(pluginManagerInterface.getFrame()).warn(I18n.t("msg.wait_installation"), I18n.t("msg.already_installing"));
-				}
-
-				logger.info("Refreshing elements...");
-				isRunning.set(false);
-				button.setEnabled(true);
-				pluginManagerInterface.setInstalling(false);
-				logger.info("Process completed, refresh completed!");
-				try {
-					if(confirm)
-						pluginManagerInterface.restart();
-					else {
-						// Workaround to reset button graphics
-						button.doClick();
-					}
-
-				} catch (Throwable e) {
-					logger.error("Error restarting plugin manager");
-				}
-
-				pluginManagerInterface.getTable().revalidate();
-				pluginManagerInterface.getTable().repaint(50);
-			}
-		};
+    	return new PluginAction(pluginManagerInterface, button, pluginName);
     }
 }

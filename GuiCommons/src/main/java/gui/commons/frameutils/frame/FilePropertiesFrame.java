@@ -29,29 +29,13 @@ import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.CharacterCodingException;
-import java.nio.charset.CodingErrorAction;
-import java.nio.ByteBuffer;
-import java.nio.file.FileStore;
-import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
-import java.nio.file.attribute.DosFileAttributes;
-import java.nio.file.attribute.PosixFilePermissions;
-import java.security.MessageDigest;
-import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
-import java.util.zip.CRC32;
 
-import javax.imageio.ImageIO;
-import javax.imageio.ImageReader;
-import javax.imageio.stream.ImageInputStream;
 import javax.swing.BorderFactory;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
@@ -67,7 +51,6 @@ import javax.swing.Timer;
 import javax.swing.UIManager;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
-import javax.swing.filechooser.FileSystemView;
 
 import gui.commons.frameutils.utils.GuiUtilsExtended;
 import gui.commons.general.MyFileView;
@@ -97,9 +80,7 @@ public class FilePropertiesFrame extends JFrame {
 	public static final int DEF_height = 640;
 
 	/** Over this size the checksums are calculated only when asked: reading the whole file takes a while */
-	private static final long AUTO_HASH_LIMIT = 256L * 1024 * 1024;
-	/** Text statistics are skipped over this size */
-	private static final int MAX_FOLDER_ELEMENTS = 300000;
+	static long autoHashLimit = 256L * 1024 * 1024;
 
 	private static final Color OK = new Color(46, 160, 90);
 	private static final Color OFF = new Color(214, 140, 30);
@@ -449,7 +430,7 @@ public class FilePropertiesFrame extends JFrame {
 	}
 
 	private static String grouped(long value) {
-		return new DecimalFormat("#,##0").format(value);
+		return FileInspector.grouped(value);
 	}
 
 	private static String when(long millis) {
@@ -457,20 +438,8 @@ public class FilePropertiesFrame extends JFrame {
 			return "-";
 		}
 		String date = GeneralConfig.GENERIC_FORMATTER.format(new Date(millis));
-		long seconds = Math.max(0, (System.currentTimeMillis() - millis) / 1000);
-		String ago;
-		if (seconds < 60) {
-			ago = I18n.t("props.just_now");
-		} else if (seconds < 3600) {
-			ago = I18n.fmt("props.minutes_ago", seconds / 60);
-		} else if (seconds < 86400) {
-			ago = I18n.fmt("props.hours_ago", seconds / 3600);
-		} else if (seconds < 86400L * 730) {
-			ago = I18n.fmt("props.days_ago", seconds / 86400);
-		} else {
-			ago = I18n.fmt("props.years_ago", seconds / (86400L * 365));
-		}
-		return date + "   (" + ago + ")";
+		String ago = FileInspector.ago(millis, System.currentTimeMillis());
+		return ago.isEmpty() ? date : date + "   (" + ago + ")";
 	}
 
 	private void chip(String text, Color color) {
@@ -497,11 +466,7 @@ public class FilePropertiesFrame extends JFrame {
 		setRowText(name, file.getName());
 		setRowText(path, file.getAbsolutePath());
 		setRowText(folder, file.getAbsoluteFile().getParent() == null ? "" : file.getAbsoluteFile().getParent());
-		String ext = "";
-		int dot = file.getName().lastIndexOf('.');
-		if (!directory && dot > 0 && dot < file.getName().length() - 1) {
-			ext = file.getName().substring(dot + 1).toLowerCase(Locale.ROOT);
-		}
+		String ext = FileInspector.extension(file);
 		setRowText(extension, ext);
 		setRowText(size, directory ? "" : ConversionUtils.coolFileSize(file.length()) + "   (" + grouped(file.length()) + " " + I18n.t("props.bytes") + ")");
 		subtitle.setText(directory ? I18n.t("props.kind_folder") : (ext.isEmpty() ? I18n.t("props.kind_file") : ext.toUpperCase(Locale.ROOT) + " · " + I18n.t("props.kind_file"))
@@ -554,11 +519,11 @@ public class FilePropertiesFrame extends JFrame {
 		calculate.setVisible(false);
 		progress.setVisible(false);
 
-		startMetaPass(file, directory, ext);
+		startMetaPass(file);
 		if (directory) {
 			startFolderPass(file);
 		} else {
-			startContentPass(file.length() <= AUTO_HASH_LIMIT);
+			startContentPass(file.length() <= autoHashLimit);
 		}
 		revalidate();
 	}
@@ -570,113 +535,11 @@ public class FilePropertiesFrame extends JFrame {
 
 	// ------------------------------------------------------------------ background: type, owner, volume, image
 
-	private static final class Meta {
-		String realPath = "";
-		String type = "";
-		String mime = "";
-		String owner = "";
-		String attributes = "";
-		String volume = "";
-		String linkTarget = "";
-		String dimensions = "";
-	}
-
-	private void startMetaPass(final File file, final boolean directory, final String ext) {
-		run(new SwingWorker<Meta, Void>() {
+	private void startMetaPass(final File file) {
+		run(new SwingWorker<FileInspector.Meta, Void>() {
 			@Override
-			protected Meta doInBackground() {
-				Meta m = new Meta();
-				Path p = file.toPath();
-				try {
-					m.realPath = file.getCanonicalPath();
-				} catch (IOException e) {
-					m.realPath = file.getAbsolutePath();
-				}
-				try {
-					m.type = FileSystemView.getFileSystemView().getSystemTypeDescription(file);
-				} catch (Throwable e) {
-					m.type = "";
-				}
-				if (m.type == null) {
-					m.type = "";
-				}
-				try {
-					String probed = directory ? null : Files.probeContentType(p);
-					m.mime = probed == null ? "" : probed;
-				} catch (Throwable e) {
-					m.mime = "";
-				}
-				try {
-					m.owner = String.valueOf(Files.getOwner(p));
-				} catch (Throwable e) {
-					m.owner = "";
-				}
-				try {
-					List<String> flags = new ArrayList<String>();
-					try {
-						DosFileAttributes dos = Files.readAttributes(p, DosFileAttributes.class);
-						if (dos.isReadOnly()) {
-							flags.add(I18n.t("props.read_only"));
-						}
-						if (dos.isHidden()) {
-							flags.add(I18n.t("gui.hidden_file"));
-						}
-						if (dos.isSystem()) {
-							flags.add(I18n.t("props.system"));
-						}
-						if (dos.isArchive()) {
-							flags.add(I18n.t("props.archive"));
-						}
-					} catch (UnsupportedOperationException e) {
-						m.attributes = PosixFilePermissions.toString(Files.getPosixFilePermissions(p));
-					}
-					if (!flags.isEmpty()) {
-						StringBuilder sb = new StringBuilder();
-						for (String f : flags) {
-							sb.append(sb.length() == 0 ? "" : ", ").append(f);
-						}
-						m.attributes = sb.toString();
-					}
-				} catch (Throwable e) {
-					// attributes not available on this system
-				}
-				try {
-					if (Files.isSymbolicLink(p)) {
-						m.linkTarget = String.valueOf(Files.readSymbolicLink(p));
-					}
-				} catch (Throwable e) {
-					// not a readable link
-				}
-				try {
-					FileStore store = Files.getFileStore(p);
-					m.volume = store.toString() + "   ·   " + I18n.fmt("props.free_of", ConversionUtils.coolFileSize(store.getUsableSpace()),
-							ConversionUtils.coolFileSize(store.getTotalSpace()));
-				} catch (Throwable e) {
-					m.volume = "";
-				}
-				if (!directory && !ext.isEmpty() && ImageIO.getImageReadersBySuffix(ext).hasNext()) {
-					// the size is read from the header: the image is not decoded
-					try (ImageInputStream in = ImageIO.createImageInputStream(file)) {
-						if (in != null) {
-							java.util.Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
-							if (readers.hasNext()) {
-								ImageReader reader = readers.next();
-								try {
-									reader.setInput(in);
-									int w = reader.getWidth(0);
-									int h = reader.getHeight(0);
-									m.dimensions = w + " × " + h + " px   ·   " + reader.getFormatName().toUpperCase(Locale.ROOT)
-											+ "   ·   " + String.format(Locale.ROOT, "%.2f", w * h / 1000000.0) + " MP";
-								} finally {
-									reader.dispose();
-								}
-							}
-						}
-					} catch (Throwable e) {
-						m.dimensions = "";
-					}
-				}
-				return m;
+			protected FileInspector.Meta doInBackground() {
+				return FileInspector.meta(file);
 			}
 
 			@Override
@@ -685,7 +548,7 @@ public class FilePropertiesFrame extends JFrame {
 					return;
 				}
 				try {
-					Meta m = get();
+					FileInspector.Meta m = get();
 					setRowText(realPath, m.realPath.equals(path.getText()) ? "" : m.realPath);
 					setRowText(type, m.type);
 					setRowText(mime, m.mime);
@@ -704,67 +567,17 @@ public class FilePropertiesFrame extends JFrame {
 
 	// ------------------------------------------------------------------ background: folder
 
-	private static final class FolderStats {
-		long files;
-		long folders;
-		long bytes;
-		boolean partial;
-	}
-
 	private void startFolderPass(final File dir) {
 		folderItems.setText(I18n.t("props.calculating"));
 		folderSize.setText(I18n.t("props.calculating"));
-		run(new SwingWorker<FolderStats, FolderStats>() {
+		run(new SwingWorker<FileInspector.FolderStats, FileInspector.FolderStats>() {
 			@Override
-			protected FolderStats doInBackground() throws Exception {
-				final FolderStats stats = new FolderStats();
-				final long[] lastPublish = { System.currentTimeMillis() };
-				Files.walkFileTree(dir.toPath(), new SimpleFileVisitor<Path>() {
-					@Override
-					public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
-						stats.files++;
-						stats.bytes += attrs.size();
-						return step();
-					}
-
-					@Override
-					public FileVisitResult preVisitDirectory(Path d, BasicFileAttributes attrs) {
-						if (!d.equals(dir.toPath())) {
-							stats.folders++;
-						}
-						return step();
-					}
-
-					@Override
-					public FileVisitResult visitFileFailed(Path file, IOException exc) {
-						return FileVisitResult.CONTINUE;
-					}
-
-					private FileVisitResult step() {
-						if (isCancelled()) {
-							return FileVisitResult.TERMINATE;
-						}
-						if (stats.files + stats.folders > MAX_FOLDER_ELEMENTS) {
-							stats.partial = true;
-							return FileVisitResult.TERMINATE;
-						}
-						long now = System.currentTimeMillis();
-						if (now - lastPublish[0] > 150) {
-							lastPublish[0] = now;
-							FolderStats copy = new FolderStats();
-							copy.files = stats.files;
-							copy.folders = stats.folders;
-							copy.bytes = stats.bytes;
-							publish(copy);
-						}
-						return FileVisitResult.CONTINUE;
-					}
-				});
-				return stats;
+			protected FileInspector.FolderStats doInBackground() throws Exception {
+				return FileInspector.walk(dir.toPath(), this::publish, this::isCancelled);
 			}
 
 			@Override
-			protected void process(List<FolderStats> chunks) {
+			protected void process(List<FileInspector.FolderStats> chunks) {
 				if (!isCancelled() && !chunks.isEmpty()) {
 					showFolder(chunks.get(chunks.size() - 1), true);
 				}
@@ -785,10 +598,10 @@ public class FilePropertiesFrame extends JFrame {
 		});
 	}
 
-	private void showFolder(FolderStats s, boolean running) {
+	private void showFolder(FileInspector.FolderStats s, boolean running) {
 		String items = I18n.fmt("props.items_value", grouped(s.files), grouped(s.folders));
 		if (s.partial) {
-			items += "   ·   " + I18n.fmt("props.partial", grouped(MAX_FOLDER_ELEMENTS));
+			items += "   ·   " + I18n.fmt("props.partial", grouped(FileInspector.MAX_FOLDER_ELEMENTS));
 		}
 		folderItems.setText(running ? items + " ..." : items);
 		folderSize.setText(ConversionUtils.coolFileSize(s.bytes) + "   (" + grouped(s.bytes) + " " + I18n.t("props.bytes") + ")");
@@ -796,17 +609,6 @@ public class FilePropertiesFrame extends JFrame {
 	}
 
 	// ------------------------------------------------------------------ background: checksums and text, one pass
-
-	private static final class Pass {
-		String md5 = "";
-		String sha1 = "";
-		String sha256 = "";
-		String crc32 = "";
-		boolean binary;
-		String encoding = "";
-		long lines;
-		String endings = "";
-	}
 
 	private void startContentPass(boolean automatic) {
 		final File file = fileUnderAnalysis;
@@ -829,88 +631,11 @@ public class FilePropertiesFrame extends JFrame {
 		sha256.setText(I18n.t("props.calculating"));
 		crc32.setText(I18n.t("props.calculating"));
 		encoding.setText(I18n.t("props.calculating"));
-		final long total = Math.max(1, file.length());
 
-		run(new SwingWorker<Pass, Integer>() {
+		run(new SwingWorker<FileInspector.Content, Integer>() {
 			@Override
-			protected Pass doInBackground() throws Exception {
-				Pass result = new Pass();
-				MessageDigest m5 = MessageDigest.getInstance("MD5");
-				MessageDigest s1 = MessageDigest.getInstance("SHA-1");
-				MessageDigest s256 = MessageDigest.getInstance("SHA-256");
-				CRC32 crc = new CRC32();
-				byte[] buffer = new byte[1 << 20];
-				long done = 0;
-				long lf = 0;
-				long cr = 0;
-				long crlf = 0;
-				int previous = -1;
-				boolean sniffed = false;
-				long lastByteIsEol = 0;
-				long lastPublish = 0;
-				try (InputStream in = Files.newInputStream(file.toPath())) {
-					int read;
-					while ((read = in.read(buffer)) > 0) {
-						if (isCancelled()) {
-							return null;
-						}
-						m5.update(buffer, 0, read);
-						s1.update(buffer, 0, read);
-						s256.update(buffer, 0, read);
-						crc.update(buffer, 0, read);
-						if (!sniffed) {
-							sniffed = true;
-							int sniff = Math.min(read, 8192);
-							for (int i = 0; i < sniff; i++) {
-								if (buffer[i] == 0) {
-									result.binary = true;
-									break;
-								}
-							}
-							result.encoding = guessEncoding(buffer, read);
-						}
-						if (!result.binary) {
-							for (int i = 0; i < read; i++) {
-								byte b = buffer[i];
-								if (b == '\n') {
-									if (previous == '\r') {
-										crlf++;
-										cr--;
-									} else {
-										lf++;
-									}
-								} else if (b == '\r') {
-									cr++;
-								}
-								previous = b;
-							}
-						}
-						done += read;
-						long now = System.currentTimeMillis();
-						if (now - lastPublish > 80) {
-							lastPublish = now;
-							publish((int) (done * 1000 / total));
-						}
-					}
-				}
-				lastByteIsEol = (previous == '\n' || previous == '\r') ? 1 : 0;
-				result.md5 = hex(m5.digest());
-				result.sha1 = hex(s1.digest());
-				result.sha256 = hex(s256.digest());
-				result.crc32 = String.format("%08x", crc.getValue());
-				if (!result.binary) {
-					long terminators = lf + cr + crlf;
-					result.lines = done == 0 ? 0 : terminators + (lastByteIsEol == 1 ? 0 : 1);
-					int kinds = (lf > 0 ? 1 : 0) + (cr > 0 ? 1 : 0) + (crlf > 0 ? 1 : 0);
-					if (kinds == 0) {
-						result.endings = "-";
-					} else if (kinds > 1) {
-						result.endings = I18n.t("props.eol_mixed") + " (CRLF " + grouped(crlf) + ", LF " + grouped(lf) + ", CR " + grouped(cr) + ")";
-					} else {
-						result.endings = crlf > 0 ? "CRLF (Windows)" : lf > 0 ? "LF (Unix)" : "CR (old Mac)";
-					}
-				}
-				return result;
+			protected FileInspector.Content doInBackground() throws Exception {
+				return FileInspector.scan(file, this::publish, this::isCancelled);
 			}
 
 			@Override
@@ -928,7 +653,7 @@ public class FilePropertiesFrame extends JFrame {
 				stop.setVisible(false);
 				progress.setVisible(false);
 				try {
-					Pass r = get();
+					FileInspector.Content r = get();
 					if (r == null) {
 						return;
 					}
@@ -958,50 +683,6 @@ public class FilePropertiesFrame extends JFrame {
 				}
 			}
 		});
-	}
-
-	private static String hex(byte[] bytes) {
-		StringBuilder sb = new StringBuilder(bytes.length * 2);
-		for (byte b : bytes) {
-			sb.append(Character.forDigit((b >> 4) & 0xF, 16)).append(Character.forDigit(b & 0xF, 16));
-		}
-		return sb.toString();
-	}
-
-	/** BOM, then whether the beginning is valid UTF-8 (ASCII when it has no byte over 127) */
-	private static String guessEncoding(byte[] data, int length) {
-		if (length >= 3 && (data[0] & 0xFF) == 0xEF && (data[1] & 0xFF) == 0xBB && (data[2] & 0xFF) == 0xBF) {
-			return "UTF-8 (BOM)";
-		}
-		if (length >= 2 && (data[0] & 0xFF) == 0xFF && (data[1] & 0xFF) == 0xFE) {
-			return "UTF-16 LE (BOM)";
-		}
-		if (length >= 2 && (data[0] & 0xFF) == 0xFE && (data[1] & 0xFF) == 0xFF) {
-			return "UTF-16 BE (BOM)";
-		}
-		int sample = Math.min(length, 65536);
-		boolean ascii = true;
-		for (int i = 0; i < sample; i++) {
-			if (data[i] < 0) {
-				ascii = false;
-				break;
-			}
-		}
-		if (ascii) {
-			return "ASCII";
-		}
-		try {
-			// a multi-byte character cut by the end of the sample is not an error
-			int end = sample;
-			while (end > 0 && end < length && (data[end] & 0xC0) == 0x80) {
-				end--;
-			}
-			java.nio.charset.Charset.forName("UTF-8").newDecoder().onMalformedInput(CodingErrorAction.REPORT)
-					.onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(data, 0, end));
-			return "UTF-8";
-		} catch (CharacterCodingException e) {
-			return I18n.t("props.encoding_ansi");
-		}
 	}
 
 	// ------------------------------------------------------------------ chip

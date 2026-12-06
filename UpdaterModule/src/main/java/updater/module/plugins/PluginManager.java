@@ -916,16 +916,4 @@ public class PluginManager {
 
 		return removedList;
 	}
-
-	public String getFileAsStringListFromFolderRelative(File containerFolder, File relativeToThis) throws IOException {
-		File relativeReference = (relativeToThis != null && relativeToThis.exists()) ? relativeToThis : APPLICATION_ROOT_DIR;
-
-		ArrayList<File> allFiles = FileVarious.listFiles(containerFolder, new ArrayList<File>());
-		ArrayList<String> relativePahs = new ArrayList<>();
-		for(File current : allFiles) {
-			relativePahs.add(FileVarious.getPathRelativeToOtherFile(current, relativeReference));
-		}
-
-		return PropertiesManager.listToString(relativePahs, installedPluginPropsListSeparator);
-	}
 }

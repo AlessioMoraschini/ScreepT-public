@@ -42,6 +42,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -108,6 +109,8 @@ public class TreeFilterPanel extends JPanel {
 
 	private TreeFilterRules rules;
 	private int rulesVersion;
+	/** Edits a working copy of the rules (null = cancelled); a modal dialog, replaced by the tests */
+	BiFunction<Window, TreeFilterRules, TreeFilterRules> rulesEditor = TreeFilterRulesDialog::edit;
 	/** Indexes by root path, the most recently used last */
 	private final Map<String, FileNameIndex> cache = new LinkedHashMap<String, FileNameIndex>(4, 0.75f, true) {
 		private static final long serialVersionUID = 1L;
@@ -383,13 +386,26 @@ public class TreeFilterPanel extends JPanel {
 	}
 
 	/** The indexes are not worth their memory when nobody filters */
-	private void releaseIndexes() {
+	void releaseIndexes() {
 		if (building == null) {
-			cache.clear();
-			staleRoots.clear();
-			lastIndex = null;
-			lastMatches = null;
+			forgetIndexes();
 		}
+	}
+
+	private void forgetIndexes() {
+		cache.clear();
+		staleRoots.clear();
+		lastIndex = null;
+		lastMatches = null;
+	}
+
+	/** Text of the status line, empty when it is hidden */
+	String statusText() {
+		return status.isVisible() ? status.getText() : "";
+	}
+
+	boolean isIndexed(File root) {
+		return cache.containsKey(root.getAbsolutePath());
 	}
 
 	private void cancelSearch() {
@@ -407,9 +423,8 @@ public class TreeFilterPanel extends JPanel {
 		}
 	}
 
-	private void editRules() {
-		Window owner = SwingUtilities.getWindowAncestor(this);
-		TreeFilterRules edited = TreeFilterRulesDialog.edit(owner, rules().copy());
+	void editRules() {
+		TreeFilterRules edited = rulesEditor.apply(SwingUtilities.getWindowAncestor(this), rules().copy());
 		if (edited == null || edited.sameAs(rules())) {
 			return; // cancelled by user, or nothing changed
 		}
@@ -423,10 +438,7 @@ public class TreeFilterPanel extends JPanel {
 		generation++;
 		cancelSearch();
 		cancelBuild();
-		cache.clear();
-		staleRoots.clear();
-		lastIndex = null;
-		lastMatches = null;
+		forgetIndexes();
 		if (!getQuery().isEmpty()) {
 			apply();
 		}
