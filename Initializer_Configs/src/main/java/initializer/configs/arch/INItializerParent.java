@@ -157,20 +157,7 @@ public abstract class INItializerParent implements INItializerInterface{
 	 * @return true if no exception is throwed
 	 */
 	public synchronized boolean writeSingleValue(String OPT_SECTION, String OPT_VAR, String OPT_VALUE ) {
-		boolean OK = false;
-
-		synchronized (iniFile) {
-			try {
-				iniFile.put(OPT_SECTION, OPT_VAR, OPT_VALUE);
-				iniFile.store();
-				OK = true;
-				logger.info(iniFile.getFile().getCanonicalPath()+" \n\n Single option saved -> "+OPT_SECTION+" - "+OPT_VAR+" : "+OPT_VALUE);
-			} catch (IOException e) {
-				OK = false;
-				logger.error("Exception happened!", e);
-			}
-		}
-		return OK;
+		return writeSingle(OPT_SECTION, OPT_VAR, OPT_VALUE);
 	}
 
 	/**
@@ -178,20 +165,7 @@ public abstract class INItializerParent implements INItializerInterface{
 	 * @return true if no exception is throwed
 	 */
 	public synchronized boolean writeSingleValue(String OPT_SECTION, String OPT_VAR, float OPT_VALUE ) {
-		boolean OK = false;
-
-		synchronized (iniFile) {
-			try {
-				iniFile.put(OPT_SECTION, OPT_VAR, OPT_VALUE);
-				iniFile.store();
-				OK = true;
-				logger.info(iniFile.getFile().getCanonicalPath()+" \n\n Single option saved -> "+OPT_SECTION+" - "+OPT_VAR+" : "+OPT_VALUE);
-			} catch (IOException e) {
-				OK = false;
-				logger.error("Exception happened!", e);
-			}
-		}
-		return OK;
+		return writeSingle(OPT_SECTION, OPT_VAR, OPT_VALUE);
 	}
 
 	/**
@@ -199,20 +173,7 @@ public abstract class INItializerParent implements INItializerInterface{
 	 * @return true if no exception is throwed
 	 */
 	public synchronized boolean writeSingleValue(String OPT_SECTION, String OPT_VAR, int OPT_VALUE ) {
-		boolean OK = false;
-
-		synchronized (iniFile) {
-			try {
-				iniFile.put(OPT_SECTION, OPT_VAR, OPT_VALUE);
-				iniFile.store();
-				OK = true;
-				logger.info(iniFile.getFile().getCanonicalPath()+" \n\n Single option saved -> "+OPT_SECTION+" - "+OPT_VAR+" : "+OPT_VALUE);
-			} catch (IOException e) {
-				OK = false;
-				logger.error("Exception happened!", e);
-			}
-		}
-		return OK;
+		return writeSingle(OPT_SECTION, OPT_VAR, OPT_VALUE);
 	}
 
 	/**
@@ -220,20 +181,22 @@ public abstract class INItializerParent implements INItializerInterface{
 	 * @return true if no exception is throwed
 	 */
 	public synchronized boolean writeSingleValue(String OPT_SECTION, String OPT_VAR, boolean OPT_VALUE ) {
-		boolean OK = false;
+		return writeSingle(OPT_SECTION, OPT_VAR, OPT_VALUE);
+	}
 
+	/** Puts the value and stores the file at once; false (logged) if the file cannot be written */
+	private synchronized boolean writeSingle(String section, String variable, Object value) {
 		synchronized (iniFile) {
 			try {
-				iniFile.put(OPT_SECTION, OPT_VAR, OPT_VALUE);
+				iniFile.put(section, variable, value);
 				iniFile.store();
-				OK = true;
-				logger.info(iniFile.getFile().getCanonicalPath()+" \n\n Single option saved -> "+OPT_SECTION+" - "+OPT_VAR+" : "+OPT_VALUE);
+				logger.info(iniFile.getFile().getCanonicalPath() + " - single option saved -> " + section + " - " + variable + " : " + value);
+				return true;
 			} catch (IOException e) {
-				OK = false;
 				logger.error("Exception happened!", e);
+				return false;
 			}
 		}
-		return OK;
 	}
 
 	public String getSafeStringConf(String section, String variable, String defIfBlank) {
@@ -245,9 +208,7 @@ public abstract class INItializerParent implements INItializerInterface{
 
 	public File getSafeFileConf(String section, String variable, String defPathIfBlank) {
 		File result = new File(getSafeStringConf(section, variable, defPathIfBlank));
-		result = (result == null || !result.exists() || !result.isFile()) ? new File(defPathIfBlank) : result;
-
-		return result;
+		return result.isFile() ? result : new File(defPathIfBlank);
 	}
 
 	public boolean getBooleanFromString(String value, boolean defIfBlank) {
@@ -289,16 +250,7 @@ public abstract class INItializerParent implements INItializerInterface{
 	}
 
 	public static File getFileFromString(String val, File defaultVal) {
-		try {
-			if(val != null)
-				return new File(val);
-			else
-				return defaultVal;
-
-		}catch(Exception e){
-			logger.warn("Catched exception, default value [" + defaultVal + "] will be used", e);
-			return defaultVal;
-		}
+		return val != null ? new File(val) : defaultVal;
 	}
 
 	public static Vector<FileNamed> getFileNamedListFromString(String val, String separator, Vector<FileNamed> defaultList) {
@@ -354,14 +306,8 @@ public abstract class INItializerParent implements INItializerInterface{
 
 		int i = 0;
 		for(String key : keys) {
-			T value = null;
-			try {
-				value = values.get(i) != null ? values.get(i) : defaultNullVal;
-			} catch(Exception e) {
-				value = defaultNullVal;
-			}
-
-			map.put(key, value);
+			T value = i < values.size() ? values.get(i) : null;
+			map.put(key, value != null ? value : defaultNullVal);
 			i++;
 		}
 

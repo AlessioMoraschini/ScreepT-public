@@ -193,7 +193,7 @@ public class FileWorker {
 					? StringWorker.normalizeStringToEol(source, eol)
 					: source;
 
-		    Files.write(outFile.toPath(), outString.getBytes(), StandardOpenOption.APPEND);
+		    Files.write(outFile.toPath(), outString.getBytes(java.nio.charset.StandardCharsets.UTF_8), StandardOpenOption.APPEND);
 
 		}catch (IOException e) {
 		    logger.error("Error appending String to file to file", e);

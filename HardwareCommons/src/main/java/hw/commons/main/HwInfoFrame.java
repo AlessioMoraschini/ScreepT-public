@@ -43,8 +43,6 @@ import java.util.Locale;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
@@ -341,10 +339,10 @@ public class HwInfoFrame extends ParentFrame{
 		KvCard processor = new KvCard(I18n.t("hw.processor"), 2);
 		JLabel cpuName = processor.row(I18n.t("hw.name"));
 		JLabel cpuVendor = processor.row(I18n.t("hw.vendor"));
-		JLabel cpuFreq = processor.row(plain(I18n.t("hw.cpu_frequency")));
-		JLabel cpuSockets = processor.row(plain(I18n.t("hw.number_of_sockets")));
-		JLabel cpuCores = processor.row(plain(I18n.t("hw.number_of_cores")));
-		JLabel cpuLogical = processor.row(plain(I18n.t("hw.logical_cores")));
+		JLabel cpuFreq = processor.row(HwText.plain(I18n.t("hw.cpu_frequency")));
+		JLabel cpuSockets = processor.row(HwText.plain(I18n.t("hw.number_of_sockets")));
+		JLabel cpuCores = processor.row(HwText.plain(I18n.t("hw.number_of_cores")));
+		JLabel cpuLogical = processor.row(HwText.plain(I18n.t("hw.logical_cores")));
 		cpuTemp = processor.row(I18n.t("hw.temperature"));
 		cpuVolt = processor.row(I18n.t("hw.voltage"));
 		cpuFans = processor.row(I18n.t("hw.fans"));
@@ -369,7 +367,7 @@ public class HwInfoFrame extends ParentFrame{
 		JLabel mbVendor = board.row(I18n.t("hw.vendor"));
 		JLabel mbModel = board.row(I18n.t("hw.model"));
 		JLabel mbVersion = board.row(I18n.t("hw.version"));
-		JLabel mbSerial = board.row(plain(I18n.t("hw.serial_number")));
+		JLabel mbSerial = board.row(HwText.plain(I18n.t("hw.serial_number")));
 		if (mobo != null) {
 			mbVendor.setText(read(() -> mobo.getManufacturer()));
 			mbModel.setText(read(() -> mobo.getModel()));
@@ -388,10 +386,10 @@ public class HwInfoFrame extends ParentFrame{
 		KvCard storage = new KvCard(I18n.t("hw.storage"), 2);
 		comboDisk = new JComboBox<HDinfo>(diskList);
 		storage.panel.add(comboDisk, "span, growx, gapbottom 4, wrap");
-		dkSerial = storage.row(plain(I18n.t("hw.serial_number")));
+		dkSerial = storage.row(HwText.plain(I18n.t("hw.serial_number")));
 		dkQueue = storage.row(I18n.t("hw.queue_length"));
-		dkReadTotal = storage.row(plain(I18n.t("hw.bytes_read")));
-		dkWriteTotal = storage.row(plain(I18n.t("hw.bytes_written")));
+		dkReadTotal = storage.row(HwText.plain(I18n.t("hw.bytes_read")));
+		dkWriteTotal = storage.row(HwText.plain(I18n.t("hw.bytes_written")));
 		dkReadSpeed = storage.row(I18n.t("hw.read_speed"));
 		dkWriteSpeed = storage.row(I18n.t("hw.write_speed"));
 		storage.panel.add(ToolStyle.mutedLabel(I18n.t("hw.volumes")), "span, gaptop 8, wrap");
@@ -504,42 +502,14 @@ public class HwInfoFrame extends ParentFrame{
 		return header;
 	}
 
-	/** Text of a label id without the trailing colon and spaces some older ids carry */
-	private static String plain(String text) {
-		return text == null ? "" : text.trim().replaceAll("[:\\s]+$", "");
-	}
-
 	/** Value of a getter as text, "n/a" when it is empty or the platform cannot read it */
 	private static String read(java.util.concurrent.Callable<?> reader) {
 		try {
 			Object value = reader.call();
-			return safe(value == null ? null : String.valueOf(value));
+			return HwText.safe(value == null ? null : String.valueOf(value));
 		} catch (Throwable e) {
 			return I18n.t("hw.not_available");
 		}
-	}
-
-	/** Pseudo and system volumes (tmpfs, snaps, containers, APFS helper volumes...) are not worth a row */
-	private static boolean hiddenVolume(OSFileStore store) {
-		String type = store.getType() == null ? "" : store.getType().toLowerCase(Locale.ROOT);
-		String mount = store.getMount() == null ? "" : store.getMount();
-		String[] pseudo = {"tmpfs", "devtmpfs", "squashfs", "overlay", "proc", "sysfs", "cgroup", "cgroup2", "efivarfs", "devfs", "autofs", "ramfs", "fuse.gvfsd-fuse", "fusectl", "debugfs", "tracefs"};
-		for (String name : pseudo) {
-			if (type.equals(name)) {
-				return true;
-			}
-		}
-		if (mount.startsWith("/snap/") || mount.startsWith("/var/lib/docker") || mount.startsWith("/private/var/vm")) {
-			return true;
-		}
-		if (mount.startsWith("/run/") && !mount.startsWith("/run/media/")) {
-			return true;
-		}
-		return mount.startsWith("/System/Volumes/") && !mount.equals("/System/Volumes/Data");
-	}
-
-	private static String safe(String text) {
-		return text == null || text.trim().isEmpty() ? I18n.t("hw.not_available") : text.trim();
 	}
 
 ////////////////////////// GPU //////////////////////////
@@ -655,13 +625,6 @@ public class HwInfoFrame extends ParentFrame{
 		return lines;
 	}
 
-	private static String join(String first, String second) {
-		if (first.isEmpty() || second.isEmpty()) {
-			return first + second;
-		}
-		return first + "   -   " + second;
-	}
-
 	/** WMI for name and driver, registry for the real video memory (the WMI value stops at 4 GB) */
 	private static List<String[]> queryWindowsAdapters() throws IOException, InterruptedException {
 		String script = "$ProgressPreference='SilentlyContinue'\n"
@@ -670,144 +633,17 @@ public class HwInfoFrame extends ParentFrame{
 				+ "Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Video\\*\\0000' -ErrorAction SilentlyContinue | ForEach-Object { $v=$_.'HardwareInformation.qwMemorySize'; "
 				+ "if($v -is [byte[]]){$v=[BitConverter]::ToUInt64($v,0)}; if($v){ 'M|' + $_.DriverDesc + '|' + $v } }\n";
 		String encoded = java.util.Base64.getEncoder().encodeToString(script.getBytes("UTF-16LE"));
-		List<String[]> found = new ArrayList<String[]>();
-		Map<String, Long> memory = new LinkedHashMap<String, Long>();
-		for (String line : runLines(20, "powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded)) {
-			String[] parts = line.trim().split("\\|");
-			try {
-				if (parts.length >= 4 && parts[0].equals("V")) {
-					found.add(new String[] {parts[1], parts[2], parts[3]});
-				} else if (parts.length >= 3 && parts[0].equals("M")) {
-					memory.put(parts[1].toLowerCase(Locale.ROOT), Long.parseLong(parts[2].trim()));
-				}
-			} catch (NumberFormatException e) {
-				// not a data line
-			}
-		}
-		List<String[]> adapters = new ArrayList<String[]>();
-		for (String[] adapter : found) {
-			Long real = memory.get(adapter[0].toLowerCase(Locale.ROOT));
-			long bytes = real != null ? real.longValue() : parseLong(adapter[2]);
-			String detail = join(adapter[1].trim().isEmpty() ? "" : I18n.t("hw.gpu_driver") + " " + adapter[1].trim(),
-					bytes > 0 ? I18n.t("hw.gpu_memory") + " " + ToolStyle.size(bytes) : "");
-			adapters.add(new String[] {adapter[0], detail});
-		}
-		return adapters;
-	}
-
-	private static long parseLong(String text) {
-		try {
-			return Long.parseLong(text.trim());
-		} catch (NumberFormatException e) {
-			return 0;
-		}
+		return HwText.parseWindowsAdapters(runLines(20, "powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded));
 	}
 
 	/** lspci for the adapters and their kernel driver, sysfs for the memory of AMD cards (not verified on every distribution) */
 	private static List<String[]> queryLinuxAdapters() throws IOException, InterruptedException {
-		return parseLspci(runLines(10, "lspci", "-vmm", "-k"));
-	}
-
-	static List<String[]> parseLspci(List<String> output) {
-		List<String> lines = new ArrayList<String>(output);
-		lines.add("");
-		List<String[]> adapters = new ArrayList<String[]>();
-		String slot = "";
-		String type = "";
-		String vendor = "";
-		String device = "";
-		String driver = "";
-		for (String line : lines) {
-			if (line.trim().isEmpty()) {
-				if (type.contains("VGA") || type.contains("3D controller") || type.contains("Display controller")) {
-					String name = cleanVendor(vendor) + " " + friendlyDevice(device);
-					long bytes = 0;
-					String id = slot.indexOf(':') == slot.lastIndexOf(':') ? "0000:" + slot : slot;
-					File vram = new File("/sys/bus/pci/devices/" + id + "/mem_info_vram_total");
-					if (vram.isFile()) {
-						try {
-							BufferedReader reader = new BufferedReader(new InputStreamReader(new java.io.FileInputStream(vram), "UTF-8"));
-							try {
-								bytes = parseLong(reader.readLine());
-							} finally {
-								reader.close();
-							}
-						} catch (IOException e) {
-							// memory unknown
-						}
-					}
-					String detail = join(driver.isEmpty() ? "" : I18n.t("hw.gpu_driver") + " " + driver,
-							bytes > 0 ? I18n.t("hw.gpu_memory") + " " + ToolStyle.size(bytes) : "");
-					adapters.add(new String[] {name.trim(), detail});
-				}
-				slot = "";
-				type = "";
-				vendor = "";
-				device = "";
-				driver = "";
-				continue;
-			}
-			int colon = line.indexOf(':');
-			if (colon < 0) {
-				continue;
-			}
-			String key = line.substring(0, colon).trim();
-			String value = line.substring(colon + 1).trim();
-			if (key.equals("Slot")) {
-				slot = value;
-			} else if (key.equals("Class")) {
-				type = value;
-			} else if (key.equals("Vendor")) {
-				vendor = value;
-			} else if (key.equals("Device")) {
-				device = value;
-			} else if (key.equals("Driver")) {
-				driver = value;
-			}
-		}
-		return adapters;
-	}
-
-	private static String cleanVendor(String vendor) {
-		return vendor.replace("Corporation", "").replace("Inc.", "").replace("[AMD/ATI]", "AMD").replace("Advanced Micro Devices,", "").trim();
-	}
-
-	/** lspci writes "GA106M [GeForce RTX 3060 Mobile]": the marketing name is the one in the brackets */
-	private static String friendlyDevice(String device) {
-		int open = device.indexOf('[');
-		int close = device.lastIndexOf(']');
-		return open >= 0 && close > open ? device.substring(open + 1, close) : device;
+		return HwText.parseLspci(runLines(10, "lspci", "-vmm", "-k"), new File("/"));
 	}
 
 	/** system_profiler: chipset, number of cores (Apple silicon) and video memory (Intel / AMD) */
 	private static List<String[]> queryMacAdapters() throws IOException, InterruptedException {
-		return parseSystemProfiler(runLines(20, "system_profiler", "SPDisplaysDataType"));
-	}
-
-	static List<String[]> parseSystemProfiler(List<String> output) {
-		List<String> lines = new ArrayList<String>(output);
-		lines.add("Chipset Model: ");
-		List<String[]> adapters = new ArrayList<String[]>();
-		String name = null;
-		String cores = "";
-		String vram = "";
-		for (String line : lines) {
-			String t = line.trim();
-			if (t.startsWith("Chipset Model:")) {
-				if (name != null && !name.isEmpty()) {
-					adapters.add(new String[] {name, join(cores.isEmpty() ? "" : I18n.t("hw.gpu_cores") + " " + cores,
-							vram.isEmpty() ? "" : I18n.t("hw.gpu_memory") + " " + vram)});
-				}
-				name = t.substring("Chipset Model:".length()).trim();
-				cores = "";
-				vram = "";
-			} else if (t.startsWith("Total Number of Cores:")) {
-				cores = t.substring(t.indexOf(':') + 1).trim();
-			} else if (t.startsWith("VRAM")) {
-				vram = t.substring(t.indexOf(':') + 1).trim();
-			}
-		}
-		return adapters;
+		return HwText.parseSystemProfiler(runLines(20, "system_profiler", "SPDisplaysDataType"));
 	}
 
 	private void applyAdapters(List<String[]> adapters, boolean supported, boolean smiFound) {
@@ -895,16 +731,12 @@ public class HwInfoFrame extends ParentFrame{
 			put(gpuLoad, f.length > 0 ? f[0].trim() : I18n.t("hw.not_available"));
 			return;
 		}
-		String na = I18n.t("hw.not_available");
-		put(gpuTemp, isNumber(f[0]) ? new DecimalFormat("0.#").format(Double.parseDouble(f[0].trim())) + " \u00B0C" : na);
-		put(gpuLoad, isNumber(f[1]) ? f[1].trim() + "%" : na);
-		put(gpuVram, isNumber(f[2]) && isNumber(f[3]) ? ToolStyle.size(Long.parseLong(f[2].trim()) * 1048576L) + " / " + ToolStyle.size(Long.parseLong(f[3].trim()) * 1048576L) : na);
-		put(gpuPower, isNumber(f[4]) ? f[4].trim() + " W" : na);
-		put(gpuClock, isNumber(f[5]) ? f[5].trim() + (isNumber(f[6]) ? " / " + f[6].trim() : "") + " MHz" : na);
-	}
-
-	private static boolean isNumber(String text) {
-		return text != null && text.trim().matches("[0-9]+(\\.[0-9]+)?");
+		String[] texts = HwText.gpuTexts(f);
+		put(gpuTemp, texts[0]);
+		put(gpuLoad, texts[1]);
+		put(gpuVram, texts[2]);
+		put(gpuPower, texts[3]);
+		put(gpuClock, texts[4]);
 	}
 
 ////////////////////////// STATIC INFO //////////////////////////
@@ -931,7 +763,7 @@ public class HwInfoFrame extends ParentFrame{
 			return;
 		}
 		HWDiskStore disk = selected.getDisk();
-		put(dkSerial, safe(disk.getSerial()));
+		put(dkSerial, HwText.safe(disk.getSerial()));
 		put(dkReadTotal, "...");
 		put(dkWriteTotal, "...");
 		put(dkReadSpeed, "...");
@@ -961,20 +793,10 @@ public class HwInfoFrame extends ParentFrame{
 			}
 		}
 		put(dpName, name == null || name.isEmpty() ? I18n.t("hw.not_available") : name);
-		put(dpManufacturer, firstGroup(text, "Manuf\\. ID=(\\w+)") + firstGroupSuffix(text, "Product ID=(\\w+)", " / "));
-		put(dpSize, firstGroup(text, "(\\d+ x \\d+ cm \\([^)]*\\))"));
-		put(dpResolution, firstGroup(text, "Active Pixels (\\d+x\\d+)"));
-		put(dpDate, firstGroup(text, "ManufDate=([\\d/]+)"));
-	}
-
-	private static String firstGroup(String text, String regex) {
-		Matcher m = Pattern.compile(regex).matcher(text);
-		return m.find() ? m.group(1) : I18n.t("hw.not_available");
-	}
-
-	private static String firstGroupSuffix(String text, String regex, String separator) {
-		Matcher m = Pattern.compile(regex).matcher(text);
-		return m.find() ? separator + m.group(1) : "";
+		put(dpManufacturer, HwText.firstGroup(text, "Manuf\\. ID=(\\w+)") + HwText.firstGroupSuffix(text, "Product ID=(\\w+)", " / "));
+		put(dpSize, HwText.firstGroup(text, "(\\d+ x \\d+ cm \\([^)]*\\))"));
+		put(dpResolution, HwText.firstGroup(text, "Active Pixels (\\d+x\\d+)"));
+		put(dpDate, HwText.firstGroup(text, "ManufDate=([\\d/]+)"));
 	}
 
 	/** Monitors as Java sees them: resolution, interface scale and refresh rate */
@@ -1132,7 +954,7 @@ public class HwInfoFrame extends ParentFrame{
 			try {
 				List<Volume> volumes = new ArrayList<>();
 				for (OSFileStore store : os.getFileSystem().getFileStores()) {
-					if (store.getTotalSpace() <= 0 || hiddenVolume(store)) {
+					if (store.getTotalSpace() <= 0 || HwText.hiddenVolume(store.getType(), store.getMount())) {
 						continue;
 					}
 					Volume v = new Volume();
@@ -1165,7 +987,7 @@ public class HwInfoFrame extends ParentFrame{
 						} else if (left < 0) {
 							time.append(I18n.t("hw.not_available"));
 						} else {
-							time.append(duration((long) left));
+							time.append(HwText.duration((long) left));
 						}
 					}
 					s.battery = level.toString();
@@ -1257,9 +1079,9 @@ public class HwInfoFrame extends ParentFrame{
 			cpuCount++;
 			cpuSum += s.cpuLoad;
 			cpuMax = Math.max(cpuMax, s.cpuLoad);
-			cpuCard.set(s.cpuLoad, pct(s.cpuLoad));
-			put(cpuAvg, pct(cpuSum / cpuCount));
-			put(cpuPeak, pct(cpuMax));
+			cpuCard.set(s.cpuLoad, HwText.pct(s.cpuLoad));
+			put(cpuAvg, HwText.pct(cpuSum / cpuCount));
+			put(cpuPeak, HwText.pct(cpuMax));
 		}
 		if (s.cores != null) {
 			coreBars.setLoads(s.cores);
@@ -1269,17 +1091,17 @@ public class HwInfoFrame extends ParentFrame{
 		if (s.memTotal > 0) {
 			long used = s.memTotal - s.memAvailable;
 			double fraction = used / (double) s.memTotal;
-			ramCard.set(fraction, pct(fraction));
-			put(ramUsed, ToolStyle.size(used) + "  (" + pct(fraction) + ")");
-			put(ramFree, ToolStyle.size(s.memAvailable) + "  (" + pct(1 - fraction) + ")");
+			ramCard.set(fraction, HwText.pct(fraction));
+			put(ramUsed, ToolStyle.size(used) + "  (" + HwText.pct(fraction) + ")");
+			put(ramFree, ToolStyle.size(s.memAvailable) + "  (" + HwText.pct(1 - fraction) + ")");
 			put(ramTotal, ToolStyle.size(s.memTotal));
 			put(ramSwap, s.swapTotal > 0 ? ToolStyle.size(s.swapUsed) + " / " + ToolStyle.size(s.swapTotal) : I18n.t("hw.not_available"));
 		}
 
 		// ScreepT
-		screeptCard.set(s.procCpu, pct(s.procCpu));
+		screeptCard.set(s.procCpu, HwText.pct(s.procCpu));
 		if (s.rss > 0 && s.memTotal > 0) {
-			put(scRam, ToolStyle.size(s.rss) + "  (" + pct(s.rss / (double) s.memTotal) + ")");
+			put(scRam, ToolStyle.size(s.rss) + "  (" + HwText.pct(s.rss / (double) s.memTotal) + ")");
 		} else if (s.rss <= 0 && scRam.getText().isEmpty()) {
 			put(scRam, I18n.t("hw.not_available"));
 		}
@@ -1288,7 +1110,7 @@ public class HwInfoFrame extends ParentFrame{
 
 		// system
 		if (s.uptime >= 0) {
-			put(sysUptime, duration(s.uptime));
+			put(sysUptime, HwText.duration(s.uptime));
 		}
 		if (s.processes >= 0) {
 			put(sysProcesses, String.valueOf(s.processes));
@@ -1301,10 +1123,10 @@ public class HwInfoFrame extends ParentFrame{
 		if (s.sensorsFresh) {
 			boolean hasTemp = s.temperature > 0;
 			boolean hasVolt = s.voltage > 0;
-			boolean hasFans = s.fans != null && s.fans.length > 0 && anyPositive(s.fans);
+			boolean hasFans = s.fans != null && s.fans.length > 0 && HwText.anyPositive(s.fans);
 			put(cpuTemp, hasTemp ? new DecimalFormat("0.#").format(s.temperature) + " °C" : I18n.t("hw.not_available"));
 			put(cpuVolt, hasVolt ? new DecimalFormat("0.###").format(s.voltage) + " V" : I18n.t("hw.not_available"));
-			put(cpuFans, hasFans ? fansText(s.fans) : I18n.t("hw.not_available"));
+			put(cpuFans, hasFans ? HwText.fansText(s.fans) : I18n.t("hw.not_available"));
 			cpuSensorNote.setVisible(!hasTemp && !hasVolt && !hasFans);
 		}
 
@@ -1339,28 +1161,6 @@ public class HwInfoFrame extends ParentFrame{
 		}
 	}
 
-	private static boolean anyPositive(int[] values) {
-		for (int v : values) {
-			if (v > 0) {
-				return true;
-			}
-		}
-		return false;
-	}
-
-	private static String fansText(int[] fans) {
-		StringBuilder out = new StringBuilder();
-		for (int fan : fans) {
-			if (fan > 0) {
-				if (out.length() > 0) {
-					out.append(" | ");
-				}
-				out.append(fan).append(" rpm");
-			}
-		}
-		return out.toString();
-	}
-
 	private void applyVolumes(List<Volume> volumes) {
 		if (volumes.size() != volumeRows.size()) {
 			volumesPanel.removeAll();
@@ -1393,23 +1193,6 @@ public class HwInfoFrame extends ParentFrame{
 			label.setText(text);
 			label.setToolTipText(text);
 		}
-	}
-
-	private static String pct(double fraction) {
-		return new DecimalFormat("0.#").format(Math.max(0, Math.min(1, fraction)) * 100) + "%";
-	}
-
-	private static String duration(long seconds) {
-		long days = seconds / 86400;
-		long hours = (seconds % 86400) / 3600;
-		long minutes = (seconds % 3600) / 60;
-		if (days > 0) {
-			return days + " d " + hours + " h " + minutes + " min";
-		}
-		if (hours > 0) {
-			return hours + " h " + minutes + " min";
-		}
-		return minutes + " min " + (seconds % 60) + " s";
 	}
 
 ////////////////////////// REPORT //////////////////////////
@@ -1546,16 +1329,6 @@ public class HwInfoFrame extends ParentFrame{
 			name.setFont(ToolStyle.font(0, Font.BOLD));
 			text.setForeground(ToolStyle.muted());
 		}
-	}
-
-	private static Color loadColor(double fraction) {
-		if (fraction >= 0.85) {
-			return ToolStyle.RED;
-		}
-		if (fraction >= 0.6) {
-			return ToolStyle.ORANGE;
-		}
-		return ToolStyle.GREEN;
 	}
 
 	private static Color trackColor() {
@@ -1698,7 +1471,7 @@ public class HwInfoFrame extends ParentFrame{
 				return null;
 			}
 			int index = Math.min(loads.length - 1, Math.max(0, e.getX() * loads.length / Math.max(1, getWidth())));
-			return "#" + (index + 1) + ": " + pct(loads[index]);
+			return "#" + (index + 1) + ": " + HwText.pct(loads[index]);
 		}
 
 		@Override
@@ -1721,7 +1494,7 @@ public class HwInfoFrame extends ParentFrame{
 					g.fillRoundRect(x, 0, w, h, 4, 4);
 					int fill = (int) Math.round(h * Math.max(0, Math.min(1, loads[i])));
 					if (fill > 0) {
-						g.setColor(loadColor(loads[i]));
+						g.setColor(HwText.loadColor(loads[i]));
 						g.fillRoundRect(x, h - fill, w, fill, 4, 4);
 					}
 				}

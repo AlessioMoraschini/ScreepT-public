@@ -21,7 +21,6 @@ package various.common.light.gui;
 import various.common.light.i18n.I18n;
 
 import java.awt.AWTException;
-import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Cursor;
@@ -32,12 +31,9 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Frame;
 import java.awt.Graphics2D;
-import java.awt.GraphicsConfiguration;
 import java.awt.GraphicsDevice;
 import java.awt.GraphicsEnvironment;
 import java.awt.Image;
-import java.awt.KeyEventDispatcher;
-import java.awt.KeyboardFocusManager;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.Robot;
@@ -45,6 +41,7 @@ import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.FocusListener;
 import java.awt.event.InputEvent;
@@ -54,33 +51,30 @@ import java.awt.event.KeyListener;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
+import java.awt.event.MouseMotionAdapter;
 import java.awt.event.MouseMotionListener;
 import java.awt.event.WindowEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 
 import javax.imageio.ImageIO;
-import javax.swing.DefaultComboBoxModel;
+import javax.swing.AbstractButton;
 import javax.swing.Icon;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
-import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JRootPane;
 import javax.swing.JScrollBar;
 import javax.swing.JScrollPane;
-import javax.swing.JSpinner;
 import javax.swing.JTextArea;
-import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 import javax.swing.JViewport;
 import javax.swing.RootPaneContainer;
@@ -92,7 +86,6 @@ import javax.swing.text.JTextComponent;
 
 import various.common.light.files.om.FileNamed;
 import various.common.light.gui.dialogs.msg.JOptionHelper;
-import various.common.light.gui.dialogs.msg.JOptionHelper.DefaultSysIcons;
 import various.common.light.utility.log.SafeLogger;
 import various.common.light.utility.manipulation.ImageWorker;
 import various.common.light.utility.string.KeyVal;
@@ -123,81 +116,42 @@ public class GuiUtils {
 	 */
 	public static String getSelectedOrAllText(JTextArea source) {
 		String selection = source.getSelectedText();
-		String allText = source.getText();
-		String result = (selection == null) ? allText : selection;
-
-		return result;
+		return selection == null ? source.getText() : selection;
 	}
 
-	public static Icon getDefaultSystemIcon(DefaultSysIcons icon, int width, int height) throws IOException {
-		ImageIcon imgIcon = new ImageIcon(
-				ImageWorker.scaleImage(iconToImage(icon.getIcon()), width, height, Image.SCALE_SMOOTH));
-		return imgIcon;
-	}
-
+	/** true if toSearch is a direct child of container */
 	public static boolean checkIfComponentContains(Container container, Component toSearch) {
-		List<Component> componentList = Arrays.asList(container.getComponents());
-		return componentList.contains(toSearch);
+		return Arrays.asList(container.getComponents()).contains(toSearch);
 	}
 
+	/** Sends WINDOW_CLOSING (so the window listeners run) and disposes the window */
+	static void closeWindow(Window target) {
+		target.dispatchEvent(new WindowEvent(target, WindowEvent.WINDOW_CLOSING));
+		target.dispose();
+	}
+
+	/**
+	 * Listener for a component under a popup window: a click outside the window closes it. Once the window is gone
+	 * the listener removes itself from the component.
+	 */
 	public static MouseListener getClickOutDisposeListener(final JFrame target) {
 		return new MouseAdapter() {
-
 			@Override
 			public void mouseReleased(final MouseEvent e) {
-				SwingUtilities.invokeLater(new Runnable() {
-					@Override
-					public void run() {
-						if (target != null) {
-							if (!target.getBounds().contains(e.getPoint())) {
-								target.dispatchEvent(new WindowEvent(target, WindowEvent.WINDOW_CLOSING));
-								target.dispose();
-							}
-						}
+				Point onScreen = e.getLocationOnScreen();
+				SwingUtilities.invokeLater(() -> {
+					if (target == null || !target.isDisplayable()) {
+						((Component) e.getSource()).removeMouseListener(this);
+					} else if (!target.getBounds().contains(onScreen)) {
+						closeWindow(target);
 					}
 				});
 			}
-
 		};
 	}
 
 	public static void forceToFront(Window target) {
 		forceToFront(target, null);
-	}
-
-	public static <T> List<T> getSubComponentsFiltered(Container component, Class<T> filterType, boolean deep) {
-		List<Component> allMatches = getSubComponents(component, deep);
-		List<T> matches = new ArrayList<>();
-
-		if (allMatches.isEmpty())
-			return matches;
-
-		for (Component comp : allMatches) {
-			if (comp != null && filterType.isAssignableFrom(comp.getClass())) {
-				matches.add(comp.getClass().asSubclass(filterType).cast(comp));
-			}
-		}
-
-		return matches;
-	}
-
-	public static List<Component> getSubComponents(Container component, boolean deep) {
-		List<Component> matches = new ArrayList<>();
-		if (component == null)
-			return matches;
-
-		Component[] subComponents = component.getComponents();
-		if (subComponents == null || subComponents.length == 0)
-			return matches;
-
-		for (int i = 0; i < subComponents.length; i++) {
-			matches.add(subComponents[i]);
-			if (deep && subComponents[i] != null && subComponents[i] instanceof Container) {
-				matches.addAll(getSubComponents((Container) subComponents[i], deep));
-			}
-		}
-
-		return matches;
 	}
 
 	public static void forceToFront(Window target, Component mouseMouseOn) {
@@ -218,31 +172,6 @@ public class GuiUtils {
 		}
 	}
 
-	public static <T extends Window> void moveRelativeTo(T toMove, Component reference) {
-		if (toMove == null || reference == null)
-			return;
-
-//		Rectangle refBounds = reference.getGraphicsConfiguration().getBounds();
-		Rectangle toMoveBounds = toMove.getGraphicsConfiguration().getBounds();
-		Point relLocation = getLocationOnCurrentScreen(reference);
-
-		toMoveBounds.x = toMoveBounds.x + relLocation.x;
-		toMoveBounds.y = toMoveBounds.y + relLocation.y;
-
-		toMove.setBounds(toMoveBounds);
-	}
-
-	public static Point getLocationOnCurrentScreen(final Component c) {
-		final Point relativeLocation = c.getLocationOnScreen();
-
-		final Rectangle currentScreenBounds = c.getGraphicsConfiguration().getBounds();
-
-		relativeLocation.x -= currentScreenBounds.x;
-		relativeLocation.y -= currentScreenBounds.y;
-
-		return relativeLocation;
-	}
-
 	public static Point getCenter(Component comp) {
 
 		if (comp == null)
@@ -252,27 +181,17 @@ public class GuiUtils {
 		return new Point(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
 	}
 
+	/** Moves the real mouse there and clicks (Robot: real input, never in tests) */
 	public static void mouseClick(int x, int y) {
-		Robot bot;
-		try {
-			bot = new Robot();
+		withRobot(bot -> {
 			bot.mouseMove(x, y);
-			bot.mousePress(InputEvent.BUTTON1_DOWN_MASK);
-			bot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
-		} catch (AWTException e) {
-			logger.error("Cannot click mouse", e);
-		}
+			click(bot);
+		});
 	}
 
+	/** Clicks where the real mouse is */
 	public static void mouseClick() {
-		Robot bot;
-		try {
-			bot = new Robot();
-			bot.mousePress(InputEvent.BUTTON1_DOWN_MASK);
-			bot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
-		} catch (AWTException e) {
-			logger.error("Cannot click mouse", e);
-		}
+		withRobot(GuiUtils::click);
 	}
 
 	public static void mouseMove(Point p) {
@@ -282,35 +201,32 @@ public class GuiUtils {
 	}
 
 	public static void mouseMove(int x, int y) {
-		Robot bot;
+		withRobot(bot -> bot.mouseMove(x, y));
+	}
+
+	private static void click(Robot bot) {
+		bot.mousePress(InputEvent.BUTTON1_DOWN_MASK);
+		bot.mouseRelease(InputEvent.BUTTON1_DOWN_MASK);
+	}
+
+	private static void withRobot(Consumer<Robot> action) {
 		try {
-			bot = new Robot();
-			bot.mouseMove(x, y);
-		} catch (AWTException e) {
-			logger.error("Cannot click mouse", e);
+			action.accept(new Robot());
+		} catch (AWTException | SecurityException e) {
+			logger.error("Cannot use the mouse", e);
 		}
 	}
 
+	/** The window closes as soon as the component loses the focus */
 	public static FocusListener getFocusOutDisposeListener(final JFrame target) {
-		return new FocusListener() {
-
+		return new FocusAdapter() {
 			@Override
 			public void focusLost(FocusEvent e) {
-				SwingUtilities.invokeLater(new Runnable() {
-					@Override
-					public void run() {
-						if (target != null) {
-							target.dispatchEvent(new WindowEvent(target, WindowEvent.WINDOW_CLOSING));
-							target.dispose();
-						}
+				SwingUtilities.invokeLater(() -> {
+					if (target != null) {
+						closeWindow(target);
 					}
 				});
-			}
-
-			@Override
-			public void focusGained(FocusEvent e) {
-				// TODO Auto-generated method stub
-
 			}
 		};
 	}
@@ -335,111 +251,55 @@ public class GuiUtils {
 		});
 	}
 
+	/**
+	 * The window closes when the mouse, after being over it, leaves it (positions on screen). Once the window is gone
+	 * the listener removes itself from the component.
+	 */
 	public static MouseMotionListener getMouseExitedDisposeListener(final JFrame target) {
-		return new MouseMotionListener() {
-
-			boolean mouseEntered = false;
+		return new MouseMotionAdapter() {
+			private boolean mouseEntered = false;
 
 			@Override
 			public void mouseMoved(final MouseEvent e) {
-				SwingUtilities.invokeLater(new Runnable() {
-					@Override
-					public void run() {
-						if (!target.getBounds().contains(e.getPoint()) && mouseEntered) {
-							target.dispatchEvent(new WindowEvent(target, WindowEvent.WINDOW_CLOSING));
-							target.dispose();
-						} else if (target.getBounds().contains(e.getPoint())) {
-							mouseEntered = true;
-						}
+				Point onScreen = e.getLocationOnScreen();
+				SwingUtilities.invokeLater(() -> {
+					if (!target.isDisplayable()) {
+						((Component) e.getSource()).removeMouseMotionListener(this);
+					} else if (target.getBounds().contains(onScreen)) {
+						mouseEntered = true;
+					} else if (mouseEntered) {
+						closeWindow(target);
 					}
 				});
-			}
-
-			@Override
-			public void mouseDragged(MouseEvent e) {
 			}
 		};
 	}
 
+	/** Runs the action on a new thread, started now or later on the EDT; if not async waits for it to end */
 	public static void launchRunnable(Runnable action, final boolean async, boolean invokeLater, boolean daemon) {
 		Runnable r = () -> {
 			Thread t = new Thread(action);
 			t.setDaemon(daemon);
 			t.start();
-
-			if (!async)
+			if (!async) {
 				try {
 					t.join();
 				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
 					logger.error("can't join thread!", e);
 				}
+			}
 		};
-
-		if (invokeLater)
+		if (invokeLater) {
 			SwingUtilities.invokeLater(r);
-		else
+		} else {
 			r.run();
-	};
-
-	public static void launchThreadSafeSwing(Runnable threadAction) {
-		SwingUtilities.invokeLater(new Runnable() {
-
-			@Override
-			public void run() {
-				try {
-					new Thread(threadAction).start();
-				} catch (Exception e) {
-					logger.error("GuiUtils.launchThreadSafeSwing(threadAction) => Error executing threadAction! ", e);
-				}
-			}
-		});
-	}
-
-	public static void launchThreadSafeSwingV2(Runnable threadAction) {
-		new Thread(() -> {
-			SwingUtilities.invokeLater(() -> {
-				try {
-					threadAction.run();
-				} catch (Exception e) {
-					logger.error("GuiUtils.launchThreadSafeSwing(threadAction) => Error executing threadAction! ", e);
-				}
-			});
-		}).start();
-	}
-
-	public static void labelUpdateWithTimeout(String message, JTextComponent target, int timeout) {
-
-		if (message == null || target == null) {
-			return;
 		}
-
-		launchThreadSafeSwing(new Runnable() {
-			@Override
-			public void run() {
-				try {
-					target.setText(message);
-					Thread.sleep(timeout);
-					target.setText("");
-				} catch (InterruptedException e) {
-					logger.error("Exception happened!", e);
-				}
-			}
-		});
 	}
 
-	public static <E, T> void refreshCombo(final JComboBox<E> target, final Collection<E> values) {
-		SwingUtilities.invokeLater(new Runnable() {
-			@Override
-			public void run() {
-				target.removeAllItems();
-				Object[] array = values.toArray();
-				@SuppressWarnings({ "rawtypes", "unchecked" })
-				DefaultComboBoxModel<E> model = new DefaultComboBoxModel(array);
-				target.setModel(model);
-				target.revalidate();
-				target.repaint();
-			}
-		});
+	/** Starts the action on a new thread once the EDT has processed the pending events */
+	public static void launchThreadSafeSwing(Runnable threadAction) {
+		SwingUtilities.invokeLater(() -> new Thread(threadAction).start());
 	}
 
 	public static void fireActionListener(ActionListener listener, Component nullableTarget) {
@@ -448,235 +308,121 @@ public class GuiUtils {
 		listener.actionPerformed(event);
 	}
 
-	public static Window getCurrentActiveWindow() {
-		Window activeWindow = javax.swing.FocusManager.getCurrentManager().getActiveWindow();
-		return activeWindow;
-	}
-
-	/**
-	 * Calculates current GUI width / screen width ratio (1 => full screen).
-	 *
-	 * Returns 0 in case of error, else the ratio guiWidth/screenWidth
-	 */
-	public static float getGuiToScreenWidthRatio(Window mainGui) {
-		if (mainGui == null) {
-			return 0;
-		}
-		;
-
-		int width = (mainGui.getWidth() != 0) ? mainGui.getWidth() : 1;
-
-		return width / getScreenSize().width;
-	}
-
-	/**
-	 * Calculates current GUI heigth / screen height ratio (1 => full screen).
-	 *
-	 * Returns 0 in case of error, else the ratio guiHeight/screenHeight
-	 */
-	public static float getGuiToScreenHeitghtRatio(JComponent mainGui) {
-		if (mainGui == null) {
-			return 0;
-		}
-		;
-
-		int height = (mainGui.getHeight() != 0) ? mainGui.getHeight() : 1;
-
-		return height / getScreenSize().height;
-	}
-
 	/**
 	 * Refresh caret selection in textArea
 	 */
 	public static void syncCaretPosition(JTextArea target, int start, Integer end) {
 		try {
-
-			if (end != start) {
+			if (end != null && end != start) {
 				target.setSelectionStart(start);
 				target.setSelectionEnd(end);
 			} else {
 				target.setCaretPosition(0);
 				target.setCaretPosition(start);
 			}
-
 		} catch (Exception e) {
 			logger.warn("ERROR setting caret position into textArea miniMap");
 		}
 	}
 
 	public static void setupTooltips(int delay, int timeout, Font font) {
-		// Tooltip General settings
-		ToolTipManager.sharedInstance().setInitialDelay(delay);
-		ToolTipManager.sharedInstance().setDismissDelay(timeout);
-		ToolTipManager.sharedInstance().setReshowDelay(1800);
-		UIManager.put("ToolTip.font", font);
+		setupTooltips(delay, timeout, 1800, font);
 	}
 
+	/** Scrolls to the top or to the bottom, later on the EDT */
 	public static void scrollJScrollPane(JScrollPane scrollPane, boolean bottom) {
-		SwingUtilities.invokeLater(new Runnable() {
-
-			@Override
-			public void run() {
-				JScrollBar vertical = scrollPane.getVerticalScrollBar();
-				int value = (bottom) ? vertical.getMaximum() : vertical.getMinimum();
-				vertical.setValue(value);
-			}
+		SwingUtilities.invokeLater(() -> {
+			JScrollBar vertical = scrollPane.getVerticalScrollBar();
+			vertical.setValue(bottom ? vertical.getMaximum() : vertical.getMinimum());
 		});
 	}
 
+	/** Scrolls the view by increment pixels, never beyond the start or the end of the content */
 	public static void scrollJscrollPane(JScrollPane scrollPane, int increment, boolean verticalScroll) {
-		Point oldView = scrollPane.getViewport().getViewPosition();
+		JViewport viewport = scrollPane.getViewport();
+		Point view = viewport.getViewPosition();
+		Dimension content = viewport.getViewSize();
+		Dimension extent = viewport.getExtentSize();
 		if (verticalScroll) {
-			oldView.y = oldView.y + increment;
+			view.y = clamp(view.y + increment, 0, content.height - extent.height);
 		} else {
-			oldView.x = oldView.x + increment;
-			oldView.x = oldView.x < 0 ? 0 : oldView.x;
+			view.x = clamp(view.x + increment, 0, content.width - extent.width);
 		}
-		scrollPane.getViewport().setViewPosition(oldView);
+		viewport.setViewPosition(view);
 	}
 
-	public static void horizontalScrollJscrollPane(JScrollPane target, boolean left) {
+	private static int clamp(int value, int min, int max) {
+		return Math.max(min, Math.min(value, Math.max(min, max)));
+	}
 
-		JViewport viewport = target.getViewport();
-		Point p = viewport.getViewPosition();
-
-		if (left) {
-			p.x = 0;
-		} else {
-			p.x = viewport.getWidth();
-		}
-		viewport.setViewPosition(p);
+	/** No background, no border: only text and icon are painted */
+	public static void makeTransparent(AbstractButton targetButton) {
+		targetButton.setOpaque(false);
+		targetButton.setContentAreaFilled(false);
+		targetButton.setBorderPainted(false);
 	}
 
 	public static void makeTransparentJButton(JButton targetButton) {
-		targetButton.setOpaque(false);
-		targetButton.setContentAreaFilled(false);
-		targetButton.setBorderPainted(false);
-	}
-
-	public static void makeOpaqueJButton(JButton targetButton) {
-		targetButton.setOpaque(true);
-		targetButton.setContentAreaFilled(true);
-		targetButton.setBorderPainted(true);
+		makeTransparent(targetButton);
 	}
 
 	public static void makeTransparentJToggleButton(JToggleButton targetButton) {
-		targetButton.setOpaque(false);
-		targetButton.setContentAreaFilled(false);
-		targetButton.setBorderPainted(false);
+		makeTransparent(targetButton);
 	}
 
-	public static void makeOpaqueJToggleButton(JToggleButton targetButton) {
-		targetButton.setOpaque(true);
-		targetButton.setContentAreaFilled(true);
-		targetButton.setBorderPainted(true);
-	}
-
-	/**
-	 * Use JFrame states as state to modify a frame (icon, maximized, etc,...) with
-	 * invokeLater built in. Prevent maximize if before was not maxified
-	 *
-	 * <b>if toFront is not null it will be take to front last</b>
-	 */
-	public static void changeFrameStateLater(JFrame frame, JFrame toFront, int finalState) {
-		if ((frame.getExtendedState() != JFrame.MAXIMIZED_BOTH) && finalState == JFrame.MAXIMIZED_BOTH) {
-			return; // if was not max then skip
-		}
-		changeFrameStateLaterUnchecked(frame, toFront, finalState);
-	}
-
-	/**
-	 * Use JFrame states as state to modify a frame (icon, maximized, etc,...) with
-	 * invokeLater built in. Prevent maximize if before was not maxified
-	 *
-	 * <b>if toFront is not null it will be take to front last</b>
-	 */
-	public static void changeFrameStateLater(JFrame frame, JDialog toFront, int finalState) {
-		if ((frame.getExtendedState() != JFrame.MAXIMIZED_BOTH) && finalState == JFrame.MAXIMIZED_BOTH) {
-			return; // if was not max then skip
-		}
-		changeFrameStateLaterUnchecked(frame, toFront, finalState);
-	}
-
-	/**
-	 * Use JFrame states as state to modify a frame (icon, maximized, etc,...) with
-	 * invokeLater built in. Prevent maximize if before was not maxified
-	 *
-	 * <b>if toFront is not null it will be take to front last</b>
-	 */
+	/** Moves toFront over frame, then (later on the EDT) changes the state of frame (JFrame.MAXIMIZED_BOTH...) and brings toFront to the front */
 	public static void changeFrameStateLaterUnchecked(JFrame frame, JFrame toFront, int finalState) {
-
 		if (frame == null || toFront == null) {
 			return;
 		}
-
 		toFront.setLocationRelativeTo(frame);
-		SwingUtilities.invokeLater(new Runnable() {
-			@Override
-			public void run() {
-				frame.setExtendedState(finalState);
-				if (toFront != null) {
-					toFront.toFront();
-				}
-			}
-		});
+		changeFrameStateLater(frame, toFront, finalState);
 	}
 
-	/**
-	 * Use JFrame states as state to modify a frame (icon, maximized, etc,...) with
-	 * invokeLater built in. Prevent maximize if before was not maxified
-	 *
-	 * <b>if toFront is not null it will be take to front last</b>
-	 */
+	/** Later on the EDT changes the state of frame (JFrame.MAXIMIZED_BOTH...) and brings toFront (if any) to the front */
 	public static void changeFrameStateLaterUnchecked(JFrame frame, JDialog toFront, int finalState) {
-		SwingUtilities.invokeLater(new Runnable() {
-			@Override
-			public void run() {
-				frame.setExtendedState(finalState);
-				if (toFront != null) {
-					toFront.toFront();
-				}
+		changeFrameStateLater(frame, toFront, finalState);
+	}
+
+	private static void changeFrameStateLater(JFrame frame, Window toFront, int finalState) {
+		SwingUtilities.invokeLater(() -> {
+			frame.setExtendedState(finalState);
+			if (toFront != null) {
+				toFront.toFront();
 			}
 		});
 	}
 
 	public static boolean removeKeyListeners(Component target) {
-		try {
-			for (KeyListener key : target.getKeyListeners()) {
-				target.removeKeyListener(key);
-			}
-			return true;
-		} catch (Exception e) {
+		if (target == null) {
 			return false;
 		}
+		for (KeyListener key : target.getKeyListeners()) {
+			target.removeKeyListener(key);
+		}
+		return true;
 	}
 
+	/** false (and nothing changes) when there is no icon */
 	public static boolean setFrameIcon(Image icon, JFrame frameToSet) {
-		if (icon != null) {
-			frameToSet.setIconImage(icon);
-			return true;
-		} else {
+		if (icon == null) {
 			return false;
 		}
+		frameToSet.setIconImage(icon);
+		return true;
 	}
 
 	public static boolean setFrameIcon(ImageIcon icon, JFrame frameToSet) {
-		if (icon != null) {
-			frameToSet.setIconImage(icon.getImage());
-			return true;
-		} else {
-			return false;
-		}
+		return icon != null && setFrameIcon(icon.getImage(), frameToSet);
 	}
 
+	/** Icon read from a file path */
 	public static void setFrameIcon(String icon, JFrame frameToSet) {
-		ImageIcon imgIcon = new ImageIcon(icon);
-		frameToSet.setIconImage(imgIcon.getImage());
+		frameToSet.setIconImage(new ImageIcon(icon).getImage());
 	}
 
 	public static void setFrameIcon(String icon, Dialog frameToSet) {
-		ImageIcon imgIcon = new ImageIcon(icon);
-		frameToSet.setIconImage(imgIcon.getImage());
+		frameToSet.setIconImage(new ImageIcon(icon).getImage());
 	}
 
 	/**
@@ -722,13 +468,6 @@ public class GuiUtils {
 		}
 	}
 
-	public static void maximizeFrameSize(JFrame targetFrame) {
-		if (targetFrame != null) {
-			Dimension screenSize = getScreenSize();
-			targetFrame.setSize(screenSize.width, screenSize.height);
-		}
-	}
-
 	public static Dimension makeFullScreen(Component element) {
 		// Dimension screen = getScreenSize(element);
 		Dimension returnDim = new Dimension(element.getWidth(), element.getHeight());
@@ -737,34 +476,6 @@ public class GuiUtils {
 		}
 		// element.setMinimumSize(screen);
 		return returnDim;
-	}
-
-	/**
-	 * Maximizes a JFrame, using given coordinates matching the right screen,
-	 * fallbacks on the default.
-	 * 
-	 * @param element
-	 * @return
-	 */
-	public static void maximizeOnScreen(Point pointToRestore, JFrame frame) {
-		GraphicsEnvironment ge = GraphicsEnvironment.getLocalGraphicsEnvironment();
-		GraphicsDevice[] devices = ge.getScreenDevices();
-		GraphicsDevice targetDevice = null;
-		for (GraphicsDevice device : devices) {
-			Rectangle bounds = device.getDefaultConfiguration().getBounds();
-			targetDevice = device;
-			if (bounds.contains(pointToRestore)) {
-				break;
-			}
-		} // Se non trovato, usa monitor principale 
-		if (targetDevice == null) {
-			targetDevice = ge.getDefaultScreenDevice(); } // Ottieni i bounds del monitor
-			// scelto 
-			Rectangle screenBounds = targetDevice.getDefaultConfiguration().getBounds();
-			// Posiziona la finestra sul monitor corretto 
-			frame.setLocation(screenBounds.x, screenBounds.y);
-			// Massimizza su quel monitor
-			frame.setExtendedState(JFrame.MAXIMIZED_BOTH);
 	}
 
 	public static Dimension getScreenSize(Component frame) {
@@ -807,70 +518,44 @@ public class GuiUtils {
 		return ScreenMemory.getLastScreenBounds();
 	}
 
+	/** Size = percentSize % of the monitor (see {@link #getTargetScreenBounds}), centered on it */
 	public static void centerComponent(Component targetComponent, int percentSize) {
 		if (targetComponent != null) {
-			float percent = (float) percentSize / 100;
 			Rectangle screen = getTargetScreenBounds(targetComponent);
-			int W = (int) (screen.width * percent);
-			int H = (int) (screen.height * percent);
-			targetComponent.setSize(W, H);
-			targetComponent.setBounds(screen.x + (screen.width - W) / 2, screen.y + (screen.height - H) / 2, W, H);
+			centerComponent(targetComponent, (int) (screen.width * (percentSize / 100f)), (int) (screen.height * (percentSize / 100f)));
 		}
 	}
 
+	/** Size W x H centered on its monitor (see {@link #getTargetScreenBounds}) */
 	public static void centerComponent(Component targetFrame, int W, int H) {
 		if (targetFrame != null) {
-			Rectangle bounds = getTargetScreenBounds(targetFrame);
-			int x = bounds.x + (bounds.width - W) / 2;
-			int y = bounds.y + (bounds.height - H) / 2;
-			targetFrame.setSize(W, H);
-			targetFrame.setBounds(x, y, W, H);
+			Rectangle screen = getTargetScreenBounds(targetFrame);
+			targetFrame.setBounds(screen.x + (screen.width - W) / 2, screen.y + (screen.height - H) / 2, W, H);
 		}
 	}
 
+	/** Centered on its monitor, size unchanged */
 	public static void centerComponent(Component targetFrame) {
-		if (targetFrame == null) {
-			return;
+		if (targetFrame != null) {
+			centerComponent(targetFrame, targetFrame.getWidth(), targetFrame.getHeight());
 		}
-		Rectangle screen = getTargetScreenBounds(targetFrame);
-		Dimension frameSize = targetFrame.getSize();
-		int W = frameSize.width;
-		int H = frameSize.height;
-
-		targetFrame.setBounds(screen.x + (screen.width - W) / 2, screen.y + (screen.height - H) / 2, W, H);
 	}
 
 	public static void centerFrame(JFrame targetFrame, int percentSize) {
-		if (targetFrame != null) {
-			float percent = (float) percentSize / 100;
-			Rectangle screen = getTargetScreenBounds(targetFrame);
-			int W = (int) (screen.width * percent);
-			int H = (int) (screen.height * percent);
-			targetFrame.setSize(W, H);
-			targetFrame.setBounds(screen.x + (screen.width - W) / 2, screen.y + (screen.height - H) / 2, W, H);
-		}
+		centerComponent(targetFrame, percentSize);
 	}
 
 	public static void centerFrame(JFrame targetFrame, int W, int H) {
-		if (targetFrame != null) {
-			Rectangle screen = getTargetScreenBounds(targetFrame);
-			targetFrame.setSize(W, H);
-			targetFrame.setBounds(screen.x + (screen.width - W) / 2, screen.y + (screen.height - H) / 2, W, H);
-		}
+		centerComponent(targetFrame, W, H);
 	}
 
+	/** Moves the component by the given amount, keeping it inside its monitor (see {@link #getTargetScreenBounds}) */
 	public static void moveFrame(Component element, int xDiff, int yDiff) {
 		if (element != null) {
-			int totX = (element.getX() + xDiff);
-			int totY = (element.getY() + yDiff);
-			int newX = (totX < 0) ? 0 : totX;
-			int newY = (totY < 0) ? 0 : totY;
-			Dimension screenSize = (element instanceof JFrame) ? getScreenSize(element) : getScreenSize();
-			int maxDeltaX = screenSize.width - newX - element.getWidth();
-			int maxDeltaY = screenSize.height - newY - element.getHeight();
-			newX = (maxDeltaX < 0) ? screenSize.width - element.getWidth() : newX;
-			newY = (maxDeltaY < 0) ? screenSize.height - element.getHeight() : newY;
-			element.setBounds(newX, newY, element.getWidth(), element.getHeight());
+			Rectangle screen = getTargetScreenBounds(element);
+			int x = clamp(element.getX() + xDiff, screen.x, screen.x + screen.width - element.getWidth());
+			int y = clamp(element.getY() + yDiff, screen.y, screen.y + screen.height - element.getHeight());
+			element.setLocation(x, y);
 		}
 	}
 
@@ -939,46 +624,10 @@ public class GuiUtils {
 		}
 	}
 
-	public static void setWaitCursor(JFrame frame) {
-		if (frame != null) {
-			RootPaneContainer root = (RootPaneContainer) frame.getRootPane().getTopLevelAncestor();
-			root.getGlassPane().setCursor(CURSOR_WAIT);
-			root.getGlassPane().setVisible(true);
-		}
-	}
-
-	public static void setWaitCursor(JRootPane frame) {
-		if (frame != null) {
-			RootPaneContainer root = (RootPaneContainer) frame.getTopLevelAncestor();
-			root.getGlassPane().setCursor(CURSOR_WAIT);
-			root.getGlassPane().setVisible(true);
-		}
-	}
-
-	public static void setDefaultCursor(JFrame frame) {
-		if (frame != null) {
-			RootPaneContainer root = (RootPaneContainer) frame.getRootPane().getTopLevelAncestor();
-			root.getGlassPane().setCursor(CURSOR_DEFAULT);
-		}
-	}
-
-	public static void clickAndTriggerButton(JButton button) {
-		if (button != null) {
-			button.doClick();
-		}
-	}
-
 	public static void clickAndTriggerCheckbox(JCheckBox checkbox, boolean triggerUncheckAction) {
 		if (checkbox != null) {
 			checkbox.setSelected(triggerUncheckAction);
 			checkbox.doClick();
-		}
-	}
-
-	public static void setDefaultCursor(JRootPane frame) {
-		if (frame != null) {
-			RootPaneContainer root = (RootPaneContainer) frame.getTopLevelAncestor();
-			root.getGlassPane().setCursor(CURSOR_DEFAULT);
 		}
 	}
 
@@ -990,72 +639,28 @@ public class GuiUtils {
 		}
 	}
 
-	public static String getTxtAreaCurrentLine(JTextArea txtArea) throws BadLocationException {
-
-		if (txtArea != null) {
-			int offsetFromStart = txtArea.getCaretPosition();
-			int currLine = txtArea.getLineOfOffset(offsetFromStart);
-			int startOffset = txtArea.getLineStartOffset(currLine);
-			int endOffset = txtArea.getLineEndOffset(currLine);
-			int length = endOffset - startOffset;
-			return txtArea.getText(startOffset, length);
-		} else
-			return "";
-	}
-
 	/**
-	 * Create a copy of the current line denoted by current caret position, and
-	 * insert it before or after the current line
+	 * Duplicates the line of the caret, or all the lines touched by the selection, inserting the copy after them
+	 * (upDirection false) or before them (upDirection true). The last line of the text, that has no new line, gets one.
 	 *
-	 * If more lines are selected, then all of them will be duplicated
-	 *
-	 * @param textArea
-	 * @param upDirection
-	 * @return
-	 * @throws BadLocationException
+	 * @return false if the text could not be changed
 	 */
-	public static boolean duplicateTextAreaCurrentLine(JTextArea textArea, boolean upDirection)
-			throws BadLocationException {
-
-		int offsetFromStart = (textArea.getSelectionStart() <= textArea.getSelectionEnd())
-				? textArea.getSelectionStart()
-				: textArea.getSelectionEnd();
-		int selectionEnd = (textArea.getSelectionStart() <= textArea.getSelectionEnd()) ? textArea.getSelectionEnd()
-				: textArea.getSelectionStart();
-
-		int currLine = textArea.getLineOfOffset(offsetFromStart);
-		int startOffset = textArea.getLineStartOffset(currLine);
-		int endOffset = textArea.getLineEndOffset(currLine);
-
-		int selectionEndLine = textArea.getLineOfOffset(selectionEnd);
-		int selectionEndLStartOffs = textArea.getLineStartOffset(selectionEndLine);
-		int selectionEndLEndOffs = textArea.getLineEndOffset(selectionEndLine);
-
-		int lineLength = endOffset - startOffset;
-
-		// IF MORE LINES SELECTED COPY ALL SELECTED TEXT
-		if ((selectionEnd - offsetFromStart) > lineLength) {
-			String insertText = textArea.getSelectedText();
-
-			if (!upDirection) {
-				// in this case insert at the end
-				return insertLineIntoTextArea(selectionEndLEndOffs, insertText, textArea);
-			} else {
-				// in this case insert at start
-				return insertLineIntoTextArea(selectionEndLStartOffs, insertText, textArea);
-			}
-
-		} else {
-			// ELSE
-			String insertText = textArea.getText(startOffset, lineLength);
-			if (!upDirection) {
-				// in this case insert at the end
-				return insertLineIntoTextArea(endOffset, insertText, textArea);
-			} else {
-				// in this case insert at start
-				return insertLineIntoTextArea(startOffset, insertText, textArea);
-			}
+	public static boolean duplicateTextAreaCurrentLine(JTextArea textArea, boolean upDirection) throws BadLocationException {
+		int from = Math.min(textArea.getSelectionStart(), textArea.getSelectionEnd());
+		int to = Math.max(textArea.getSelectionStart(), textArea.getSelectionEnd());
+		int firstLine = textArea.getLineOfOffset(from);
+		int lastLine = textArea.getLineOfOffset(to);
+		if (lastLine > firstLine && to == textArea.getLineStartOffset(lastLine)) {
+			lastLine--; // selection that ends at the start of a line does not touch that line
 		}
+		int start = textArea.getLineStartOffset(firstLine);
+		int end = textArea.getLineEndOffset(lastLine);
+		String block = textArea.getText(start, end - start);
+		if (block.endsWith("\n")) {
+			return insertLineIntoTextArea(upDirection ? start : end, block, textArea);
+		}
+		// last line of the text
+		return upDirection ? insertLineIntoTextArea(start, block + "\n", textArea) : insertLineIntoTextArea(end, "\n" + block, textArea);
 	}
 
 	public static Image iconToImage(Icon source) {
@@ -1066,12 +671,8 @@ public class GuiUtils {
 		if (source instanceof ImageIcon) {
 			return ((ImageIcon) source).getImage();
 		} else {
-			int w = source.getIconWidth();
-			int h = source.getIconHeight();
-			GraphicsEnvironment ge = GraphicsEnvironment.getLocalGraphicsEnvironment();
-			GraphicsDevice gd = ge.getDefaultScreenDevice();
-			GraphicsConfiguration gc = gd.getDefaultConfiguration();
-			BufferedImage image = gc.createCompatibleImage(w, h);
+			// translucent: the transparent pixels of the icon must not become black
+			BufferedImage image = new BufferedImage(Math.max(1, source.getIconWidth()), Math.max(1, source.getIconHeight()), BufferedImage.TYPE_INT_ARGB);
 			Graphics2D g = image.createGraphics();
 			source.paintIcon(null, g, 0, 0);
 			g.dispose();
@@ -1099,22 +700,6 @@ public class GuiUtils {
 		}
 	}
 
-	public static Window findActiveWindow(Window[] windows) {
-		Window result = null;
-		for (int i = 0; i < windows.length; i++) {
-			Window window = windows[i];
-			if (window.isActive()) {
-				result = window;
-			} else {
-				Window[] ownedWindows = window.getOwnedWindows();
-				if (ownedWindows != null) {
-					result = findActiveWindow(ownedWindows);
-				}
-			}
-		}
-		return result;
-	}
-
 	public static void setupTooltips(int delay, int timeout, int reshowDelay, Font font) {
 		// Tooltip General settings
 		ToolTipManager.sharedInstance().setInitialDelay(delay);
@@ -1123,39 +708,8 @@ public class GuiUtils {
 		UIManager.put("ToolTip.font", font);
 	}
 
-	public static void setJspinnerColors(JSpinner spinner, Color foreground, Color background) {
-		JComponent editor = spinner.getEditor();
-		int n = editor.getComponentCount();
-		for (int i = 0; i < n; i++) {
-			Component c = editor.getComponent(i);
-			if (c instanceof JTextField) {
-				c.setForeground(foreground);
-				c.setBackground(background);
-			}
-		}
-	}
-
 	public static void centerComponent(Component targetFrame, Dimension dimension) {
 		centerComponent(targetFrame, dimension.width, dimension.height);
-	}
-
-	public static boolean isKeyCodeValidCode(int keyCodeToCheck) {
-		String unknown = Toolkit.getProperty("AWT.unknown", "Unknown");
-		return !KeyEvent.getKeyText(keyCodeToCheck)
-				.equals(unknown + " keyCode: 0x" + Integer.toString(keyCodeToCheck, 16));
-	}
-
-	public static int getFirstIndexMatchFromStringCombo(JComboBox<String> comboBox, String match) {
-		if (comboBox == null || match == null) {
-			return -1;
-		}
-		for (int i = 0; i < comboBox.getItemCount(); i++) {
-			if (comboBox.getItemAt(i).equals(match)) {
-				return i;
-			}
-		}
-
-		return -1;
 	}
 
 	public static int getFirstIndexMatchFromFileNamedCombo(JComboBox<FileNamed> comboBox, String match) {
@@ -1227,17 +781,18 @@ public class GuiUtils {
 		return "<ul>" + builder.toString() + "</ul>";
 	}
 
+	/** {@code <tag key="value" ...>original</tag>}; values are not escaped */
 	public static String encapsulateInTag(String original, String tag, List<KeyVal> attributes) {
 		String trimmedTag = StringWorker.trimToEmpty(tag);
-		String attributesStr = " ";
-
-		if (attributes != null)
-			for (KeyVal keyVal : attributes)
-				if (keyVal != null)
-					attributesStr += StringWorker.trimToEmpty(keyVal.key) + "=" + StringWorker.trimToEmpty(keyVal.value)
-							+ "\" ";
-
-		return "<" + trimmedTag + attributesStr + ">" + original + "</" + trimmedTag + ">";
+		StringBuilder open = new StringBuilder("<").append(trimmedTag);
+		if (attributes != null) {
+			for (KeyVal keyVal : attributes) {
+				if (keyVal != null) {
+					open.append(' ').append(StringWorker.trimToEmpty(keyVal.key)).append("=\"").append(StringWorker.trimToEmpty(keyVal.value)).append('"');
+				}
+			}
+		}
+		return open.append('>').append(original).append("</").append(trimmedTag).append('>').toString();
 	}
 
 	public static String encapsulateInTag(String original, String tag) {
@@ -1254,28 +809,6 @@ public class GuiUtils {
 		return encapsulateInTag(encapsulateInTag(original, tag) + EOL.CRLF.eol, "pre");
 	}
 
-	public static String encapsulateInAnchorTagPre(String original, String link, boolean newTab) {
-
-		return encapsulateInTag(encapsulateInAnchorTag(original, link, newTab) + EOL.CRLF.eol, "pre");
-	}
-
-	public static KeyEventDispatcher getKeyDispatcherFromCode(int keyCode) {
-		return new KeyEventDispatcher() {
-			@Override
-			public boolean dispatchKeyEvent(KeyEvent e) {
-				return e.getKeyCode() == keyCode;
-			}
-		};
-	}
-
-	public static void setAllContentEnabled(boolean enabled, Window window, Component... exceptions) {
-		List<Component> excepts = Arrays.asList(exceptions);
-		for (Component comp : window.getComponents()) {
-			if (!excepts.contains(comp))
-				comp.setEnabled(enabled);
-		}
-	}
-
 	public static void addEscAdapter(Window window) {
 
 		if (window == null) {
@@ -1285,40 +818,12 @@ public class GuiUtils {
 		window.addKeyListener(new KeyAdapter() {
 			@Override
 			public void keyReleased(KeyEvent e) {
-				if (e.getKeyCode() == KeyEvent.VK_ESCAPE && !e.isControlDown() && !e.isAltDown() && !e.isShiftDown())
+				if (e.getKeyCode() == KeyEvent.VK_ESCAPE && !e.isControlDown() && !e.isAltDown() && !e.isShiftDown()) {
 					logger.debug("ESCAPE pressed.. closing window!");
-				window.dispatchEvent(new WindowEvent(window, WindowEvent.WINDOW_CLOSING));
+					window.dispatchEvent(new WindowEvent(window, WindowEvent.WINDOW_CLOSING));
+				}
 			}
 		});
-	}
-
-	/**
-	 * Use this to disable or enable default system shortcuts for a given key,
-	 * identified by its keyCode
-	 *
-	 * @param keyCode
-	 */
-	public static void setKeySystemActionEnabled(int keyCode, boolean enable) {
-
-		KeyEventDispatcher customKeyDispatcher = getKeyDispatcherFromCode(keyCode);
-
-		if (enable) {
-			KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(customKeyDispatcher);
-		} else {
-			KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(customKeyDispatcher);
-		}
-
-	}
-
-	public static int getHighlightWidthWithTabs(String currentLine, int tabSize) {
-		if (StringWorker.isEmptyNoTrim(currentLine)) {
-			return 0;
-		}
-
-		int nOfTabs = StringWorker.countOccurrencies(currentLine, "\t");
-		int tabsTotalLength = tabSize * nOfTabs;
-
-		return currentLine.length() - nOfTabs + tabsTotalLength;
 	}
 
 	public static void setDialogModalType(Dialog target, ModalityType type) {

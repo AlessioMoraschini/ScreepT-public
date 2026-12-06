@@ -17,6 +17,7 @@
  * and limitations under the License.
  */
 package various.common.light.files.watcher;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.FileSystems;
@@ -29,348 +30,237 @@ import java.nio.file.WatchService;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.Iterator;
 import java.util.List;
 
 import various.common.light.utility.log.SafeLogger;
 
+/**
+ * Watches the direct children of a root folder for changes, creations and deletions (each kind can be turned off with its
+ * flag). {@link #checkForEverithing()} reports the events of the monitored files: the files of {@link #monitoredFileList}
+ * and everything inside a monitored folder. {@link #checkForFile(File)} reports the events of one file. Each event is
+ * reported once; events are collected between two checks.
+ */
 public class FileChangeMonitor {
-	
+
 	static SafeLogger logger = new SafeLogger(FileChangeMonitor.class);
-	
+
 	public boolean MOD_FLAG = true;
 	public boolean DEL_FLAG = true;
 	public boolean NEW_FLAG = true;
 
-	// FIELDS // 
-	private boolean monitorAllContents = false;
 	public WatchService watchService;
+	/** Null when the root cannot be watched (missing folder...): then no change is ever reported */
 	public WatchKey watchKeyAll;
-	public ArrayList<File> monitoredFileList;
+	public ArrayList<File> monitoredFileList = new ArrayList<File>();
 	public File rootMonitorDir;
-	
-	// CONSTRUCTORS //
-	
-	/** 
-	 * - Root must be not blank, it's the scope of the monitor.
-	 * 
-	 * - initial file list to monitor can instead be null, put here file you want to monitor from just after object initialization
+
+	/**
+	 * @param rootMonitorFolder the folder whose children are watched
+	 * @param monitoredInitialFiles files (and folders, with all their content) to monitor from the start; can be null
 	 */
-	public FileChangeMonitor(File rootMonitorFolder, ArrayList<File> monitoredInitialFiles){
-		
-		logger.info("FileChangeMonitor() -> Start - Creating a new monitor instance with MOD/CREATE/DELETE \n\n[rootMonitorFolder:"+rootMonitorFolder+"]");
-		
-		rootMonitorDir = rootMonitorFolder;
-		
-		preloadInitialFiles(monitoredInitialFiles);
-		
-		initialize();
-		
-		logger.info("FileChangeMonitor() -> Ready - Monitor instance created");
+	public FileChangeMonitor(File rootMonitorFolder, ArrayList<File> monitoredInitialFiles) {
+		this(rootMonitorFolder, monitoredInitialFiles, true, true, true);
 	}
 
-	/** 
-	 * - Root must be not blank, it's the scope of the monitor.
-	 * 
-	 * - initial file list to monitor can instead be null, put here file you want to monitor from just after object initialization
-	 * - here you can specify with 3 flags which events you want to monitor (to change during execution use flag setters methods from this class)
-	 */
-	public FileChangeMonitor(File rootMonitorFolder, ArrayList<File> monitoredInitialFiles, boolean delete, boolean modded, boolean create){
-		
-		logger.info("FileChangeMonitor() -> Start - Creating a new monitor instance(MOD: "+modded+" CREATE:"+create+" DELETE:"+delete
-				+") \n\n[rootMonitorFolder:"+rootMonitorFolder+"]");
-		
+	/** As {@link #FileChangeMonitor(File, ArrayList)}, watching only the kinds of events asked */
+	public FileChangeMonitor(File rootMonitorFolder, ArrayList<File> monitoredInitialFiles, boolean delete, boolean modded, boolean create) {
+		logger.info("FileChangeMonitor() -> MOD: " + modded + " CREATE:" + create + " DELETE:" + delete + " [rootMonitorFolder:" + rootMonitorFolder + "]");
 		this.DEL_FLAG = delete;
 		this.MOD_FLAG = modded;
 		this.NEW_FLAG = create;
-		
 		rootMonitorDir = rootMonitorFolder;
-		
-		preloadInitialFiles(monitoredInitialFiles);
-		
-		initialize();
-		
-		logger.info("FileChangeMonitor() -> Ready - Monitor instance created");
-	}
-	
-	private void preloadInitialFiles(ArrayList<File> monitoredInitialFiles) {
-		if(monitoredInitialFiles != null){
-			monitoredFileList = new ArrayList<File>();
-			// test for folder nested and add files contained to monitor list
+		if (monitoredInitialFiles != null) {
 			monitoredFileList.addAll(monitoredInitialFiles);
-			for(File subFile : monitoredInitialFiles) {
-				if(subFile.isDirectory()) {
-					addFolderContent(subFile);
-				}
-			}
-		}else{
-			monitoredFileList = new ArrayList<File>();
-			if(monitorAllContents) {
-				addFolderContent(rootMonitorDir);
+			for (File file : monitoredInitialFiles) {
+				addFolderContent(file);
 			}
 		}
+		initialize();
 	}
-	
-	// METHODS //
-	
-	/**
-	 * Creates a monitor listening for the chosen event types
-	 */
-	public void initialize(){
-		final Path rootPath = FileSystems.getDefault().getPath(rootMonitorDir.getAbsolutePath());
+
+	/** Registers the root folder for the kinds of events whose flag is on (a failure is logged: nothing will be reported) */
+	public void initialize() {
+		List<Kind<?>> kinds = new ArrayList<Kind<?>>();
+		if (DEL_FLAG) {
+			kinds.add(StandardWatchEventKinds.ENTRY_DELETE);
+		}
+		if (MOD_FLAG) {
+			kinds.add(StandardWatchEventKinds.ENTRY_MODIFY);
+		}
+		if (NEW_FLAG) {
+			kinds.add(StandardWatchEventKinds.ENTRY_CREATE);
+		}
 		try {
 			watchService = FileSystems.getDefault().newWatchService();
-			ArrayList<Kind<?>> path = new ArrayList<Kind<?>>(); 
-
-			if(DEL_FLAG) {
-				path.add(StandardWatchEventKinds.ENTRY_DELETE);
-			}
-			
-			if(MOD_FLAG){
-				path.add(StandardWatchEventKinds.ENTRY_MODIFY);
-			}
-			
-			if(NEW_FLAG){
-				path.add(StandardWatchEventKinds.ENTRY_CREATE);
-			}
-			
-			watchKeyAll = rootPath.register(watchService, path.toArray(new Kind<?>[path.size()]));
-	    }catch(Exception e){
-	    	logger.error("\n\n !!! ERROR CREATING FILE-CHANGE-MONITOR OBJECT !!!\n\n");
-	    }
+			watchKeyAll = rootMonitorDir.getAbsoluteFile().toPath().register(watchService, kinds.toArray(new Kind<?>[kinds.size()]));
+		} catch (Exception e) {
+			logger.error("Cannot watch " + rootMonitorDir, e);
+		}
 	}
-	
-	/**
-	 * Add recursively files and sub-folders contained in the given folder
-	 * @param folder
-	 */
-	public void addFolderContent(File folder){
-		if (folder != null && folder.isDirectory()) {
-			String curr = "";
-			for (File current : folder.listFiles()) {
-				
-				if (current.isDirectory()) {
-					addFolderContent(current);
-					logger.debug("FileChangeMonitor() -> Directory: adding recursively...");
-				}
-				
-				try {
-					curr = current.getCanonicalPath();
-				} catch (Exception e) {
-					curr = current.getAbsolutePath();
-				}
-				
-				synchronized (monitoredFileList) {
-					monitoredFileList.add(current);
-					logger.debug("FileChangeMonitor() -> "+curr+" added to monitored List.");
-				}
+
+	/** Adds the files and sub folders inside the folder, recursively (nothing for a file or an unreadable folder) */
+	public void addFolderContent(File folder) {
+		File[] children = folder == null ? null : folder.listFiles();
+		if (children == null) {
+			return;
+		}
+		for (File child : children) {
+			addFolderContent(child);
+			synchronized (monitoredFileList) {
+				monitoredFileList.add(child);
 			}
 		}
 	}
-	
-	/**
-	 * CLEAN ChangeDTO parameter from given file occurrences
-	 */
+
+	/** Removes every occurrence of the file from the changes, and returns them */
 	public static ChangeDTO cleanDtoFromFile(ChangeDTO changes, File target) {
-		changes.removedFiles.removeAll(Collections.singletonList(target));
-		changes.changedFiles.removeAll(Collections.singletonList(target));
-		changes.addedFiles.removeAll(Collections.singletonList(target));
-		
+		List<File> it = Collections.singletonList(target);
+		changes.removedFiles.removeAll(it);
+		changes.changedFiles.removeAll(it);
+		changes.addedFiles.removeAll(it);
 		return changes;
 	}
-	
-	/**
-	 * @return all changes in monitored files (and new adds in root folder), according to specified Flags mod/create/remove
-	 * @throws InterruptedException
-	 */
-	@SuppressWarnings("unchecked")
-	public ChangeDTO checkForEverithing() throws Exception{
-		
-		logger.debug("checkForEverithing() -> starting check...");
-		
-		ChangeDTO changedsResponse = new ChangeDTO();
-		boolean fileAlreadyAdded = false;
-		boolean justAdded = false;
-        for (WatchEvent<?> event : watchKeyAll.pollEvents()) {
-            
-        	WatchEvent<Path> eventPath = (WatchEvent<Path>) event;
-        	Path dir = (Path)watchKeyAll.watchable();
-        	final Path changed = dir.resolve(eventPath.context());
-        	
-            synchronized (monitoredFileList) {
-				Iterator<File> iteratorMonitored = monitoredFileList.iterator();
-				List<File> thingsToBeAddToMonitored = new ArrayList<File>();
-				
-				while (iteratorMonitored.hasNext()) {
-					File currentFileInMonitored = iteratorMonitored.next();
-					File currentChange = new File(changed.toUri());
 
-					if (MOD_FLAG 
-							&& event.kind() == StandardWatchEventKinds.ENTRY_MODIFY 
-							&& !justAdded
-							&& currentFileInMonitored.toPath().endsWith(currentChange.getAbsolutePath())) {
-						
-						changedsResponse.changedFiles.add(currentChange);
-						
-					}else if (NEW_FLAG 
-							&& event.kind() == StandardWatchEventKinds.ENTRY_CREATE 
-							&& !fileAlreadyAdded) {
-						
-						changedsResponse.addedFiles.add(currentChange);
-						justAdded = false;
-						if (monitorAllContents) {
-							thingsToBeAddToMonitored.add(currentChange);
-						}
-						fileAlreadyAdded = false;
-						
-					} else if (DEL_FLAG 
-							&& event.kind() == StandardWatchEventKinds.ENTRY_DELETE
-							&& currentFileInMonitored.toPath().endsWith(currentChange.getAbsolutePath())) {
-						
-						changedsResponse.removedFiles.add(currentChange);
-						if (monitoredFileList.contains(currentChange)) {
-							iteratorMonitored.remove();
-						}
-					}
+	/**
+	 * @return the events, since the last check, of the monitored files (a deleted file stops being monitored)
+	 */
+	public ChangeDTO checkForEverithing() throws Exception {
+		ChangeDTO changes = new ChangeDTO();
+		for (Event event : pollEvents()) {
+			synchronized (monitoredFileList) {
+				if (!isMonitored(event.file)) {
+					continue;
 				}
-				
-				fileAlreadyAdded = false;
-				monitoredFileList.addAll(thingsToBeAddToMonitored);
-	        
-            }// End synchronized
-            
-            logger.debug("checkForEverithing() -> finished with result: " + changedsResponse);
-            
-	        // reset the key
-	        boolean valid = watchKeyAll.reset();
-	        if (!valid) {
-	        	// notify error
-	        }
-        }
-        
-        return changedsResponse;
+				if (record(changes, event) && event.kind == StandardWatchEventKinds.ENTRY_DELETE) {
+					monitoredFileList.remove(event.file);
+				}
+			}
+		}
+		logger.debug("checkForEverithing() -> " + changes);
+		return changes;
 	}
 
-	/**
-	 * @return all changes in specified file, according to specified Flags mod/remove/create
-	 * @throws InterruptedException
-	 * @throws IOException 
-	 */
-	@SuppressWarnings("unchecked")
-	public ChangeDTO checkForFile(File target) throws Exception{
-		
-		ChangeDTO changedsResponse = new ChangeDTO();
-		if(target == null) {
-			return changedsResponse;
+	/** @return the events, since the last check, of the given file (null = no events, and none are consumed) */
+	public ChangeDTO checkForFile(File target) throws Exception {
+		ChangeDTO changes = new ChangeDTO();
+		if (target == null) {
+			return changes;
 		}
-		
+		File wanted = canonical(target);
+		for (Event event : pollEvents()) {
+			if (canonical(event.file).equals(wanted)) {
+				record(changes, event);
+			}
+		}
+		return changes;
+	}
+
+	private static final class Event {
+		final Kind<?> kind;
+		final File file;
+
+		Event(Kind<?> kind, File file) {
+			this.kind = kind;
+			this.file = file;
+		}
+	}
+
+	/** The pending events with their file (OVERFLOW events, that have none, are skipped); the key is reset for the next ones */
+	private List<Event> pollEvents() {
+		List<Event> events = new ArrayList<Event>();
+		if (watchKeyAll == null) {
+			return events;
+		}
+		Path dir = (Path) watchKeyAll.watchable();
 		for (WatchEvent<?> event : watchKeyAll.pollEvents()) {
-			
-			WatchEvent<Path> eventPath = (WatchEvent<Path>) event;
-			Path dir = (Path)watchKeyAll.watchable();
-			final Path changed = dir.resolve(eventPath.context());
-			
-			synchronized (target) {
-				
-				File currentChange = new File(changed.toUri());
-				
-				if (MOD_FLAG 
-						&& event.kind() == StandardWatchEventKinds.ENTRY_MODIFY 
-						&& target.toPath().endsWith(currentChange.getCanonicalPath())) {
-					
-					changedsResponse.changedFiles.add(currentChange);
-					
-				}else if (NEW_FLAG 
-						&& event.kind() == StandardWatchEventKinds.ENTRY_CREATE 
-						&& target.toPath().endsWith(currentChange.getCanonicalPath())) {
-					
-					changedsResponse.addedFiles.add(currentChange);
-					
-				} else if (DEL_FLAG 
-						&& event.kind() == StandardWatchEventKinds.ENTRY_DELETE
-						&& target.toPath().endsWith(currentChange.getCanonicalPath())) {
-					
-					changedsResponse.removedFiles.add(currentChange);
-				}
-			}// End synchronized
+			if (event.context() instanceof Path) {
+				events.add(new Event(event.kind(), dir.resolve((Path) event.context()).toFile()));
+			}
 		}
-		
-//		logger.debug("checkForEverithing() -> finished with result: " + changedsResponse);
-		
-		return changedsResponse;
+		watchKeyAll.reset();
+		return events;
 	}
-	
-	/**
-	 * Thread safe method to add a file into the monitored list with current type of listening
-	 * @param fileToAdd
-	 * @return
-	 */
-	public boolean addFileToMonitorList(File fileToAdd){
-		if(fileToAdd == null) {
+
+	/** Adds the file to the list of its kind if that kind is watched and it is not there yet; true if the kind is watched */
+	private boolean record(ChangeDTO changes, Event event) {
+		List<File> list;
+		if (event.kind == StandardWatchEventKinds.ENTRY_MODIFY && MOD_FLAG) {
+			list = changes.changedFiles;
+		} else if (event.kind == StandardWatchEventKinds.ENTRY_CREATE && NEW_FLAG) {
+			list = changes.addedFiles;
+		} else if (event.kind == StandardWatchEventKinds.ENTRY_DELETE && DEL_FLAG) {
+			list = changes.removedFiles;
+		} else {
 			return false;
 		}
-		
-		synchronized (monitoredFileList) {
-			if (!monitoredFileList.contains(fileToAdd)) {
-				monitoredFileList.add(fileToAdd);
+		if (!list.contains(event.file)) {
+			list.add(event.file);
+		}
+		return true;
+	}
+
+	/** In the monitored list, or inside a monitored folder */
+	private boolean isMonitored(File file) {
+		String path = canonical(file).getPath();
+		for (File monitored : monitoredFileList) {
+			String m = canonical(monitored).getPath();
+			if (path.equals(m) || path.startsWith(m.endsWith(File.separator) ? m : m + File.separator)) {
 				return true;
 			}
 		}
 		return false;
 	}
-	
-	/**
-	 * Thread safe method to remove a file from the monitored list
-	 * @param fileToAdd
-	 * @return
-	 */
-	public boolean removeFromListener(File toRemove) {
-		if(toRemove == null) {
+
+	static File canonical(File file) {
+		try {
+			return file.getCanonicalFile();
+		} catch (IOException e) {
+			return file.getAbsoluteFile();
+		}
+	}
+
+	/** Adds a file (or folder: its content counts too) to the monitored ones; false if null or already there */
+	public boolean addFileToMonitorList(File fileToAdd) {
+		if (fileToAdd == null) {
 			return false;
 		}
-		
 		synchronized (monitoredFileList) {
-			if (monitoredFileList.contains(toRemove)) {
-				monitoredFileList.remove(toRemove);
+			if (monitoredFileList.contains(fileToAdd)) {
+				return false;
 			}
+			return monitoredFileList.add(fileToAdd);
 		}
-		
+	}
+
+	/** Stops monitoring the file; false only for null */
+	public boolean removeFromListener(File toRemove) {
+		if (toRemove == null) {
+			return false;
+		}
+		synchronized (monitoredFileList) {
+			monitoredFileList.remove(toRemove);
+		}
 		return true;
 	}
 
-	/**
-	 * Thread safe method to remove all files from the monitored list
-	 * @param fileToAdd
-	 * @return
-	 */
 	public boolean removeAllFromListener() {
-		
 		synchronized (monitoredFileList) {
 			monitoredFileList.clear();
 		}
-		
 		return true;
 	}
 
-	/**
-	 * Thread safe method to remove a collection of file files from the monitored list
-	 * @param fileToAdd
-	 * @return
-	 */
+	/** Stops monitoring the files; false for null or empty */
 	public boolean removeFromListener(Collection<File> toRemove) {
-		if(toRemove == null || toRemove.size() == 0) {
+		if (toRemove == null || toRemove.isEmpty()) {
 			return false;
 		}
-		
 		synchronized (monitoredFileList) {
 			monitoredFileList.removeAll(toRemove);
 		}
-		
 		return true;
 	}
-	
-	// GETTERS & SETTERS //
-	
+
 	public boolean isMOD_FLAG() {
 		return MOD_FLAG;
 	}
@@ -393,14 +283,5 @@ public class FileChangeMonitor {
 
 	public void setNEW_FLAG(boolean nEW_FLAG) {
 		NEW_FLAG = nEW_FLAG;
-	}
-
-	@Deprecated
-	public void removeFileFromList(int index){
-		monitoredFileList.remove(index);
-	}
-	@Deprecated
-	public void removeFileFromList(File fileToRemove){
-		monitoredFileList.remove(fileToRemove);
 	}
 }

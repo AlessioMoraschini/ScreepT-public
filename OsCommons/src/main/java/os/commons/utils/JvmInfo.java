@@ -75,7 +75,7 @@ public final class JvmInfo {
 		if (version.isEmpty()) {
 			version = JvmLocator.versionOfHome(home);
 		}
-		if (version == null || version.isEmpty()) {
+		if (version.isEmpty()) {
 			version = home.getName();
 		}
 		String lowerPath = homePath.toLowerCase(Locale.ROOT);
@@ -109,21 +109,22 @@ public final class JvmInfo {
 
 	/** Site of the vendor of this Java, or null when unknown */
 	public String vendorUrl() {
-		String v = vendor.toLowerCase(Locale.ROOT);
-		if (v.contains("adoptium") || v.contains("temurin")) {
-			return "https://adoptium.net/documentation/";
-		} else if (v.contains("corretto") || v.contains("amazon")) {
-			return "https://docs.aws.amazon.com/corretto/";
-		} else if (v.contains("zulu") || v.contains("azul")) {
-			return "https://docs.azul.com/core/";
-		} else if (v.contains("microsoft")) {
-			return "https://learn.microsoft.com/java/openjdk/";
-		} else if (v.contains("liberica") || v.contains("bellsoft")) {
-			return "https://bell-sw.com/documentation/";
-		} else if (v.contains("oracle")) {
-			return "https://www.oracle.com/java/technologies/downloads/";
+		switch (vendor) {
+			case "Adoptium":
+				return "https://adoptium.net/documentation/";
+			case "Corretto":
+				return "https://docs.aws.amazon.com/corretto/";
+			case "Zulu":
+				return "https://docs.azul.com/core/";
+			case "Microsoft":
+				return "https://learn.microsoft.com/java/openjdk/";
+			case "Liberica":
+				return "https://bell-sw.com/documentation/";
+			case "Oracle":
+				return "https://www.oracle.com/java/technologies/downloads/";
+			default:
+				return null;
 		}
-		return null;
 	}
 
 	/**

@@ -22,23 +22,25 @@ import static java.lang.System.out;
 
 import java.io.File;
 import java.io.IOException;
-import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import various.common.light.files.FileWorker;
 import various.common.light.om.ConsoleColours;
 import various.common.light.utility.string.StringWorker.EOL;
+
 /**
- * This class is meant to provide a safe way to log either to system out or using your log4j logger, using reflection.
- * if no logger is found and safeLogger is enabled then logging messages will be logged. (by default logging is enabled)
- * 
- * @author Alessio Moraschini
+ * Logs through log4j when it is on the class path (found by reflection, so modules and plugins do not depend on it),
+ * otherwise on the console and, if enabled, on a log file (a new file is started when it reaches its maximum size).
+ * Logging is enabled by default.
  *
+ * @author Alessio Moraschini
  */
 public class SafeLogger {
-	
-	private static String loggerClassName = "org.apache.log4j.Logger";
-	
+
+	private static final String LOGGER_CLASS_NAME = "org.apache.log4j.Logger";
+
 	private static final String ERROR = "ERROR: ";
 	private static final String WARN = "WARNING: ";
 	private static final String INFO = "INFO: ";
@@ -46,29 +48,20 @@ public class SafeLogger {
 
 	public static final int N_MEGABYTES_MAX_LOG_SIZE = 100;
 	public static final long DEFAULT_MAX_LOG_SIZE_BYTES = 1024 * 1024 * N_MEGABYTES_MAX_LOG_SIZE;
-	
+
+	/** log4j methods, looked up once: "info/1" -> info(Object), "error/2" -> error(Object, Throwable) */
+	private static final Map<String, Method> METHODS = new ConcurrentHashMap<String, Method>();
+	private static volatile boolean missingLoggerReported = false;
+
+	private final Object fileLock = new Object();
 	private Object logger = null;
 	private boolean loggerAvailable = false;
 	private boolean flagWriteOnFile = false;
 	private EOL logFileEol = null;
-	
 	private File logFile = null;
-	
 	private Class<?> instancerClass;
-	
 	private long maxLogSizeBytes = DEFAULT_MAX_LOG_SIZE_BYTES;
-	
 	private boolean loggerEnabled;
-	
-	public static String getLoggerClassName() {
-		return loggerClassName;
-	}
-
-	public static void setLoggerClassName(String loggerClassName) {
-		synchronized (loggerClassName) {
-			SafeLogger.loggerClassName = loggerClassName;
-		}
-	}
 
 	public SafeLogger(Class<?> claSS) {
 		this(claSS, true, null, false);
@@ -84,153 +77,104 @@ public class SafeLogger {
 		this.loggerEnabled = enabled;
 		this.logFile = logFile;
 		this.flagWriteOnFile = flagWriteOnFile;
-		logFileEol = null;
 		checkAndInitLogFile();
 	}
-	
+
+	/** Takes the log4j logger of the class; without log4j the messages go to the console (reported once) */
 	public void reset(Class<?> claSS) {
 		try {
-			Class<?> loggerClass = Class.forName(loggerClassName);
-			Method instancer = loggerClass.getMethod("getLogger", Class.class);
-			instancer.setAccessible(true);
-			this.logger = instancer.invoke(logger, claSS);
-			
-			loggerAvailable = true;
+			Method getLogger = Class.forName(LOGGER_CLASS_NAME).getMethod("getLogger", Class.class);
+			logger = getLogger.invoke(null, claSS);
+			loggerAvailable = logger != null;
 		} catch (Throwable throwable) {
-			out.println("Cannot initialize logger!");
-			loggerAvailable = false;
-		}
-		
-	}
-	
-	public void invokeLoggerMethod(String method, String msg) {
-		try {
-			
-			Method instancer = logger.getClass().getMethod(method, Object.class);
-			instancer.setAccessible(true);
-			instancer.invoke(logger, msg);
-		} catch (NoSuchMethodException | SecurityException | IllegalAccessException | IllegalArgumentException | InvocationTargetException e) {
-			e.printStackTrace();
+			if (!missingLoggerReported) {
+				missingLoggerReported = true;
+				out.println("Cannot initialize logger! Logging on the console");
+			}
 			loggerAvailable = false;
 		}
 	}
 
-	public void invokeLoggerMethod(String method, String msg, Throwable throwable) {
+	/** Calls method(msg) of log4j; false (and log4j no longer used) if it fails */
+	public boolean invokeLoggerMethod(String method, String msg) {
+		return invoke(method, msg, null, false);
+	}
+
+	/** Calls method(msg, throwable) of log4j; false (and log4j no longer used) if it fails */
+	public boolean invokeLoggerMethod(String method, String msg, Throwable throwable) {
+		return invoke(method, msg, throwable, true);
+	}
+
+	private boolean invoke(String method, String msg, Throwable throwable, boolean withThrowable) {
 		try {
-			
-			Method instancer = logger.getClass().getMethod(method, Object.class, Throwable.class);
-			instancer.setAccessible(true);
-			instancer.invoke(logger, msg, throwable);
-		} catch (NoSuchMethodException | SecurityException | IllegalAccessException | IllegalArgumentException | InvocationTargetException e) {
+			String key = logger.getClass().getName() + '.' + method + (withThrowable ? "/2" : "/1");
+			Method target = METHODS.get(key);
+			if (target == null) {
+				target = withThrowable ? logger.getClass().getMethod(method, Object.class, Throwable.class) : logger.getClass().getMethod(method, Object.class);
+				METHODS.put(key, target);
+			}
+			if (withThrowable) {
+				target.invoke(logger, msg, throwable);
+			} else {
+				target.invoke(logger, msg);
+			}
+			return true;
+		} catch (Exception e) {
 			e.printStackTrace();
 			loggerAvailable = false;
+			return false;
 		}
 	}
-	
+
 	public void info(String message) {
-		if (loggerEnabled) {
-			if (loggerAvailable) {
-				invokeLoggerMethod("info", message);
-			} else {
-				String err = classPreamble() + INFO + message;
-				out.println(err);
-				if(canWriteOnFile(true)) 
-					writeOnLogFile(err);
-			} 
-		}
+		log("info", INFO, message, null, false);
 	}
 
 	public void warn(String message) {
-		if (loggerEnabled) {
-			if (loggerAvailable) {
-				invokeLoggerMethod("warn", message);
-			} else {
-				String err = classPreamble() + WARN + message;
-				out.println(err);
-				if(canWriteOnFile(true)) 
-					writeOnLogFile(err);
-			} 
-		}
+		log("warn", WARN, message, null, false);
 	}
-	
+
 	public void warn(String message, Throwable throwable) {
-		if (loggerEnabled) {
-			if (loggerAvailable) {
-				invokeLoggerMethod("warn", message, throwable);
-			} else {
-				String err = classPreamble() + ConsoleColours.ANSI_RED + WARN + message + throwable.getClass().getName() + getLinedThrowable(throwable, ConsoleColours.ANSI_YELLOW);
-				out.println(err);
-				if(canWriteOnFile(true)) 
-					writeOnLogFile(err);
-			} 
-			
-		}
+		log("warn", WARN, message, throwable, true);
 	}
 
 	public void debug(Object obj) {
-		if (loggerEnabled) {
-			if (loggerAvailable) {
-				invokeLoggerMethod("debug", obj.toString());
-			} else {
-				String err = classPreamble() + DEBUG + obj.toString();
-				out.println(err);
-				if(canWriteOnFile(true)) 
-					writeOnLogFile(err);
-			} 
-		}
+		debug(String.valueOf(obj));
 	}
 
 	public void debug(String message) {
-		if (loggerEnabled) {
-			if (loggerAvailable) {
-				invokeLoggerMethod("debug", message);
-			} else {
-				String err = classPreamble() + DEBUG + message;
-				out.println(err);
-				if(canWriteOnFile(true)) 
-					writeOnLogFile(err);
-			} 
-		}
+		log("debug", DEBUG, message, null, false);
 	}
 
 	public void error(String message, Throwable throwable) {
-		if (loggerEnabled) {
-			if (loggerAvailable) {
-				invokeLoggerMethod("error", message, throwable);
-			} else {
-				String err = classPreamble() + ConsoleColours.ANSI_RED + ERROR + message + throwable.getClass().getName()
-						+ getLinedThrowable(throwable, ConsoleColours.ANSI_YELLOW);
-				out.println(err);
-				if(canWriteOnFile(true)) 
-					writeOnLogFile(err);
-			} 
-		}
+		log("error", ERROR, message, throwable, true);
 	}
 
 	public void error(String message) {
-		if (loggerEnabled) {
-			if (loggerAvailable) {
-				invokeLoggerMethod("error", message);
-			} else {
-				String err = classPreamble() + ERROR + message;
-				out.println(err);
-				if(canWriteOnFile(true)) 
-					writeOnLogFile(err);
-			} 
-		}
+		log("error", ERROR, message, null, false);
 	}
 
 	public void error(Throwable throwable) {
-		if (loggerEnabled) {
-			if (loggerAvailable) {
-				invokeLoggerMethod("error", throwable.getClass().getCanonicalName(), throwable);
-			} else {
-				String err = classPreamble() + ERROR + getLinedThrowable(throwable, ConsoleColours.ANSI_RED);
-				out.println(err);
-				if(canWriteOnFile(true)) 
-					writeOnLogFile(err);
-			} 
+		log("error", ERROR, throwable == null ? "null" : throwable.getClass().getCanonicalName(), throwable, true);
+	}
+
+	/** To log4j if available; else (or if log4j fails) to the console, coloured, and to the log file, plain */
+	private void log(String method, String level, String message, Throwable throwable, boolean withThrowable) {
+		if (!loggerEnabled) {
+			return;
 		}
+		if (loggerAvailable && logger != null && (withThrowable ? invokeLoggerMethod(method, message, throwable) : invokeLoggerMethod(method, message))) {
+			return;
+		}
+		String preamble = " [" + getInstancerClassName() + "] ";
+		if (throwable == null) {
+			out.println(preamble + level + message);
+			writeOnLogFile(preamble + level + message);
+			return;
+		}
+		String head = level + message + ": " + throwable.getClass().getName();
+		out.println(preamble + ConsoleColours.ANSI_RED + head + ConsoleColours.ANSI_YELLOW + getLinedThrowable(throwable) + ConsoleColours.ANSI_RESET);
+		writeOnLogFile(preamble + head + getLinedThrowable(throwable));
 	}
 
 	public boolean isLoggerEnabled() {
@@ -245,125 +189,77 @@ public class SafeLogger {
 		return logger;
 	}
 
-	public void setLogger(Object logger) {
-		this.logger = logger;
-	}
-
 	public boolean isLoggerAvailable() {
 		return loggerAvailable;
 	}
 
+	/** false: console (and file) even if log4j is there, for example before log4j is configured */
 	public void setLoggerAvailable(boolean loggerAvailable) {
 		this.loggerAvailable = loggerAvailable;
 	}
 
-	public static String getLoggerclassname() {
-		return loggerClassName;
-	}
-	
-	private String getLinedThrowable(Throwable e, String consoleColour) {
+	/** Message and stack trace, one frame per line */
+	static String getLinedThrowable(Throwable e) {
 		StringBuilder builder = new StringBuilder();
-		String colourPrefix = consoleColour != null? consoleColour : "";
-		
-		builder.append(colourPrefix);
-		builder.append("\n:" + e.getMessage() + "\n");
-		for(StackTraceElement element : e.getStackTrace()) {
-			builder.append("\n   ")
-				.append(element.getClassName())
-				.append(" : ").append(element.getMethodName())
-				.append(" : Line N°").append(element.getLineNumber())
-				.append(" : File=").append(element.getFileName());
+		builder.append("\n:").append(e.getMessage()).append('\n');
+		for (StackTraceElement element : e.getStackTrace()) {
+			builder.append("\n   ").append(element.getClassName())
+					.append(" : ").append(element.getMethodName())
+					.append(" : Line N\u00b0").append(element.getLineNumber())
+					.append(" : File=").append(element.getFileName());
 		}
-		builder.append(ConsoleColours.ANSI_RESET);
-		
-		
 		return builder.toString();
-	}
-
-	public boolean isFlagWriteOnFile() {
-		return flagWriteOnFile;
 	}
 
 	public void setFlagWriteOnFile(boolean flagWriteOnFile) {
 		this.flagWriteOnFile = flagWriteOnFile;
 	}
-	
+
+	/** @param considerFlag true: also the flag that enables writing on file must be on */
 	public boolean canWriteOnFile(boolean considerFlag) {
-		
-		boolean commonCond = logFile != null &&
-				logFile.isFile() &&
-				logFile.exists() &&
-				logFile.canWrite();
-		
-		if(considerFlag)
-			return flagWriteOnFile && commonCond;
-					
-		else
-			return commonCond;
+		File file = logFile;
+		boolean writable = file != null && file.isFile() && file.canWrite();
+		return considerFlag ? flagWriteOnFile && writable : writable;
 	}
-	
+
 	private void writeOnLogFile(String string) {
-		if(canWriteOnFile(true)) {
-			if(maxLogSizeReached())
+		if (!canWriteOnFile(true)) {
+			return;
+		}
+		synchronized (fileLock) {
+			if (logFile.length() >= maxLogSizeBytes) {
 				createAndUseNewLogFile();
-			
+			}
 			FileWorker.appendStringToFile((logFileEol != null ? logFileEol.eol : EOL.LF.eol) + string, logFile, true, logFileEol);
 		}
 	}
-	
+
 	private String getInstancerClassName() {
 		return instancerClass != null ? instancerClass.getCanonicalName() : "";
 	}
-	
-	private String wrap(String before, String toWrap, String after) {
-		return before + toWrap + after;
-	}
-	
-	private String classPreamble() {
-		return wrap(" [", getInstancerClassName(), "] ");
-	}
-	
+
 	private void checkAndInitLogFile() {
-		if(logFile != null && !logFile.exists())
+		if (logFile != null && !logFile.exists()) {
 			FileWorker.appendStringToFile("", logFile, true, logFileEol);
-	}
-	
-	private boolean maxLogSizeReached() {
-		boolean commonCond = logFile != null &&
-				logFile.isFile() &&
-				logFile.exists();
-		
-		if(!commonCond)
-			return false;
-		
-		else
-			return logFile.length() >= maxLogSizeBytes;
-	}
-	
-	public long getMaxLogSizeBytes() {
-		return maxLogSizeBytes;
-	}
-
-	public void setMaxLogSizeBytes(long maxLogSizeBytes) {
-		this.maxLogSizeBytes = maxLogSizeBytes;
-	}
-
-	private boolean createAndUseNewLogFile() {
-		
-		synchronized (logFile) {
-			String oldLog = logFile.getAbsolutePath();
-			File newFile = FileWorker.renameJavaObjFile(logFile);
-			try {
-				newFile.createNewFile();
-			} catch (IOException e) {
-				e.printStackTrace();
-				newFile = new File(oldLog);
-				return false;
-			}
-			logFile = newFile;
 		}
-		
+	}
+
+	/** The full log file is kept; the next messages go to a new one, name(1).ext, name(2).ext... */
+	private boolean createAndUseNewLogFile() {
+		File newFile = FileWorker.renameJavaObjFile(logFile);
+		try {
+			newFile.createNewFile();
+		} catch (IOException e) {
+			e.printStackTrace();
+			return false;
+		}
+		logFile = newFile;
 		return true;
+	}
+
+	/** Maximum size of a log file (fallback logging) before a new one is started */
+	void setMaxLogSizeBytes(long maxLogSizeBytes) {
+		this.maxLogSizeBytes = maxLogSizeBytes;
 	}
 
 	public File getLogFile() {
@@ -371,18 +267,13 @@ public class SafeLogger {
 	}
 
 	public void setLogFile(File logFile) {
-		synchronized (logFile) {
+		synchronized (fileLock) {
 			this.logFile = logFile;
 			checkAndInitLogFile();
 		}
 	}
 
-	public EOL getLogFileEol() {
-		return logFileEol;
-	}
-
 	public void setLogFileEol(EOL logFileEol) {
 		this.logFileEol = logFileEol;
 	}
-	
 }

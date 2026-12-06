@@ -27,6 +27,7 @@ import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -54,33 +55,42 @@ public final class JvmLocator {
 
 	/** @return the Java homes found in the extra locations, without duplicates, the local "jre" folder first */
 	public static List<String> findExtraJvmHomes(OSinfo os) {
+		return findExtraJvmHomes(os, System.getenv(), System.getProperty("user.home"), null);
+	}
+
+	/**
+	 * @param env       environment variables (JAVA_HOME, PATH, ProgramFiles...)
+	 * @param userHome  user home folder, can be null
+	 * @param fsRoot    folder the absolute Unix paths and the local "jre" folder are taken from; null = the real ones
+	 */
+	static List<String> findExtraJvmHomes(OSinfo os, Map<String, String> env, String userHome, File fsRoot) {
 		Set<File> homes = new LinkedHashSet<File>();
 
 		// 1) the Java shipped with (or downloaded for) this ScreepT installation: highest priority
-		addHome(homes, new File(LOCAL_JRE_DIR));
-		addHome(homes, new File(LOCAL_JRE_DIR, "Contents/Home"));
-		addHomesIn(homes, new File(LOCAL_JRE_DIR), false);
+		addHome(homes, at(fsRoot, LOCAL_JRE_DIR));
+		addHome(homes, at(fsRoot, LOCAL_JRE_DIR + "/Contents/Home"));
+		addHomesIn(homes, at(fsRoot, LOCAL_JRE_DIR));
 
 		// 2) JAVA_HOME and the PATH
-		String javaHome = System.getenv("JAVA_HOME");
+		String javaHome = env.get("JAVA_HOME");
 		if (javaHome != null && !javaHome.trim().isEmpty()) {
 			addHome(homes, new File(javaHome.trim()));
 		}
-		addHomesFromPath(homes);
+		addHomesFromPath(homes, env.get("PATH"));
 
 		// 3) well known folders of the current OS
 		if (os.isWindows()) {
 			for (String variable : new String[] { "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432" }) {
-				addVendorHomes(homes, envDir(variable, null));
+				addVendorHomes(homes, envDir(env, variable, null));
 			}
-			addVendorHomes(homes, envDir("LOCALAPPDATA", "Programs"));
-			addHomesIn(homes, envDir("USERPROFILE", ".jdks"), false);
+			addVendorHomes(homes, envDir(env, "LOCALAPPDATA", "Programs"));
+			addHomesIn(homes, envDir(env, "USERPROFILE", ".jdks"));
 
 		} else if (os.isMac()) {
-			addHomesIn(homes, new File("/Library/Java/JavaVirtualMachines"), true);
-			addHomesIn(homes, userDir("Library/Java/JavaVirtualMachines"), true);
+			addHomesIn(homes, at(fsRoot, "/Library/Java/JavaVirtualMachines"));
+			addHomesIn(homes, userDir(userHome, "Library/Java/JavaVirtualMachines"));
 			for (String brewRoot : new String[] { "/opt/homebrew/opt", "/usr/local/opt" }) {
-				File[] formulas = new File(brewRoot).listFiles();
+				File[] formulas = at(fsRoot, brewRoot).listFiles();
 				for (File formula : formulas == null ? new File[0] : formulas) {
 					if (formula.getName().toLowerCase(Locale.ROOT).startsWith("openjdk")) {
 						addHome(homes, new File(formula, "libexec/openjdk.jdk/Contents/Home"));
@@ -88,17 +98,17 @@ public final class JvmLocator {
 					}
 				}
 			}
-			addHomesIn(homes, userDir(".sdkman/candidates/java"), false);
-			addHomesIn(homes, userDir(".jdks"), false);
+			addHomesIn(homes, userDir(userHome, ".sdkman/candidates/java"));
+			addHomesIn(homes, userDir(userHome, ".jdks"));
 
 		} else { // Linux and the others
 			for (String root : new String[] { "/usr/lib/jvm", "/usr/java", "/opt/java", "/usr/lib64/jvm" }) {
-				addHomesIn(homes, new File(root), false);
+				addHomesIn(homes, at(fsRoot, root));
 			}
-			addVendorHomes(homes, new File("/opt"));
-			addHomesIn(homes, userDir(".sdkman/candidates/java"), false);
-			addHomesIn(homes, userDir(".jdks"), false);
-			addHomesIn(homes, userDir(".asdf/installs/java"), false);
+			addVendorHomes(homes, at(fsRoot, "/opt"));
+			addHomesIn(homes, userDir(userHome, ".sdkman/candidates/java"));
+			addHomesIn(homes, userDir(userHome, ".jdks"));
+			addHomesIn(homes, userDir(userHome, ".asdf/installs/java"));
 		}
 
 		List<String> result = new ArrayList<String>();
@@ -173,7 +183,7 @@ public final class JvmLocator {
 	}
 
 	/** Adds the direct subfolders of root that are Java homes, or have the home inside Contents/Home (macOS bundles) */
-	private static void addHomesIn(Set<File> homes, File root, boolean macBundles) {
+	private static void addHomesIn(Set<File> homes, File root) {
 		File[] children = root == null ? null : root.listFiles();
 		if (children == null) {
 			return;
@@ -206,13 +216,12 @@ public final class JvmLocator {
 			}
 			if (vendorFolder && vendor.isDirectory()) {
 				addHome(homes, vendor);
-				addHomesIn(homes, vendor, false);
+				addHomesIn(homes, vendor);
 			}
 		}
 	}
 
-	private static void addHomesFromPath(Set<File> homes) {
-		String path = System.getenv("PATH");
+	private static void addHomesFromPath(Set<File> homes, String path) {
 		if (path == null) {
 			return;
 		}
@@ -229,16 +238,19 @@ public final class JvmLocator {
 		}
 	}
 
-	private static File envDir(String variable, String child) {
-		String value = System.getenv(variable);
+	private static File envDir(Map<String, String> env, String variable, String child) {
+		String value = env.get(variable);
 		if (value == null || value.trim().isEmpty()) {
 			return null;
 		}
 		return child == null ? new File(value) : new File(value, child);
 	}
 
-	private static File userDir(String child) {
-		String home = System.getProperty("user.home");
+	private static File at(File fsRoot, String path) {
+		return fsRoot == null ? new File(path) : new File(fsRoot, path);
+	}
+
+	private static File userDir(String home, String child) {
 		return home == null ? null : new File(home, child);
 	}
 }

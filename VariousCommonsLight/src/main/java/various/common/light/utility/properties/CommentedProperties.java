@@ -25,326 +25,170 @@ import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
+import java.io.StringReader;
 import java.nio.charset.Charset;
 import java.util.Collections;
 import java.util.Enumeration;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Properties;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.Vector;
 
 /**
- * The CommentedProperties class is an extension of java.util.Properties
- * to allow retention of comment lines and blank (whitespace only) lines
- * in the properties file.
- *
- * Written for Java version 1.4
+ * Properties that keep the comment and blank lines of the file and the order of its keys: {@link #store} writes the
+ * file back as it was read, with the current values. Keys added later ({@link #add} or put/setProperty) go at the end,
+ * removed keys disappear. The file is read and written with the system charset, keys and values escaped as in
+ * {@link Properties} (non ASCII characters as \\uXXXX).
  */
-public class CommentedProperties extends java.util.Properties {
+public class CommentedProperties extends Properties {
+
 	private static final long serialVersionUID = 6193614529091226425L;
 
-	private static final String defaultCharsetName = Charset.defaultCharset().name();
+	private static final String CHARSET = Charset.defaultCharset().name();
 
-	/**
-	 * Use a Vector to keep a copy of lines that are a comment or 'blank'
-	 */
+	/** One element per line of the file: the comment or blank line, "" for a property line */
 	public Vector<String> lineData = new Vector<>(0, 1);
 
-	/**
-	 * Use a Vector to keep a copy of lines containing a key, i.e. they are a property.
-	 */
+	/** One element per line of the file: the key of a property line, "" for a comment or blank line */
 	public Vector<String> keyData = new Vector<>(0, 1);
 
 	@Override
-    public synchronized Enumeration<Object> keys() {
-        return Collections.enumeration(new TreeSet<Object>(super.keySet()));
-    }
+	public synchronized Enumeration<Object> keys() {
+		return Collections.enumeration(new TreeSet<Object>(super.keySet()));
+	}
 
-	/**
-	 * Load properties from the specified InputStream.
-	 * Overload the load method in Properties so we can keep comment and blank lines.
-	 * @param   inStream   The InputStream to read.
-	 */
 	@Override
-	public void load(InputStream inStream) throws IOException
-	{
-		// The spec says that the file must be encoded using ISO-8859-1.
-		BufferedReader reader =
-		new BufferedReader(new InputStreamReader(inStream, defaultCharsetName));
+	public synchronized void load(InputStream inStream) throws IOException {
+		BufferedReader reader = new BufferedReader(new InputStreamReader(inStream, CHARSET));
 		String line;
-
 		while ((line = reader.readLine()) != null) {
-			char c = 0;
-			int pos = 0;
-			// Leading whitespaces must be deleted first.
-			while ( pos < line.length()
-					&& Character.isWhitespace(c = line.charAt(pos))) {
-				pos++;
-			}
-
-			// If empty line or begins with a comment character, save this line
-			// in lineData and save a "" in keyData.
-			if (	(line.length() - pos) == 0
-					|| line.charAt(pos) == '#' || line.charAt(pos) == '!') {
-				lineData.add(line);
-				keyData.add("");
+			String trimmed = trimLeading(line);
+			if (trimmed.isEmpty() || trimmed.charAt(0) == '#' || trimmed.charAt(0) == '!') {
+				addLine(line);
 				continue;
 			}
-
-			// The characters up to the next Whitespace, ':', or '='
-			// describe the key.  But look for escape sequences.
-			// Try to short-circuit when there is no escape char.
-			int start = pos;
-			boolean needsEscape = line.indexOf('\\', pos) != -1;
-			StringBuffer key = needsEscape ? new StringBuffer() : null;
-
-			while ( pos < line.length()
-					&& ! Character.isWhitespace(c = line.charAt(pos++))
-					&& c != '=' && c != ':') {
-				if (needsEscape && c == '\\') {
-					if (pos == line.length()) {
-						// The line continues on the next line.  If there
-						// is no next line, just treat it as a key with an
-						// empty value.
-						line = reader.readLine();
-						if (line == null)
-							line = "";
-						pos = 0;
-						while ( pos < line.length()
-								&& Character.isWhitespace(c = line.charAt(pos)))
-							pos++;
-					} else {
-						c = line.charAt(pos++);
-						switch (c) {
-							case 'n':
-								key.append('\n');
-								break;
-							case 't':
-								key.append('\t');
-								break;
-							case 'r':
-								key.append('\r');
-								break;
-							case 'u':
-								if (pos + 4 <= line.length()) {
-									char uni = (char) Integer.parseInt
-											   (line.substring(pos, pos + 4), 16);
-									key.append(uni);
-									pos += 4;
-								}   // else throw exception?
-								break;
-							default:
-								key.append(c);
-								break;
-						}
-					}
-				} else if (needsEscape)
-					key.append(c);
+			StringBuilder logical = new StringBuilder(line);
+			while (endsWithContinuation(logical) && (line = reader.readLine()) != null) {
+				logical.append('\n').append(line); // java.util.Properties joins the lines and drops the leading spaces
 			}
-
-			boolean isDelim = (c == ':' || c == '=');
-
-			String keyString;
-			if (needsEscape)
-				keyString = key.toString();
-			else if (isDelim || Character.isWhitespace(c))
-				keyString = line.substring(start, pos - 1);
-			else
-				keyString = line.substring(start, pos);
-
-			while ( pos < line.length()
-					&& Character.isWhitespace(c = line.charAt(pos)))
-				pos++;
-
-			if (! isDelim && (c == ':' || c == '=')) {
-				pos++;
-				while ( pos < line.length()
-						&& Character.isWhitespace(c = line.charAt(pos)))
-					pos++;
-			}
-
-			// Short-circuit if no escape chars found.
-			if (!needsEscape) {
-				put(keyString, line.substring(pos));
-				// Save a "" in lineData and save this
-				// keyString in keyData.
-				lineData.add("");
-				keyData.add(keyString);
+			Properties single = new Properties();
+			try {
+				single.load(new StringReader(logical.toString()));
+			} catch (IllegalArgumentException malformedUnicodeEscape) {
+				addLine(logical.toString()); // kept as it is, not as a property
 				continue;
 			}
-
-			// Escape char found so iterate through the rest of the line.
-			StringBuffer element = new StringBuffer(line.length() - pos);
-			while (pos < line.length()) {
-				c = line.charAt(pos++);
-				if (c == '\\') {
-					if (pos == line.length()) {
-						// The line continues on the next line.
-						line = reader.readLine();
-
-						// We might have seen a backslash at the end of
-						// the file.  The JDK ignores the backslash in
-						// this case, so we follow for compatibility.
-						if (line == null)
-							break;
-
-						pos = 0;
-						while ( pos < line.length()
-								&& Character.isWhitespace(c = line.charAt(pos)))
-							pos++;
-						element.ensureCapacity(line.length() - pos +
-											   element.length());
-					} else {
-						c = line.charAt(pos++);
-						switch (c) {
-							case 'n':
-								element.append('\n');
-								break;
-							case 't':
-								element.append('\t');
-								break;
-							case 'r':
-								element.append('\r');
-								break;
-							case 'u':
-								if (pos + 4 <= line.length()) {
-									char uni = (char) Integer.parseInt
-											   (line.substring(pos, pos + 4), 16);
-									element.append(uni);
-									pos += 4;
-								}   // else throw exception?
-								break;
-							default:
-								element.append(c);
-								break;
-						}
-					}
-				} else
-					element.append(c);
+			for (Map.Entry<Object, Object> entry : single.entrySet()) {
+				add((String) entry.getKey(), (String) entry.getValue());
 			}
-			put(keyString, element.toString());
-			// Save a "" in lineData and save this
-			// keyString in keyData.
-			lineData.add("");
-			keyData.add(keyString);
 		}
 	}
 
+	private static String trimLeading(String line) {
+		int pos = 0;
+		while (pos < line.length() && Character.isWhitespace(line.charAt(pos))) {
+			pos++;
+		}
+		return line.substring(pos);
+	}
+
+	/** An odd number of backslashes at the end of the line continues it on the next one */
+	static boolean endsWithContinuation(CharSequence line) {
+		int slashes = 0;
+		for (int i = line.length() - 1; i >= 0 && line.charAt(i) == '\\'; i--) {
+			slashes++;
+		}
+		return slashes % 2 == 1;
+	}
+
 	/**
-	 * Write the properties to the specified OutputStream.
-	 *
-	 * Overloads the store method in Properties so we can put back comment
-	 * and blank lines.
-	 *
-	 * @param out	The OutputStream to write to.
-	 * @param header Ignored, here for compatability w/ Properties.
-	 *
-	 * @exception IOException
+	 * Writes the lines in the order they were read, the property lines with their current value; the header is ignored (it
+	 * would be read back as a comment and written again at every store).
 	 */
 	@Override
-	public void store(OutputStream out, String header) throws IOException
-	{
-		// The spec says that the file must be encoded using ISO-8859-1.
-		PrintWriter writer
-		= new PrintWriter(new OutputStreamWriter(out, defaultCharsetName));
-
-		// We ignore the header, because if we prepend a commented header
-		// then read it back in it is now a comment, which will be saved
-		// and then when we write again we would prepend Another header...
-
-		String line;
-		String key;
-		StringBuffer s = new StringBuffer ();
-
-		for (int i=0; i<lineData.size(); i++) {
-			line = lineData.get(i);
-			key = keyData.get(i);
-			if (key.length() > 0) {  // This is a 'property' line, so rebuild it
-				formatForOutput (key, s, true);
-				s.append ('=');
-				formatForOutput ((String) get(key), s, false);
-				writer.println (s);
-			} else {  // was a blank or comment line, so just restore it
-				writer.println (line);
+	public synchronized void store(OutputStream out, String header) throws IOException {
+		PrintWriter writer = new PrintWriter(new OutputStreamWriter(out, CHARSET));
+		Set<String> written = new HashSet<String>();
+		for (int i = 0; i < lineData.size(); i++) {
+			String key = keyData.get(i);
+			if (key.isEmpty()) {
+				writer.println(lineData.get(i));
+			} else if (containsKey(key) && written.add(key)) {
+				writer.println(propertyLine(key, String.valueOf(get(key))));
 			}
 		}
-		writer.flush ();
+		for (Map.Entry<Object, Object> entry : new TreeMap<Object, Object>(this).entrySet()) {
+			String key = String.valueOf(entry.getKey());
+			if (written.add(key)) {
+				writer.println(propertyLine(key, String.valueOf(entry.getValue())));
+			}
+		}
+		writer.flush();
 	}
 
-	/**
-	 * Need this method from Properties because original code has StringBuilder,
-	 * which is an element of Java 1.5, used StringBuffer instead (because
-	 * this code was written for Java 1.4)
-	 *
-	 * @param str	- the string to format
-	 * @param buffer - buffer to hold the string
-	 * @param key	- true if str the key is formatted, false if the value is formatted
-	 */
-	private void formatForOutput(String str, StringBuffer buffer, boolean key)
-	{
-		if (key) {
-			buffer.setLength(0);
-			buffer.ensureCapacity(str.length());
-		} else
-			buffer.ensureCapacity(buffer.length() + str.length());
+	static String propertyLine(String key, String value) {
+		StringBuilder line = new StringBuilder();
+		escape(key, line, true);
+		line.append('=');
+		escape(value, line, false);
+		return line.toString();
+	}
+
+	/** Spaces are escaped everywhere in a key, only at the start of a value */
+	private static void escape(String text, StringBuilder out, boolean key) {
 		boolean head = true;
-		int size = str.length();
-		for (int i = 0; i < size; i++) {
-			char c = str.charAt(i);
+		for (int i = 0; i < text.length(); i++) {
+			char c = text.charAt(i);
 			switch (c) {
 				case '\n':
-					buffer.append("\\n");
+					out.append("\\n");
 					break;
 				case '\r':
-					buffer.append("\\r");
+					out.append("\\r");
 					break;
 				case '\t':
-					buffer.append("\\t");
+					out.append("\\t");
+					break;
+				case '\f':
+					out.append("\\f");
 					break;
 				case ' ':
-					buffer.append(head ? "\\ " : " ");
+					out.append(head ? "\\ " : " ");
 					break;
 				case '\\':
 				case '!':
 				case '#':
 				case '=':
 				case ':':
-					buffer.append('\\').append(c);
+					out.append('\\').append(c);
 					break;
 				default:
 					if (c < ' ' || c > '~') {
 						String hex = Integer.toHexString(c);
-						buffer.append("\\u0000".substring(0, 6 - hex.length()));
-						buffer.append(hex);
-					} else
-						buffer.append(c);
+						out.append("\\u0000", 0, 6 - hex.length()).append(hex);
+					} else {
+						out.append(c);
+					}
 			}
-			if (c != ' ')
+			if (c != ' ') {
 				head = key;
+			}
 		}
 	}
 
-	/**
-	 * Add a Property to the end of the CommentedProperties.
-	 *
-	 * @param   keyString	 The Property key.
-	 * @param   value		 The value of this Property.
-	 */
-	public void add(String keyString, String value)
-	{
+	/** Adds a property at the end */
+	public synchronized void add(String keyString, String value) {
 		put(keyString, value);
 		lineData.add("");
 		keyData.add(keyString);
 	}
 
-	/**
-	 * Add a comment or blank line or comment to the end of the CommentedProperties.
-	 *
-	 * @param   line The string to add to the end, make sure this is a comment
-	 *			   or a 'whitespace' line.
-	 */
-	public void addLine(String line)
-	{
+	/** Adds a comment or blank line at the end (it must be one: it is written as it is) */
+	public synchronized void addLine(String line) {
 		lineData.add(line);
 		keyData.add("");
 	}
 }
-

@@ -21,34 +21,32 @@ package os.commons.utils;
 import java.awt.Desktop;
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileReader;
 import java.io.FilenameFilter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.URI;
-import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
 
-import os.commons.om.JVMInfo;
 import os.commons.om.OSinfo;
 import os.commons.utils.linux.LinuxFindJvmVersions;
-import various.common.light.files.search.FileNameSearchAdvanced;
 import various.common.light.gui.GuiUtils;
 import various.common.light.utility.log.SafeLogger;
 import various.common.light.utility.string.StringWorker;
 
-
+/**
+ * Operating system helpers: autostart links, Java and shell command lines, browsers, processes and Java homes.
+ * The methods taking an {@link OSinfo} build the text of a command for that OS without running anything.
+ */
 public class SysUtils {
 
-	// SysUtils logger
 	static SafeLogger logger = new SafeLogger(SysUtils.class);
 
-	// STATIC METHODS
 	public static final OSinfo OS_INFO_LAZY = new OSinfo();
 
 	public static final String WIN_AUTOSTART_PATH = "C:/ProgramData/Microsoft/Windows/Start Menu/Programs/StartUp";
@@ -59,43 +57,26 @@ public class SysUtils {
 
 	public static final String winJavaExecutable = "java.exe";
 
+	private static final String LINK_EXTENSION = ".lnk";
+
 	public static OSinfo retrieveOS() {
 		return new OSinfo();
 	}
 
-	public static JVMInfo getJVMinfo() {
-		return new JVMInfo();
+	public static OSinfo getOsInfoLazy() {
+		return OS_INFO_LAZY;
 	}
 
+	// ------------------------------------------------------------------------------------ autostart
 
-///////////////////////////////// GENERIC STUFF ////////////////////////////////////////////////
-
-	/**
-	 * @param target
-	 * @param shortcutDestination
-	 * @return element 0: success response from OS :: element 1: error message (empty string if success)
-	 * @throws IOException
-	 */
+	/** @return element 0: output of the OS command, element 1: its error message (empty when it worked) */
 	public static String[] addToAutostart(File executable) throws IOException {
 		return addToAutostart(executable, "");
 	}
 
-	/**
-	 * @param target
-	 * @param shortcutDestination
-	 * @return element 0: success response from OS :: element 1: error message (empty string if success)
-	 * @throws IOException
-	 */
+	/** @return element 0: output of the OS command, element 1: its error message (empty when it worked) */
 	public static String[] addToAutostart(File executable, String version) throws IOException {
-		OSinfo OS = getOsInfoLazy();
-
-		String linkName = getVersionedFileName(executable, version, ".lnk");
-
-		if(OS.isWindows()) {
-			return createShortcut(executable, new File(WIN_AUTOSTART_PATH + "/" + linkName));
-		} else {
-			return createShortcut(executable, new File(UNIX_AUTOSTART_PATH + "/" + linkName));
-		}
+		return createShortcut(executable, autostartLink(OS_INFO_LAZY, executable, version));
 	}
 
 	public static boolean removeFromAutostart(File executable) throws IOException {
@@ -103,17 +84,7 @@ public class SysUtils {
 	}
 
 	public static boolean removeFromAutostart(File executable, String version) throws IOException {
-		OSinfo OS = getOsInfoLazy();
-		File toRemove = null;
-		String linkName = getVersionedFileName(executable, version, ".lnk");
-
-		if(OS.isWindows()) {
-			toRemove = new File(WIN_AUTOSTART_PATH + "/" + linkName);
-		} else {
-			toRemove = new File(UNIX_AUTOSTART_PATH + "/" + linkName);
-		}
-
-		return FileUtils.deleteQuietly(toRemove);
+		return FileUtils.deleteQuietly(autostartLink(OS_INFO_LAZY, executable, version));
 	}
 
 	public static boolean isPresentInAutostart(File executable) {
@@ -121,145 +92,77 @@ public class SysUtils {
 	}
 
 	public static boolean isPresentInAutostart(File executable, String version) {
-		OSinfo OS = getOsInfoLazy();
-		File toRemove = null;
-		String linkName = getVersionedFileName(executable, version, ".lnk");
-
-		if(OS.isWindows()) {
-			toRemove = new File(WIN_AUTOSTART_PATH + "/" + linkName);
-		} else {
-			toRemove = new File(UNIX_AUTOSTART_PATH + "/" + linkName);
-		}
-
-		return toRemove.exists();
+		return autostartLink(OS_INFO_LAZY, executable, version).exists();
 	}
 
+	static File autostartDir(OSinfo os) {
+		return new File(os.isWindows() ? WIN_AUTOSTART_PATH : UNIX_AUTOSTART_PATH);
+	}
+
+	static File autostartLink(OSinfo os, File executable, String version) {
+		return new File(autostartDir(os), getVersionedFileName(executable, version, LINK_EXTENSION));
+	}
+
+	/** "ScreepT.exe" + "0.9.91" + ".lnk" = "ScreepT_0.9.91.lnk"; a blank or null version adds nothing */
 	public static String getVersionedFileName(File executable, String version, String extension) {
 		String versionStr = StringWorker.trimToEmpty(version);
-		boolean emptyVersion = version.equals("");
-
 		return FilenameUtils.removeExtension(executable.getName())
-				.concat(emptyVersion ? "" : "_")
-				.concat(versionStr)
-				.concat(".lnk");
+				+ (versionStr.isEmpty() ? "" : "_" + versionStr)
+				+ StringWorker.trimToEmpty(extension);
 	}
 
 	public static void viewAutostartFolder(boolean openInShell) {
-		if (getOsInfoLazy().isWindows()) {
-			if (openInShell) {
-				cdIntoCommandLine(new File(WIN_AUTOSTART_PATH));
-			} else {
-				GuiUtils.openInFileSystem(new File(WIN_AUTOSTART_PATH));
-			}
+		File folder = autostartDir(OS_INFO_LAZY);
+		if (openInShell) {
+			cdIntoCommandLine(folder);
 		} else {
-			if (openInShell) {
-				cdIntoCommandLine(new File(UNIX_AUTOSTART_PATH));
-			} else {
-				GuiUtils.openInFileSystem(new File(UNIX_AUTOSTART_PATH));
-			}
+			GuiUtils.openInFileSystem(folder);
 		}
 	}
 
-	/**
-	 * @param target
-	 * @param shortcutDestination
-	 * @return element 0: success response from OS :: element 1: error message (empty string if success)
-	 * @throws IOException
-	 */
+	/** @return element 0: output of the OS command, element 1: its error message (empty when it worked) */
 	public static String[] createShortcut(File target, File shortcutDestination) throws IOException {
-
-		OSinfo OS = getOsInfoLazy();
-		logger.info("Launching commands on currentOS: " + OS.getOsName() + OS.getOsArch());
-		logger.debug("Creating a shortcut file for " + target + " : " + shortcutDestination);
-
-		Runtime runtime = Runtime.getRuntime();
-		String[] processOutput = new String[] {"", ""};
-
-		if(OS.isWindows()) {
-			processOutput = execNlogProcessOutput(runtime.exec("cmd /c mklink \"" + shortcutDestination.getCanonicalPath() + "\" \"" + target.getCanonicalPath() + "\""));
-		} else {
-			processOutput = execNlogProcessOutput(runtime.exec("ln -s \"" + target.getCanonicalPath() + "\" \"" + shortcutDestination.getCanonicalPath() + "\""));
-		}
-
-		return processOutput;
+		logger.info("Creating a shortcut on " + OS_INFO_LAZY.getOsName() + " " + OS_INFO_LAZY.getOsArch() + ": " + target + " -> " + shortcutDestination);
+		return execNlogProcessOutput(Runtime.getRuntime().exec(shortcutCommand(OS_INFO_LAZY, target, shortcutDestination)));
 	}
 
-	/**
-  	 * @param main class must be a full package and class name (Ex => [Java.Lang.String])
-	 *
-	 * other params must not be null
-	 */
-	private static String startJarCommand(String jvmArgs, String jarPath, boolean viewShell) {
-		return getJavaCommand(viewShell, jarPath) + jvmArgs + " -jar " + jarPath;
+	static String shortcutCommand(OSinfo os, File target, File link) throws IOException {
+		String targetPath = "\"" + target.getCanonicalPath() + "\"";
+		String linkPath = "\"" + link.getCanonicalPath() + "\"";
+		return os.isWindows() ? "cmd /c mklink " + linkPath + " " + targetPath : "ln -s " + targetPath + " " + linkPath;
 	}
 
-	/**
-	 * SIGNATURE2 : START .JAR with ARGS FILES
-	 * @param main class must be a full package and class name (Ex => [Java.Lang.String])
-	 *
-	 * filteredArgsFiles can be null
-	 *
-	 * params must not be null
-	 */
+	// ------------------------------------------------------------------------------------ java command lines
+
+	/** Command starting a jar with the given files as arguments (filteredArgsFiles can be null); the other params must not be null */
 	public static String startJarCommand(String jvmArgs, String jarPath, File[] filteredArgsFiles, boolean viewShell) {
-
-		if(filteredArgsFiles == null || filteredArgsFiles.length == 0) {
-			return startJarCommand(jvmArgs, jarPath, viewShell);
-		}
-
-		String filesParams = "";
-		StringBuilder builder = new StringBuilder();
-
-		for(File file : filteredArgsFiles) {
-			builder.append(" ").append(quoteFileArgument(file.getAbsolutePath(), getOsInfoLazy().isWindows()));
-		}
-		filesParams = builder.toString();
-
-		builder = new StringBuilder();
-		builder.append(getJavaCommand(viewShell, jarPath)).append(jvmArgs).append(" -jar ").append(jarPath).append(filesParams);
-		String command = builder.toString();
-		return command;
+		return startJarCommand(OS_INFO_LAZY, jvmArgs, jarPath, filteredArgsFiles, viewShell);
 	}
 
-
-	/**
-  	 * @param main class must be a full package and class name (Ex => [Java.Lang.String])
-	 *
-	 * params must not be null
-	 */
-	private static String startClassCommand(String jvmArgs, String classPath, String mainClass, boolean viewShell) {
-		return getJavaCommand(viewShell, mainClass) + jvmArgs + " -cp " + classPath + " " + mainClass;
+	static String startJarCommand(OSinfo os, String jvmArgs, String jarPath, File[] filteredArgsFiles, boolean viewShell) {
+		return javaCommand(os, viewShell, jarPath) + jvmArgs + " -jar " + jarPath + fileArguments(os, filteredArgsFiles);
 	}
 
 	/**
-	 * SIGNATURE2 : START .CLASS with ARGS FILES
-	 * @param main class must be a full package and class name (Ex => [Java.Lang.String])
-	 *
-	 * filteredArgsFiles can be null
-	 *
-	 * other params must not be null
+	 * Command starting a main class (full package and class name, Ex. java.lang.String) with the given files as arguments
+	 * (filteredArgsFiles can be null); the other params must not be null
 	 */
 	public static String startClassCommand(String jvmArgs, String classPath, String mainClass, File[] filteredArgsFiles, boolean viewShell) {
+		return startClassCommand(OS_INFO_LAZY, jvmArgs, classPath, mainClass, filteredArgsFiles, viewShell);
+	}
 
-		if(filteredArgsFiles == null || filteredArgsFiles.length == 0) {
-			return startClassCommand(jvmArgs, classPath, mainClass, viewShell);
-		}
+	static String startClassCommand(OSinfo os, String jvmArgs, String classPath, String mainClass, File[] filteredArgsFiles, boolean viewShell) {
+		return javaCommand(os, viewShell, mainClass) + jvmArgs + " -cp " + classPath + " " + mainClass + fileArguments(os, filteredArgsFiles);
+	}
 
-		String filesParams = "";
+	private static String fileArguments(OSinfo os, File[] files) {
 		StringBuilder builder = new StringBuilder();
-
-		for(File file : filteredArgsFiles) {
-			builder.append(" ").append(quoteFileArgument(file.getAbsolutePath(), getOsInfoLazy().isWindows()));
+		if (files != null) {
+			for (File file : files) {
+				builder.append(' ').append(quoteFileArgument(file.getAbsolutePath(), os.isWindows()));
+			}
 		}
-		filesParams = builder.toString();
-
-		builder = new StringBuilder();
-		builder.append(getJavaCommand(viewShell, mainClass)).append(jvmArgs)
-			   .append(" -cp ").append(classPath)
-			   .append(" ").append(mainClass)
-			   .append(filesParams);
-		String command = builder.toString();
-		return command;
+		return builder.toString();
 	}
 
 	/**
@@ -271,17 +174,18 @@ public class SysUtils {
 	}
 
 	public static String getJavaCommand(boolean viewShell, String shellTitle) {
-		String javaLaunchKeyWord = "java ";
-		shellTitle = shellTitle == null ? "" : shellTitle;
-
-		if(OS_INFO_LAZY.isWindows()) {
-			javaLaunchKeyWord = viewShell ? "java " : "start \"" + shellTitle + "\" \"javaw\" ";
-		} else {
-			javaLaunchKeyWord = "java "; // "javaw" exists only on Windows
-		}
-
-		return javaLaunchKeyWord;
+		return javaCommand(OS_INFO_LAZY, viewShell, shellTitle);
 	}
+
+	/** "javaw" (no console window) exists only on Windows */
+	static String javaCommand(OSinfo os, boolean viewShell, String shellTitle) {
+		if (os.isWindows() && !viewShell) {
+			return "start \"" + (shellTitle == null ? "" : shellTitle) + "\" \"javaw\" ";
+		}
+		return "java ";
+	}
+
+	// ------------------------------------------------------------------------------------ java homes
 
 	public static File getCurrentJavaHome() {
 		return new File(System.getProperty("java.home"));
@@ -289,70 +193,45 @@ public class SysUtils {
 
 	/**
 	 * According to given OS, search for installed JVM paths
-	 * @param OS
-	 * @return the list of JVMs home directory (EX. "jdk1.8.0_201")
+	 * @return the list of JVMs home directory (EX. "jdk1.8.0_201"), the local "jre" folder first, the running one always present
 	 */
-	public static ArrayList<String> findJvmVersionsInstalled(OSinfo OS){
+	public static ArrayList<String> findJvmVersionsInstalled(OSinfo OS) {
 		ArrayList<String> foundJVMS = new ArrayList<String>();
 
-		if(OS.isLinux()) {
-
+		if (OS.isLinux()) {
 			try {
 				foundJVMS.addAll(LinuxFindJvmVersions.CommandLineJavaAlternativesPaths());
 			} catch (IOException e) {
 				logger.error("Cannot retrieve linux java versions", e);
 			}
-		}else if(OS.isMac()) {
-
-			// TODO MacOS
-
-		}else if(OS.isWindows()) {
-
-			// Add oracle's java list
-			ArrayList<String> foundJavaRootFolders = findWindowsProgramPath("java");
-			for(String currFolder : foundJavaRootFolders) {
-				ArrayList<String> foundVersions = getAllJavaWinVersionFromRoot(currFolder);
-				for (String currVersionPath : foundVersions) {
-					foundJVMS.add(currVersionPath);
-				}
+		} else if (OS.isWindows()) {
+			for (String javaRoot : findWindowsProgramPath("java")) {
+				foundJVMS.addAll(getAllJavaWinVersionFromRoot(javaRoot));
 			}
-
-			// Add open JDK java list
-			List<String> foundOpenJdkRootFolders = findWindowsProgramPathByNamePart("openjdk");
-			for(String currFolder : foundOpenJdkRootFolders) {
-				ArrayList<String> foundVersions = getAllDirsWithJavaExeInside(currFolder, winJavaExecutable);
-				for (String currVersionPath : foundVersions) {
-					foundJVMS.add(currVersionPath);
-				}
+			for (String openJdkRoot : findWindowsProgramPathByNamePart("openjdk")) {
+				foundJVMS.addAll(getAllDirsWithJavaExeInside(openJdkRoot, winJavaExecutable));
 			}
-		} // END WINDOWS
+		} // macOS: everything comes from JvmLocator
 
 		// MULTI-PLATFORM extra locations: local "jre" folder (first), JAVA_HOME, PATH, other vendors and version managers
 		String localJre = new File(JvmLocator.LOCAL_JRE_DIR).getAbsolutePath();
 		for (String extraHome : JvmLocator.findExtraJvmHomes(OS)) {
-			if (containsSameHome(foundJVMS, extraHome)) {
-				continue;
-			}
-			if (extraHome.startsWith(localJre)) {
-				foundJVMS.add(0, extraHome);
-			} else {
-				foundJVMS.add(extraHome);
+			if (!containsSameHome(foundJVMS, extraHome)) {
+				foundJVMS.add(extraHome.startsWith(localJre) ? 0 : foundJVMS.size(), extraHome);
 			}
 		}
 
-		// MULTI-PLATFORM : Add current if not yet present into list
-		String canonicalCurrentPath;
-		canonicalCurrentPath = getCurrentJavaHome().getAbsolutePath();
-		logger.info("Current jvm is : " + canonicalCurrentPath);
-		if(!containsSameHome(foundJVMS, canonicalCurrentPath) && !containsSameHome(foundJVMS, new File(canonicalCurrentPath).getParentFile().getAbsolutePath())) {
-			foundJVMS.add(canonicalCurrentPath);
-			logger.info(canonicalCurrentPath + " not found in previously retrieved list -> added to JVM list");
+		String current = getCurrentJavaHome().getAbsolutePath();
+		logger.info("Current jvm is : " + current);
+		if (!containsSameHome(foundJVMS, current) && !containsSameHome(foundJVMS, new File(current).getParentFile().getAbsolutePath())) {
+			foundJVMS.add(current);
+			logger.info(current + " not found in previously retrieved list -> added to JVM list");
 		}
 
 		return foundJVMS;
 	}
 
-	private static boolean containsSameHome(List<String> homes, String candidate) {
+	static boolean containsSameHome(List<String> homes, String candidate) {
 		try {
 			File canonicalCandidate = new File(candidate).getCanonicalFile();
 			for (String home : homes) {
@@ -370,106 +249,72 @@ public class SysUtils {
 		return System.getProperty("java.version");
 	}
 
+	/**
+	 * Version of the Java whose bin folder is given, from the JAVA_VERSION line of its release file (or the Linux package folder name)
+	 * @throws IOException if no version can be found
+	 */
 	public static String getJavaVersionFromBin(String javaBinDirPath) throws IOException {
-		File parentOfBin = new File(javaBinDirPath).getParentFile();
-		// the version is on the JAVA_VERSION line, which is not always the first one of the release file
-		String declared = JvmLocator.versionOfHome(parentOfBin);
-		if (!declared.isEmpty()) {
-			return declared;
+		File home = new File(javaBinDirPath).getAbsoluteFile().getParentFile();
+		String declared = JvmLocator.versionOfHome(home);
+		if (declared.isEmpty()) {
+			throw new IOException("No Java version declared in " + new File(home, "release"));
 		}
-		File releaseFile = new File(parentOfBin.getAbsolutePath(), "release");
-		BufferedReader bufferedReader = new BufferedReader(new FileReader(releaseFile));
-		String version = bufferedReader.readLine();
-		bufferedReader.close();
-		return version.substring(version.indexOf("\"") + 1, version.lastIndexOf("\""));
+		return declared;
 	}
 
 	public static String getCurrentSystemEncoding() {
 		return System.getProperty("file.encoding");
 	}
 
-	/**
-	 * @return the max memory usable by Java software in MB
-	 */
+	/** @return the max memory usable by Java software in MB */
 	public static int getMaxMemoryAdmitted() {
-
-		if (is64arch()) {
-			return 4092;
-		} else {
-			return 2048;
-		}
+		return is64arch() ? 4092 : 2048;
 	}
 
-	public static boolean isCurrentOpenJdk() {
-		return System.getProperty("java.home").toLowerCase().contains("openjdk");
-	}
-
-	/**
-	 * return true if current architecture is 64 bits, false is 32 bits.
-	 *
-	 * @return
-	 */
+	/** @return true if the current architecture is 64 bits */
 	public static boolean is64arch() {
-		String arch = System.getProperty("os.arch");
-		if (arch != null && arch.contains("64")) {
-			return true;
-		} else
-			return false;
+		return is64arch(System.getProperty("os.arch"));
 	}
 
-	/**
-	 * return true if current architecture is 32 bits, false is 64 bits.
-	 *
-	 * @return
-	 */
-	public static boolean is32arch() {
-		String arch = System.getProperty("os.arch");
-		if (arch != null && arch.contains("86")) {
-			return true;
-		} else
-			return false;
+	static boolean is64arch(String arch) {
+		return arch != null && arch.contains("64");
 	}
 
 	public static int findIf32or64() {
-		if (is64arch()) {
-			return 64;
-		} else {
-			return 32;
-		}
+		return is64arch() ? 64 : 32;
 	}
 
 	public static String getShellOsBased() {
-		if(OS_INFO_LAZY.isWindows()) {
-			return "cmd";
-		} else {
-			return "bash";
-		}
+		return OS_INFO_LAZY.isWindows() ? "cmd" : "bash";
 	}
+
+	// ------------------------------------------------------------------------------------ browsers
 
 	public static boolean openUrlWithSpecificBrowser(String URL, Browser targetBrowser) throws IOException, InterruptedException {
 		try {
-			Runtime runtime = Runtime.getRuntime();
-			String shell = OS_INFO_LAZY.isWindows() ? getShellOsBased() : "";
-			String argument1 = OS_INFO_LAZY.isWindows()? " /c " : OS_INFO_LAZY.isMac()? " " : " ";
-			String prePost = OS_INFO_LAZY.isWindows() ? "\"" : "";
-			runtime.exec(shell + argument1 + targetBrowser.getOsLaunchSwName() + prePost + URL + prePost);
+			Runtime.getRuntime().exec(browserCommand(OS_INFO_LAZY, targetBrowser, URL));
 			return true;
-
 		} catch (Exception e) {
 			return false;
 		}
 	}
 
+	static String browserCommand(OSinfo os, Browser browser, String url) {
+		if (os.isWindows()) {
+			return "cmd /c " + browser.launchName(os) + "\"" + url + "\"";
+		}
+		return " " + browser.launchName(os) + url;
+	}
+
 	public static void openUrlInBrowserOrdered(String URL) {
-		boolean opened = false;
-		for(Browser browser : Browser.defaultBrowserOrder) {
+		for (Browser browser : Browser.defaultBrowserOrder) {
+			boolean opened = false;
 			try {
 				opened = openUrlWithSpecificBrowser(URL, browser);
 			} catch (Exception e) {
 				logger.warn("Cannot open " + URL + " with browser: " + browser, e);
 			}
-
-			if(opened) {
+			if (opened) {
 				logger.info(URL + " opened with " + browser);
 				return;
 			}
@@ -479,518 +324,44 @@ public class SysUtils {
 		logger.info(URL + " opened with system default bind application.");
 	}
 
+	/** Opens the URL with the desktop default browser, or with the native command of the OS when there is no desktop support */
 	public static boolean openUrlInBrowser(String URL) {
-
-		if (Desktop.isDesktopSupported()) {
-			Desktop desktop = Desktop.getDesktop();
-			try {
-				desktop.browse(new URI(URL));
-				return true;
-			} catch (IOException | URISyntaxException e) {
-				logger.error("Error opening multiplatform browser.\n\n", e);
-			}
-		} else {
-			OSinfo OS = retrieveOS();
-			Runtime runtime = Runtime.getRuntime();
-
-			if (OS.isLinux()) {
-				try {
-					runtime.exec("xdg-open " + URL);
-					return true;
-				} catch (IOException e) {
-					logger.error("Error opening URL with Linux Native command\n\n", e);
-				}
-			} else if (OS.isMac()) {
-				try {
-					runtime.exec("open " + URL);
-					return true;
-				} catch (IOException e) {
-					logger.error("Error opening URL with Mac-OS Native command\n\n", e);
-				}
-			} else if (OS.isWindows()) {
-				try {
-					runtime.exec("rundll32 url.dll,FileProtocolHandler " + URL);
-					return true;
-				} catch (IOException e) {
-					logger.error("Error opening URL with Windows Native command\n\n", e);
-				}
-			} else {
-				return false;
-			}
+		if (!Desktop.isDesktopSupported()) {
+			return openUrlInBrowserNative(URL);
 		}
-		return false;
+		try {
+			Desktop.getDesktop().browse(new URI(URL));
+			return true;
+		} catch (Exception e) {
+			logger.error("Error opening multiplatform browser.\n\n", e);
+			return false;
+		}
 	}
 
 	public static boolean openUrlInBrowserNative(String URL) {
-		OSinfo OS = retrieveOS();
-		Runtime runtime = Runtime.getRuntime();
-
-		if (OS.isLinux()) {
-			try {
-				runtime.exec("xdg-open " + URL);
-				return true;
-			} catch (IOException e) {
-				logger.error("Error opening URL with Linux Native command\n\n", e);
-			}
-		} else if (OS.isMac()) {
-			try {
-				runtime.exec("open " + URL);
-				return true;
-			} catch (IOException e) {
-				logger.error("Error opening URL with Mac-OS Native command\n\n", e);
-			}
-		} else if (OS.isWindows()) {
-			try {
-				runtime.exec("rundll32 url.dll,FileProtocolHandler " + URL);
-				return true;
-			} catch (IOException e) {
-				logger.error("Error opening URL with Windows Native command\n\n", e);
-			}
+		String command = nativeOpenCommand(retrieveOS(), URL);
+		if (command == null) {
+			return false;
 		}
-
-		return false;
-	}
-
-	/**
-	 * Launch a system runnable file as .sh or .bat, reading it's output and waiting for a specific string in output
-	 * @Param wait timeout is in milliseconds, after it's elapsed String will be returned even if signal was not retrieved from process output
-	 * @return String output of process
-	 * @throws IOException
-	 */
-	public static String launchBatchOrBashAndWaitForOutput(String execPath, String signal, int waitTimeout) throws IOException {
-
-		if(execPath == null || execPath.equals("") || signal == null || signal.equals("")) {return "";}
-
-		long startTimeMillisec = System.currentTimeMillis();
-		long updatedTime = startTimeMillisec;
-		Runtime runtime = Runtime.getRuntime();
-		StringBuilder builder = new StringBuilder();
-
-		Process proc = runtime.exec(execPath);
-		InputStream os = proc.getInputStream();
-		BufferedReader reader = new BufferedReader(new InputStreamReader(os));
-		String line = null;
 		try {
-			while ((line = reader.readLine()) != null) {
-				builder.append(line+System.getProperty("line.separator"));
-				updatedTime = System.currentTimeMillis();
-				if(line.contains("HWINFOPANEL_STARTED_OK")) {
-					logger.info("Signal found in output, returning string - Signal=" + signal);
-					break;
-				}
-
-				if( (updatedTime-startTimeMillisec) > waitTimeout) {
-					logger.info("Timeout occurred - " + waitTimeout + " elapsed without finding output: " + signal);
-					break;
-				}
-			}
-			reader.close();
+			Runtime.getRuntime().exec(command);
+			return true;
 		} catch (IOException e) {
-			logger.error("There was an error reading process output from: " + execPath);
-		}
-
-		return builder.toString();
-	}
-
-	public static Process launchCommand(String command) throws IOException {
-		List<String> commands = new ArrayList<>();
-		if(new OSinfo().isWindows()) {
-			commands.add("cmd.exe");
-			commands.add("/C");
-		}
-		commands.add(command);
-
-		ProcessBuilder builder = new ProcessBuilder(commands);
-		return builder.start();
-	}
-
-	/**
-	 * retrieve list of commands, write to file and run it in current OS
-	 */
-	public static Process launchBatchOrBash(String batchOrBashPath, boolean minimizedShell) {
-
-		OSinfo OS = getOsInfoLazy();
-		logger.info("Launching commands on currentOS: " + OS.getOsName() + OS.getOsArch());
-
-		Runtime runtime = Runtime.getRuntime();
-
-		try {
-			try {
-				new File(batchOrBashPath).setExecutable(true);
-
-			} catch (Exception e1) {}
-
-			// CASE WINDOWS
-			if (OS.isWindows()) {
-				String minimizedOpt = minimizedShell ? "/min " : "";
-				logger.info("Commands launched without exceptions :)");
-				return runtime.exec("cmd /c start " + minimizedOpt + "\"\" \"" + batchOrBashPath + "\"");
-
-			} else {
-
-				// TODO LINUX/MAC SHELL show on/off
-				File script = new File(batchOrBashPath).getAbsoluteFile();
-				script.setExecutable(true);
-				// no pipe towards this process: it can exit before the application, and a full pipe would block it.
-				// No command line splitting either, so folders with spaces work. The output stays in a file.
-				ProcessBuilder builder = new ProcessBuilder(script.getPath());
-				builder.redirectErrorStream(true);
-				builder.redirectOutput(new File(script.getPath() + ".out"));
-				logger.info("Starting " + script + ", output in " + script.getName() + ".out");
-
-				return builder.start();
-			}
-		} catch (Exception e) {
-			logger.error(" !!! Error launching generated commands file !!!\n\n", e);
-			return null;
+			logger.error("Error opening URL with native command: " + command + "\n\n", e);
+			return false;
 		}
 	}
 
-	public static Process launchExeAsAdmin(String exePath, String exeLaunchCommand, String... args) throws IOException, InterruptedException {
-		try {
-			new File(exePath).setExecutable(true);
-		} catch (Exception e) {
-			logger.error("Cannot set jar executable: " + exeLaunchCommand);
+	/** @return the native command opening the URL with the default application, null on an unknown OS */
+	static String nativeOpenCommand(OSinfo os, String url) {
+		if (os.isLinux()) {
+			return "xdg-open " + url;
+		} else if (os.isMac()) {
+			return "open " + url;
+		} else if (os.isWindows()) {
+			return "rundll32 url.dll,FileProtocolHandler " + url;
 		}
-
-		String params = " ";
-		if(OS_INFO_LAZY.isWindows()) {
-			if(args != null) {
-				params = " -ArgumentList ";
-				int i = 0;
-				for(String arg : args) {
-					params +=  "'"+ arg +"'" + ((i < args.length - 1) ? "," : "");
-					i++;
-				}
-			}
-			return Runtime.getRuntime().exec("powershell.exe Start-Process '" + exeLaunchCommand + "' "
-					+ params +  " -verb RunAs");
-		} else {
-			if(args != null) {
-				for(String arg : args) {
-					params +=  arg + " ";
-				}
-			}
-
-			logger.info("Executing process [pwd]");
-			execNlogProcessOutput(Runtime.getRuntime().exec("pwd"));
-			logger.info("Executing process [chmod u+x " + exeLaunchCommand + "]");
-			Process executableMaker = Runtime.getRuntime().exec("chmod u+x " + exeLaunchCommand);
-			execNlogProcessOutput(executableMaker);
-			executableMaker.waitFor();
-			return Runtime.getRuntime().exec("sudo -A " + exeLaunchCommand + params);
-		}
-	}
-
-	/**
-	 * retrieve list of commands, write to file and run it in current OS
-	 */
-	public static Process launchBatchOrBashSimple(String batchOrBashPath) {
-
-		OSinfo OS = getOsInfoLazy();
-		logger.info("Launching commands on currentOS: " + OS.getOsName() + OS.getOsArch());
-
-		Runtime runtime = Runtime.getRuntime();
-
-		try {
-			try {
-				new File(batchOrBashPath).setExecutable(true);
-
-			} catch (Exception e1) {}
-
-			// CASE WINDOWS
-			if (OS.isWindows()) {
-				logger.info("Commands launched without exceptions :)");
-				return runtime.exec(batchOrBashPath);
-
-			} else {
-
-				// TODO LINUX/MAC SHELL show on/off
-				logger.info("Executing process [pwd]");
-				execNlogProcessOutput(runtime.exec("pwd"));
-				logger.info("Executing process [chmod u+x" + batchOrBashPath + "]");
-				Process executableMaker = runtime.exec("chmod u+x " + batchOrBashPath);
-				execNlogProcessOutput(executableMaker);
-				executableMaker.waitFor();
-				logger.info("Commands launched without exceptions :)");
-
-				return runtime.exec(batchOrBashPath);
-			}
-		} catch (Exception e) {
-			logger.error(" !!! Error launching generated commands file !!!\n\n", e);
-			return null;
-		}
-	}
-
-	public static String readProcessOutput(InputStream inputStream) {
-		BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream));
-		StringBuilder builder = new StringBuilder();
-		String line = null;
-		try {
-			while ((line = reader.readLine()) != null) {
-				builder.append(line);
-				builder.append(System.getProperty("line.separator"));
-			}
-			reader.close();
-		} catch (IOException e) {
-			logger.error("Error reading process output:\n\n", e);
-		}
-
-		return builder.toString();
-	}
-
-	public static ArrayList<String> readProcessOutputLines(InputStream inputStream) {
-		BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream));
-		ArrayList<String> lines = new ArrayList<>();
-		String line = null;
-		try {
-			while ((line = reader.readLine()) != null) {
-				lines.add(line);
-			}
-			reader.close();
-		} catch (IOException e) {
-			logger.error("Error reading process output:\n\n", e);
-		}
-
-		return lines;
-	}
-
-	public static String[] execNlogProcessOutput(Process process) {
-		String output = SysUtils.readProcessOutput(process.getInputStream());
-		logger.info(output);
-
-		String errorString = SysUtils.readProcessOutput(process.getErrorStream());
-		logger.error(errorString);
-
-		return new String[] {"Process output: " + output, StringWorker.trimToEmpty(errorString)};
-	}
-
-	public static boolean cdIntoCommandLine(File directory) {
-		OSinfo OS = retrieveOS();
-
-		if(directory != null && directory.exists()) {
-			directory = (directory.isDirectory())? directory : directory.getParentFile();
-			if(OS.isWindows()) {
-				try {
-					Runtime rt = Runtime.getRuntime();
-					rt.exec("cmd.exe /c start dir /p", null, directory);
-					return true;
-				}catch(Exception e) {
-					logger.error("", e);
-					return false;
-				}
-			}else{
-				try {
-					ProcessBuilder builder = new ProcessBuilder();
-					builder.command("sh", "-c", "ls");
-					builder.directory(directory);
-					builder.start();
-
-					return true;
-				} catch (IOException e) {
-					logger.error("", e);
-					return false;
-				}
-			}
-		}
-
-		return false;
-	}
-
-
-	public static File findDirectoryInsideRoot(File parentDirectory, String directoryToFind, boolean caseSensitive) {
-
-		if(directoryToFind == null) {
-			return null;
-		}
-
-		File[] files = parentDirectory.listFiles();
-		if(files == null) {
-			return null;
-		}
-        for (File file : files) {
-            if (file.isFile()) {
-                continue;
-            }
-            if (caseSensitive && file.getName().equals(directoryToFind.trim())) {
-                return file;
-            } else if (!caseSensitive && file.getName().toLowerCase().equals(directoryToFind.trim().toLowerCase())) {
-                return file;
-            }
-
-            if(file.isDirectory()) {
-            	// a sub-folder without the target must not end the search: the next siblings are still to be visited
-            	File inside = findDirectoryInsideRoot(file, directoryToFind, caseSensitive);
-            	if(inside != null) {
-            		return inside;
-            	}
-            }
-        }
-
-        return null;
-	}
-
-	public static File findFileInsideRoot(File parentDirectory, String fileToFind, boolean caseSensitive) {
-
-		if(fileToFind == null) {
-			return null;
-		}
-
-		File[] files = parentDirectory.listFiles();
-		if(files == null) {
-			return null;
-		}
-		for (File file : files) {
-			if (caseSensitive && file.isFile() && file.getName().equals(fileToFind.trim())) {
-				return file;
-
-			} else if (!caseSensitive && file.isFile() && file.getName().toLowerCase().equals(fileToFind.trim().toLowerCase())) {
-				return file;
-
-			} else if(file.isDirectory()) {
-				// a sub-folder without the file must not end the search: the next siblings are still to be visited
-				File inside = findFileInsideRoot(file, fileToFind, caseSensitive);
-				if(inside != null) {
-					return inside;
-				}
-			}
-		}
-
 		return null;
-	}
-
-/////////////////////////////  WINDOWS ONLY  //////////////////////////////////////////
-
-	public static ArrayList<String> findWindowsProgramPath(String programName) {
-		ArrayList<String> foundList = new ArrayList<String>();
-
-		if(programName == null) {
-			return foundList;
-		}
-
-		File sw32 = new File(winPath32, programName);
-		File sw64 = new File(winPath64, programName);
-
-		if(sw64.exists()) {
-			foundList.add(sw64.getAbsolutePath());
-		}
-		if(sw32.exists()) {
-			foundList.add(sw32.getAbsolutePath());
-		}
-
-		return foundList;
-	}
-
-	public static List<String> findWindowsProgramPathByNamePart(String programNamePart) {
-		ArrayList<String> foundList = new ArrayList<String>();
-
-		if(programNamePart == null) {
-			return foundList;
-		}
-
-		File[] sw32 = new File(winPath32).listFiles(new FilenameFilter() {
-			@Override
-			public boolean accept(File dir, String name) {
-				return name.toLowerCase().contains(programNamePart);
-			}
-		});
-
-		File[] sw64 = new File(winPath64).listFiles(new FilenameFilter() {
-			@Override
-			public boolean accept(File dir, String name) {
-				return name.toLowerCase().contains(programNamePart.toLowerCase());
-			}
-		});
-
-		for(File dir : sw64) {
-			foundList.add(dir.getAbsolutePath());
-		}
-		for(File dir : sw32) {
-			foundList.add(dir.getAbsolutePath());
-		}
-
-		return foundList;
-	}
-
-	public static String getClassPathFromAllJarsFoundInRoot(String root, boolean isRootCurrentDir) {
-		String classPath = "";
-		String separator = getOsInfoLazy().isWindows() ? ";" : ":";
-
-		for (File found : FileNameSearchAdvanced.findOnlyFilesByMatch(
-				new File(root), ".jar", false, true, false, false, Long.MAX_VALUE)) {
-			classPath += found + separator;
-		}
-
-		classPath = StringWorker.removeLastChar(classPath);
-
-		String relativePrefix = isRootCurrentDir ? "./" : "";
-
-		if(getOsInfoLazy().isWindows())
-			return "\"" + relativePrefix + classPath + "\"";
-		else
-			return ("/") + relativePrefix + classPath + "/";
-	}
-
-	public static ArrayList<String> getAllDirsWithJavaExeInside(String root, String fileToFind) {
-		ArrayList<String> stringRetrievedPaths = new ArrayList<String>();
-
-		File currentRootDir = new File(root);
-		currentRootDir.list(new FilenameFilter() {
-
-			@Override
-			public boolean accept(File dir, String name) {
-				File currentFile = new File(dir.getPath() + File.separator + name);
-				if(findFileInsideRoot(currentFile, fileToFind, true) != null) {
-					stringRetrievedPaths.add(currentFile.getAbsolutePath());
-				}
-				return false;
-			}
-		});
-
-		return stringRetrievedPaths;
-	}
-
-	public static ArrayList<String> getAllJavaWinVersionFromRoot(String root) {
-		ArrayList<String> stringRetrievedPaths = new ArrayList<String>();
-
-		File currentRootDir = new File(root);
-		currentRootDir.list(new FilenameFilter() {
-
-			@Override
-			public boolean accept(File dir, String name) {
-
-				if(!(name.toLowerCase().indexOf("jdk")<0) || !(name.toLowerCase().indexOf("jre")<0)) {
-					if (dir.isDirectory()) {
-						String currentPath = dir.getPath() + File.separator + name;
-						File binFolder = new File(currentPath+"/bin");
-						File exeJvm = new File(binFolder.getAbsolutePath() + File.separator + winJavaExecutable);
-						// if name contains (case insensitive) jdk or jre then it's a java install directory
-						if (exeJvm.exists()) {
-							stringRetrievedPaths.add(currentPath);
-							return true;
-						}
-					}
-				}
-				return false;
-			}
-		}); // END FILE FILTER
-
-		return stringRetrievedPaths;
-	}
-
-
-////////////////////////////////  MAC-OS ONLY  /////////////////////////////////////////////////
-
-	public static ArrayList<String> getMacOsJavaVersions() {
-		ArrayList<String> stringRetrievedPaths = new ArrayList<String>();
-
-		// TODO implement MAcOs java version
-
-		return stringRetrievedPaths;
-	}
-
-	public static OSinfo getOsInfoLazy() {
-		return (OS_INFO_LAZY!=null)? OS_INFO_LAZY : retrieveOS();
 	}
 
 	public enum Browser {
@@ -1001,12 +372,12 @@ public class SysUtils {
 		IE("Internet Explorer", "start iexplore ", "iexplore ", "open -a iexplore "),
 		OPERA("Opera", "start opera ", "opera ", "open -a opera ");
 
-		public static Browser[] defaultBrowserOrder = new Browser[] {Browser.CHROME, Browser.FIREFOX, Browser.IE};
+		public static final Browser[] defaultBrowserOrder = new Browser[] {Browser.CHROME, Browser.FIREFOX, Browser.IE};
 
-		public String browserName;
-		public String winProgamName;
-		public String bashProgamName;
-		public String macProgamName;
+		public final String browserName;
+		public final String winProgamName;
+		public final String bashProgamName;
+		public final String macProgamName;
 
 		private Browser(String browserName, String winOsSwName, String bashOsSwName, String macProgamName) {
 			this.browserName = browserName;
@@ -1016,45 +387,240 @@ public class SysUtils {
 		}
 
 		public String getOsLaunchSwName() {
+			return launchName(OS_INFO_LAZY);
+		}
 
-			if(OS_INFO_LAZY.isWindows()) {
-				return this.winProgamName;
-
-			} else if(OS_INFO_LAZY.isMac()) {
-				return this.macProgamName;
-
-			} else {
-				return this.bashProgamName;
-			}
+		String launchName(OSinfo os) {
+			return os.isWindows() ? winProgamName : os.isMac() ? macProgamName : bashProgamName;
 		}
 	}
 
-	/**
-	 * Get registry add command by path, key, and value
-	 *
-	 * [REG ADD "HKEY_CLASSES_ROOT\*\shell\Open_with_ScreepT\command" /t REG_SZ /d "\"C:\Users\xx\Desktop\SCREEPT_LATEST_V1\ScreepT.exe\" \"^%1\"" /f]
-	 */
+	// ------------------------------------------------------------------------------------ processes
+
+	public static Process launchCommand(String command) throws IOException {
+		return new ProcessBuilder(shellCommand(OS_INFO_LAZY, command)).start();
+	}
+
+	static List<String> shellCommand(OSinfo os, String command) {
+		List<String> commands = new ArrayList<>();
+		if (os.isWindows()) {
+			commands.add("cmd.exe");
+			commands.add("/C");
+		}
+		commands.add(command);
+		return commands;
+	}
+
+	/** Runs a .bat (in its own console window, minimized if asked) or a shell script (output in "script.out"); null if it cannot start */
+	public static Process launchBatchOrBash(String batchOrBashPath, boolean minimizedShell) {
+		logger.info("Launching " + batchOrBashPath + " on " + OS_INFO_LAZY.getOsName() + " " + OS_INFO_LAZY.getOsArch());
+		File script = new File(batchOrBashPath).getAbsoluteFile();
+		script.setExecutable(true);
+		try {
+			if (OS_INFO_LAZY.isWindows()) {
+				return Runtime.getRuntime().exec(windowsStartCommand(batchOrBashPath, minimizedShell));
+			}
+			// no pipe towards this process: it can exit before the application, and a full pipe would block it.
+			// No command line splitting either, so folders with spaces work. The output stays in a file.
+			ProcessBuilder builder = new ProcessBuilder(script.getPath());
+			builder.redirectErrorStream(true);
+			builder.redirectOutput(new File(script.getPath() + ".out"));
+			logger.info("Starting " + script + ", output in " + script.getName() + ".out");
+			return builder.start();
+		} catch (Exception e) {
+			logger.error(" !!! Error launching generated commands file !!!\n\n", e);
+			return null;
+		}
+	}
+
+	static String windowsStartCommand(String batchPath, boolean minimized) {
+		return "cmd /c start " + (minimized ? "/min " : "") + "\"\" \"" + batchPath + "\"";
+	}
+
+	/** Starts the executable with administrator rights: UAC prompt on Windows, "sudo -A" elsewhere */
+	public static Process launchExeAsAdmin(String exePath, String exeLaunchCommand, String... args) throws IOException, InterruptedException {
+		new File(exePath).setExecutable(true);
+		return Runtime.getRuntime().exec(adminCommand(OS_INFO_LAZY, exeLaunchCommand, args));
+	}
+
+	static String adminCommand(OSinfo os, String exeLaunchCommand, String... args) {
+		StringBuilder params = new StringBuilder();
+		if (os.isWindows()) {
+			if (args != null) {
+				params.append(" -ArgumentList ");
+				for (int i = 0; i < args.length; i++) {
+					params.append(i > 0 ? "," : "").append('\'').append(args[i]).append('\'');
+				}
+			}
+			return "powershell.exe Start-Process '" + exeLaunchCommand + "' " + params + " -verb RunAs";
+		}
+		if (args != null) {
+			for (String arg : args) {
+				params.append(' ').append(arg);
+			}
+		}
+		return "sudo -A " + exeLaunchCommand + params;
+	}
+
+	/** Runs the script directly (no console window of its own); null if it cannot start */
+	public static Process launchBatchOrBashSimple(String batchOrBashPath) {
+		logger.info("Launching " + batchOrBashPath + " on " + OS_INFO_LAZY.getOsName() + " " + OS_INFO_LAZY.getOsArch());
+		new File(batchOrBashPath).setExecutable(true);
+		try {
+			return Runtime.getRuntime().exec(batchOrBashPath);
+		} catch (Exception e) {
+			logger.error(" !!! Error launching generated commands file !!!\n\n", e);
+			return null;
+		}
+	}
+
+	/** Whole text of the stream, every line ended by the system line separator; closes the stream */
+	public static String readProcessOutput(InputStream inputStream) {
+		StringBuilder builder = new StringBuilder();
+		try (BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream))) {
+			String line;
+			while ((line = reader.readLine()) != null) {
+				builder.append(line).append(System.lineSeparator());
+			}
+		} catch (IOException e) {
+			logger.error("Error reading process output:\n\n", e);
+		}
+		return builder.toString();
+	}
+
+	/** @return {"Process output: " + standard output, trimmed error output} */
+	public static String[] execNlogProcessOutput(Process process) {
+		String output = readProcessOutput(process.getInputStream());
+		logger.info(output);
+		String errorString = StringWorker.trimToEmpty(readProcessOutput(process.getErrorStream()));
+		if (!errorString.isEmpty()) {
+			logger.error(errorString);
+		}
+		return new String[] {"Process output: " + output, errorString};
+	}
+
+	/** Opens a console in the directory (or in the folder of the file); false if it does not exist or the console cannot start */
+	public static boolean cdIntoCommandLine(File directory) {
+		if (directory == null || !directory.exists()) {
+			return false;
+		}
+		File folder = directory.isDirectory() ? directory : directory.getParentFile();
+		try {
+			if (retrieveOS().isWindows()) {
+				Runtime.getRuntime().exec("cmd.exe /c start dir /p", null, folder);
+			} else {
+				new ProcessBuilder("sh", "-c", "ls").directory(folder).start();
+			}
+			return true;
+		} catch (IOException e) {
+			logger.error("", e);
+			return false;
+		}
+	}
+
+	// ------------------------------------------------------------------------------------ files
+
+	/** First file (not folder) with that name in the tree, depth first; the name is trimmed. Null if none */
+	public static File findFileInsideRoot(File parentDirectory, String fileToFind, boolean caseSensitive) {
+		if (fileToFind == null) {
+			return null;
+		}
+		File[] files = parentDirectory.listFiles();
+		if (files == null) {
+			return null;
+		}
+		String wanted = fileToFind.trim();
+		for (File file : files) {
+			if (file.isFile()) {
+				if (caseSensitive ? file.getName().equals(wanted) : file.getName().equalsIgnoreCase(wanted)) {
+					return file;
+				}
+			} else {
+				// a sub-folder without the file must not end the search: the next siblings are still to be visited
+				File inside = findFileInsideRoot(file, fileToFind, caseSensitive);
+				if (inside != null) {
+					return inside;
+				}
+			}
+		}
+		return null;
+	}
+
+	/** The folders "C:/Program Files/programName" and "C:/Program Files (x86)/programName" that exist, 64 bit first */
+	public static ArrayList<String> findWindowsProgramPath(String programName) {
+		ArrayList<String> foundList = new ArrayList<String>();
+		if (programName == null) {
+			return foundList;
+		}
+		for (String root : new String[] {winPath64, winPath32}) {
+			File program = new File(root, programName);
+			if (program.exists()) {
+				foundList.add(program.getAbsolutePath());
+			}
+		}
+		return foundList;
+	}
+
+	/** The entries of the program folders (64 bit first) whose name contains the text, ignoring case */
+	public static List<String> findWindowsProgramPathByNamePart(String programNamePart) {
+		return childrenContaining(programNamePart, new File(winPath64), new File(winPath32));
+	}
+
+	static List<String> childrenContaining(String namePart, File... roots) {
+		List<String> found = new ArrayList<String>();
+		if (namePart == null) {
+			return found;
+		}
+		String part = namePart.toLowerCase(Locale.ROOT);
+		for (File root : roots) {
+			File[] children = root.listFiles((dir, name) -> name.toLowerCase(Locale.ROOT).contains(part));
+			for (File child : children == null ? new File[0] : children) {
+				found.add(child.getAbsolutePath());
+			}
+		}
+		return found;
+	}
+
+	/** The entries of root having a file named fileToFind (case sensitive) somewhere inside */
+	public static ArrayList<String> getAllDirsWithJavaExeInside(String root, String fileToFind) {
+		ArrayList<String> found = new ArrayList<String>();
+		File[] children = new File(root).listFiles();
+		for (File child : children == null ? new File[0] : children) {
+			if (findFileInsideRoot(child, fileToFind, true) != null) {
+				found.add(child.getAbsolutePath());
+			}
+		}
+		return found;
+	}
+
+	/** The folders of root whose name contains jdk or jre (any case) and that have bin/java.exe */
+	public static ArrayList<String> getAllJavaWinVersionFromRoot(String root) {
+		ArrayList<String> found = new ArrayList<String>();
+		FilenameFilter javaFolder = (dir, name) -> {
+			String lower = name.toLowerCase(Locale.ROOT);
+			return (lower.contains("jdk") || lower.contains("jre")) && new File(dir, name + "/bin/" + winJavaExecutable).isFile();
+		};
+		String[] names = new File(root).list(javaFolder);
+		for (String name : names == null ? new String[0] : names) {
+			found.add(root + File.separator + name);
+		}
+		return found;
+	}
+
+	// ------------------------------------------------------------------------------------ registry commands (Windows)
+
+	/** [REG ADD "HKEY_CLASSES_ROOT\*\shell\Open_with_ScreepT" /v "icon" /t REG_SZ /d "C:\...\ScreepT.exe" /f] */
 	public static String getRegistryAddString(String path, String key, String val) {
-		return "REG ADD \""+path+"\" /v \""+key+"\" /t REG_SZ /d \""+val+"\" /f";
+		return "REG ADD \"" + path + "\" /v \"" + key + "\" /t REG_SZ /d \"" + val + "\" /f";
 	}
 
-	/**
-	 * Get registry add command by path, val, and parameter
-	 *
-	 * [REG ADD "HKEY_CLASSES_ROOT\*\shell\Open_with_ScreepT\command" /t REG_SZ /d "\"C:\Users\xx\Desktop\SCREEPT_LATEST_V1\ScreepT.exe\" \"^%1\"" /f]
-	 */
+	/** [REG ADD "HKEY_CLASSES_ROOT\*\shell\Open_with_ScreepT\command" /t REG_SZ /d "\"C:\...\ScreepT.exe\" \"%1\"" /f] */
 	public static String getRegistryAddStringVal(String path, String val, String param) {
-		return "REG ADD \""+path+"\" /t REG_SZ /d \"\\\""+val+"\\\" \\\"" + param + "\\\"\" /f";
+		return "REG ADD \"" + path + "\" /t REG_SZ /d \"\\\"" + val + "\\\" \\\"" + param + "\\\"\" /f";
 	}
 
-	/**
-	 * Get registry remove command by key
-	 * @param path
-	 * @return
-	 */
+	/** [REG DELETE "path" /f] */
 	public static String getPathRemoveString(String path) {
-		return "REG DELETE \""+path+"\" /f";
+		return "REG DELETE \"" + path + "\" /f";
 	}
-
 }
-

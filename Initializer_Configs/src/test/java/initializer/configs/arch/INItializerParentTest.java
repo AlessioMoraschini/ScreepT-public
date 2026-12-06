@@ -367,4 +367,54 @@ public class INItializerParentTest {
 		TestInit init = new TestInit(new File(tmp.getRoot(), "does not exist.ini").getPath());
 		assertNull(init.getIniFile());
 	}
+
+	@Test
+	public void aValueThatCannotBeStoredIsReportedAsNotWritten() throws IOException {
+		TestInit init = new TestInit(ini.getPath());
+		assertTrue(ini.setReadOnly());
+		try {
+			assertFalse(init.writeSingleValue("SEC", "text", "x"));
+			assertFalse(init.writeSingleValue("SEC", "int", 1));
+			assertFalse(init.writeSingleValue("SEC", "float", 1f));
+			assertFalse(init.writeSingleValue("SEC", "bool", false));
+			init.store(); // logged, not thrown
+		} finally {
+			assertTrue(ini.setWritable(true));
+		}
+	}
+
+	@Test
+	public void constructorWithoutWiniOnAMissingFileLeavesTheIniUnset() {
+		TestWini init = new TestWini(null, new File(tmp.getRoot(), "missing.ini").getPath());
+		assertNull(init.getIniFile());
+		assertNull(init.getIniReadFile());
+	}
+
+	@Test
+	public void anInvalidSeparatorGivesTheDefaultList() {
+		Vector<FileNamed> def = new Vector<FileNamed>();
+		assertSame(def, INItializerParent.getFileNamedListFromString("a[b", "[", def));
+	}
+
+	@Test
+	public void safeFileIsTheConfiguredOneOnlyWhenItIsAFile() throws IOException {
+		TestInit init = new TestInit(ini.getPath());
+		File existing = tmp.newFile("real.txt");
+		init.getIniReadFile().put("SEC", "file", existing.getPath());
+		init.getIniReadFile().put("SEC", "folder", tmp.getRoot().getPath());
+		assertEquals(existing, init.getSafeFileConf("SEC", "file", "def.txt"));
+		assertEquals(new File("def.txt"), init.getSafeFileConf("SEC", "folder", "def.txt"));
+		assertEquals(new File("def.txt"), init.getSafeFileConf("SEC", "absent", "def.txt"));
+	}
+
+	@Test
+	public void settersReplaceTheIniObjects() throws IOException {
+		TestInit init = new TestInit(ini.getPath());
+		Wini other = new Wini(ini);
+		init.setIniFile(other);
+		init.setIniReadFile(other);
+		assertSame(other, init.getIniFile());
+		assertSame(other, init.getIniReadFile());
+		assertNotNull("fields of the concrete class only", init.toStringa());
+	}
 }

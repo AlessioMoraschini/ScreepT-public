@@ -17,116 +17,78 @@
  * and limitations under the License.
  */
 package various.common.light.files.watcher;
+
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.List;
 
+/** Files changed, created and deleted, as seen by a {@link FileChangeMonitor}; files are compared by canonical path */
 public class ChangeDTO {
 
-	public ArrayList<File> changedFiles;
-	public ArrayList<File> addedFiles;
-	public ArrayList<File> removedFiles;
-	
-	public ChangeDTO(){
-		changedFiles = new ArrayList<File>();
-		addedFiles = new ArrayList<File>();
-		removedFiles = new ArrayList<File>();
-	}
+	public ArrayList<File> changedFiles = new ArrayList<File>();
+	public ArrayList<File> addedFiles = new ArrayList<File>();
+	public ArrayList<File> removedFiles = new ArrayList<File>();
 
 	@Override
 	public String toString() {
-		return "ChangeDTO [changedFiles=" + str(changedFiles) + ", addedFiles=" + str(addedFiles) + ", removedFiles=" + str(removedFiles) + "]";
+		return "ChangeDTO [changedFiles=" + changedFiles + ", addedFiles=" + addedFiles + ", removedFiles=" + removedFiles + "]";
 	}
-	
-	private String str(ArrayList<File> list) {
-		StringBuilder sb = new StringBuilder();
-		for(File curr : list) {
-			sb.append(curr.getAbsolutePath());
-		}
-		
-		return sb.toString();
+
+	/** Adds the changes of the other object that are not here yet */
+	public void update(ChangeDTO changeDto) {
+		addAllAbsent(changedFiles, changeDto.changedFiles);
+		addAllAbsent(removedFiles, changeDto.removedFiles);
+		addAllAbsent(addedFiles, changeDto.addedFiles);
 	}
-	
-	/**
-	 * Updates current obj with given change DTO (existing changes will be skipped to avoid duplicates)
-	 * 
-	 * @param changeDto
-	 */
-	public void update(ChangeDTO changeDto){
-		for(File changed : changeDto.changedFiles) {
-			if(!changedFiles.contains(changed)) {
-				changedFiles.add(changed);
-			}
-		}
-		for(File removed : changeDto.removedFiles) {
-			if(!removedFiles.contains(removed)) {
-				removedFiles.add(removed);
-			}
-		}
-		for(File created : changeDto.addedFiles) {
-			if(!addedFiles.contains(created)) {
-				addedFiles.add(created);
+
+	private static void addAllAbsent(List<File> target, List<File> source) {
+		for (File file : source) {
+			if (!target.contains(file)) {
+				target.add(file);
 			}
 		}
 	}
-	
+
 	public File findChangedFile(File target) throws IOException {
-		for(File iterator : changedFiles) {
-			if(iterator.getCanonicalFile().equals(target)) {
-				return iterator;
-			}
-		}
-		
-		return null;
+		return find(changedFiles, target);
 	}
-	
+
 	public File findAddeddFile(File target) throws IOException {
-		for(File iterator : addedFiles) {
-			if(iterator.getCanonicalFile().equals(target)) {
-				return iterator;
-			}
-		}
-		
-		return null;
+		return find(addedFiles, target);
 	}
 
 	public File findRemovedFile(File target) throws IOException {
-		for(File iterator : removedFiles) {
-			if(iterator.getCanonicalFile().equals(target)) {
-				return iterator;
+		return find(removedFiles, target);
+	}
+
+	public boolean isChanged(File target) throws IOException {
+		return find(changedFiles, target) != null;
+	}
+
+	public boolean isAdded(File target) throws IOException {
+		return find(addedFiles, target) != null;
+	}
+
+	public boolean isRemoved(File target) throws IOException {
+		return find(removedFiles, target) != null;
+	}
+
+	public boolean isAnyChangeType(File target) throws IOException {
+		return isAdded(target) || isRemoved(target) || isChanged(target);
+	}
+
+	/** The element of the list that is the same file as the target (null if none, or if the target is null) */
+	private static File find(List<File> files, File target) throws IOException {
+		if (target == null) {
+			return null;
+		}
+		File wanted = target.getCanonicalFile();
+		for (File file : files) {
+			if (file.getCanonicalFile().equals(wanted)) {
+				return file;
 			}
 		}
-		
 		return null;
 	}
-	
-	public boolean isChanged(File target) throws IOException {
-		for(File iterator : changedFiles) {
-			if(iterator.getCanonicalFile().equals(target)) {
-				return true;
-			}
-		}
-		return false;
-	}
-	public boolean isAdded(File target) throws IOException {
-		for(File iterator : addedFiles) {
-			if(iterator.getCanonicalFile().equals(target)) {
-				return true;
-			}
-		}
-		return false;
-	}
-	public boolean isRemoved(File target) throws IOException {
-		for(File iterator : removedFiles) {
-			if(iterator.getCanonicalFile().equals(target)) {
-				return true;
-			}
-		}
-		return false;
-	}
-	public boolean isAnyChangeType(File target) throws IOException {
-		
-		return (isAdded(target) || isRemoved(target) || isChanged(target));
-	}
-	
 }

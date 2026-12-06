@@ -1,3 +1,21 @@
+/**
+ *
+ * =========================================================================================
+ *  Copyright (C) 2019-2020
+ *
+ *  AM-Design-Development - (Alessio Moraschini)
+ * =========================================================================================
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file
+ * except in compliance with the License. You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under the
+ * License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+ * either express or implied. See the License for the specific language governing permissions
+ * and limitations under the License.
+ */
 package os.commons.utils.linux;
 
 import java.io.File;
@@ -7,8 +25,6 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import various.common.light.utility.log.SafeLogger;
 
@@ -72,41 +88,5 @@ public class LinuxFindJvmVersions {
 			}
 		}
 		return homes;
-	}
-
-	public static String extractDirectory(String line) {
-		if (line == null || "".equals(line.trim())) {
-			return null;
-		}
-
-		// [/\\\\] matches all slashes and backslashes - \\s is equivalent to escaped spaces
-		Matcher matcher = Pattern.compile("\\s.*[/\\\\](.*[/\\\\].*[a-z]?)\\s").matcher(line);
-		StringBuilder builder = new StringBuilder();
-
-		while (matcher.find()) {
-			builder.append(matcher.group());
-		}
-
-		String[] parts = builder.toString().split("\\s");
-
-		for (String part : parts) {
-			if (part.contains("/")) {
-				File thisPartFile = new File(part);
-				// matches all characters followed by a number followed by another character
-				while (thisPartFile != null && !thisPartFile.getName().matches(".*\\d.*")) {
-					thisPartFile = thisPartFile.getParentFile();
-				}
-
-				return thisPartFile != null ? thisPartFile.getAbsolutePath() : null;
-			}
-		}
-
-		return null;
-	}
-	
-	public static String extractVersion(String folderName) {
-		// Removes every slash, every character, : 
-		// Then removes 64 or 32 (used for bit instead of version) and the separator character (-)
-		return folderName.replaceAll("[a-zA-Z/\\\\:]", "").replaceAll("-|64|32", "");
 	}
 }

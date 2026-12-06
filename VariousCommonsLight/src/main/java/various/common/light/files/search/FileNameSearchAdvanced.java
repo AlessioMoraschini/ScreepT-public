@@ -17,14 +17,27 @@
  * and limitations under the License.
  */
 package various.common.light.files.search;
+
 import java.io.File;
 import java.io.FileFilter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import various.common.light.files.om.FileSearchDTO;
 import various.common.light.utility.string.StringWorker;
 
+/**
+ * Search of files and folders by name in a folder tree. A name matches when it contains the text (or equals it, with exactMatch),
+ * or, in wildcard mode, when it matches the * ? pattern. Two ways to walk the tree:
+ * <ul>
+ * <li>recursiveDeep: every level is searched; the search stops once more than stopAfterNResults entries are found
+ * (checked after each sub folder)</li>
+ * <li>not recursiveDeep: the matches of the first level that has any, depth first (the root, then the first sub folder
+ * tree with a match...)</li>
+ * </ul>
+ * Folders that cannot be read are skipped.
+ */
 public class FileNameSearchAdvanced {
 
 	public enum SearchType {
@@ -32,281 +45,109 @@ public class FileNameSearchAdvanced {
 		FOLDERS_ONLY,
 		ALL;
 	}
-	
-	public static List<File> findByMatch(FileSearchDTO dto){
+
+	public static List<File> findByMatch(FileSearchDTO dto) {
 		return findByMatch(dto, Long.MAX_VALUE);
 	}
-	public static List<File> findByMatch(FileSearchDTO dto, long stopAfterNResults){
-		return findByMatch(
-				dto.root,
-				dto.matchNamePart,
-				dto.exactMatch,
-				dto.filter, 
-				dto.recursiveDeep,
-				dto.ignoreCase,
-				dto.wildCardMode,
-				stopAfterNResults);
+
+	public static List<File> findByMatch(FileSearchDTO dto, long stopAfterNResults) {
+		return findByMatch(dto.root, dto.matchNamePart, dto.exactMatch, dto.filter, dto.recursiveDeep, dto.ignoreCase, dto.wildCardMode, stopAfterNResults);
 	}
-	
-	/**
-	 * Find first match only for every folder level, if not found proceed with son directories
-	 * @param root
-	 * @param matchNamePart
-	 * @return
-	 */
-	public static List<File> findByMatch(
-			File root,
-			String matchNamePart,
-			boolean exactMatch, 
-			SearchType filter, 
-			boolean recursiveDeep,
-			boolean ignoreCase,
-			boolean wildcardMode) {
+
+	public static List<File> findByMatch(File root, String matchNamePart, boolean exactMatch, SearchType filter, boolean recursiveDeep,
+			boolean ignoreCase, boolean wildcardMode) {
 		return findByMatch(root, matchNamePart, exactMatch, filter, recursiveDeep, ignoreCase, wildcardMode, Long.MAX_VALUE);
 	}
-	
-	/**
-	 * Find first match only for every folder level, if not found proceed with son directories
-	 * @param root
-	 * @param matchNamePart
-	 * @return
-	 */
-	public static List<File> findByMatch(
-			File root,
-			String matchNamePart,
-			boolean exactMatch, 
-			SearchType filter, 
-			boolean recursiveDeep,
-			boolean ignoreCase,
-			boolean wildcardMode,
-			long stopAfterNResults) {
-		
-		ArrayList<File> foundFolderMatches = new ArrayList<File>();
-		
-		if(root == null || !root.exists() || !root.isDirectory()) {
-			return foundFolderMatches;
+
+	/** @param filter null = {@link SearchType#ALL} */
+	public static List<File> findByMatch(File root, String matchNamePart, boolean exactMatch, SearchType filter, boolean recursiveDeep,
+			boolean ignoreCase, boolean wildcardMode, long stopAfterNResults) {
+		SearchType type = filter == null ? SearchType.ALL : filter;
+		return find(root, new Query(matchNamePart, exactMatch, ignoreCase, wildcardMode, type), recursiveDeep, stopAfterNResults);
+	}
+
+	/** Files and folders: see the class description */
+	public static List<File> findAllByMatch(File root, String matchNamePart, boolean exactMatch, boolean recursiveDeep, boolean ignoreCase,
+			boolean wildcardMode, long stopAfterNResults) {
+		return findByMatch(root, matchNamePart, exactMatch, SearchType.ALL, recursiveDeep, ignoreCase, wildcardMode, stopAfterNResults);
+	}
+
+	/** Files only: see the class description */
+	public static List<File> findOnlyFilesByMatch(File root, String matchNamePart, boolean exactMatch, boolean recursiveDeep, boolean ignoreCase,
+			boolean wildcardMode, long stopAfterNResults) {
+		return findByMatch(root, matchNamePart, exactMatch, SearchType.FILE_ONLY, recursiveDeep, ignoreCase, wildcardMode, stopAfterNResults);
+	}
+
+	/** Folders only: see the class description */
+	public static List<File> findOnlyFoldersByMatch(File root, String matchNamePart, boolean exactMatch, boolean recursiveDeep, boolean ignoreCase,
+			boolean wildcardMode, long stopAfterNResults) {
+		return findByMatch(root, matchNamePart, exactMatch, SearchType.FOLDERS_ONLY, recursiveDeep, ignoreCase, wildcardMode, stopAfterNResults);
+	}
+
+	private static List<File> find(File root, Query query, boolean recursiveDeep, long stopAfterNResults) {
+		List<File> found = new ArrayList<File>();
+		if (root == null || !root.isDirectory() || query.text == null) {
+			return found;
 		}
-		
-		if(SearchType.FILE_ONLY.equals(filter)) {
-			return findOnlyFilesByMatch(root, matchNamePart, exactMatch, recursiveDeep, ignoreCase, wildcardMode, stopAfterNResults);
-		
-		} else if (SearchType.FOLDERS_ONLY.equals(filter)) {
-			return findOnlyFoldersByMatch(root, matchNamePart, exactMatch, recursiveDeep, ignoreCase, wildcardMode, stopAfterNResults);
-			
-		} else {
-			return findAllByMatch(root, matchNamePart, exactMatch, recursiveDeep, ignoreCase, wildcardMode, stopAfterNResults);
-			
+		File[] entries = root.listFiles();
+		if (entries == null) {
+			return found; // not readable
+		}
+		for (File entry : entries) {
+			if (query.accepts(entry)) {
+				found.add(entry);
+			}
+		}
+		if (!recursiveDeep && !found.isEmpty()) {
+			return found;
+		}
+		for (File folder : entries) {
+			if (!folder.isDirectory()) {
+				continue;
+			}
+			List<File> inside = find(folder, query, recursiveDeep, stopAfterNResults);
+			found.addAll(inside);
+			if (recursiveDeep ? exceeds(found, stopAfterNResults) : !inside.isEmpty()) {
+				return found;
+			}
+		}
+		return found;
+	}
+
+	private static boolean exceeds(List<?> files, long maxSize) {
+		return maxSize >= 0 && files.size() > maxSize;
+	}
+
+	/** What a name must be like */
+	private static final class Query {
+		final String text;
+		final boolean exactMatch;
+		final boolean ignoreCase;
+		final boolean wildcardMode;
+		final SearchType type;
+
+		Query(String text, boolean exactMatch, boolean ignoreCase, boolean wildcardMode, SearchType type) {
+			this.text = text == null ? null : ignoreCase ? text.toUpperCase(Locale.ROOT) : text;
+			this.exactMatch = exactMatch;
+			this.ignoreCase = ignoreCase;
+			this.wildcardMode = wildcardMode;
+			this.type = type;
+		}
+
+		boolean accepts(File entry) {
+			if (type == SearchType.FILE_ONLY && !entry.isFile() || type == SearchType.FOLDERS_ONLY && !entry.isDirectory()) {
+				return false;
+			}
+			String name = ignoreCase ? entry.getName().toUpperCase(Locale.ROOT) : entry.getName();
+			return (wildcardMode && StringWorker.checkWildcardMatch(name, text, false)) || (exactMatch ? name.equals(text) : name.contains(text));
 		}
 	}
 
-	/**
-	 * Search for all files and folders only in given root directory: matching files/folders with name containing matchNamePart.
-	 * If recursiveDeep is true, then all subdirectories of root will be scanned too unless a result is already found. 
-	 * If false then search will continue until a result is found
-	 */
-	public static List<File> findAllByMatch(
-			File root,
-			String matchNamePart,
-			boolean exactMatch,
-			boolean recursiveDeep,
-			boolean ignoreCase,
-			boolean wildcardMode,
-			long stopAfterNResults) {
-		
-		ArrayList<File> foundMatches = new ArrayList<File>();
-		
-		if(root == null || !root.exists() || !root.isDirectory()) {
-			return foundMatches;
-		}
-		
-		File[] currentLevelFiles = root.listFiles();
-		boolean somethingFound = false;
-		
-		for(File found : currentLevelFiles) {
-			
-			String foundName = ignoreCase ? found.getName().toUpperCase() : found.getName();
-			String matchNameP = ignoreCase ? matchNamePart.toUpperCase() : matchNamePart;
-			
-			// Search for match in current level
-			if ((wildcardMode && StringWorker.checkWildcardMatch(foundName, matchNameP, false)) ||
-					(exactMatch && foundName.equals(matchNameP)) || 
-					(!exactMatch && foundName.contains(matchNameP))) {
-				
-				foundMatches.add(found);
-				somethingFound = true;
-			}
-		}
-		
-		if(!recursiveDeep) {
-			if (!somethingFound) {
-				for (File folder : currentLevelFiles) {
-					if (folder.isDirectory()) {
-						List<File> subFolderFounds = findAllByMatch(folder, matchNamePart, exactMatch, recursiveDeep, ignoreCase, wildcardMode, stopAfterNResults);
-						foundMatches.addAll(subFolderFounds);
-						if(!subFolderFounds.isEmpty()) {
-							return foundMatches;
-						}
-					}
-				} 
-			} else {
-				return foundMatches;
-			}
-			
-		} else {
-			for (File folder : currentLevelFiles) {
-				if (folder.isDirectory()) {
-					foundMatches.addAll(findAllByMatch(folder, matchNamePart, exactMatch, recursiveDeep, ignoreCase, wildcardMode, stopAfterNResults));
-				
-					if(sizeExceedLimit(foundMatches, stopAfterNResults))
-						return foundMatches;
-				}
-			} 
-		}
-		
-		return foundMatches;
-	}
-	
-	private static boolean sizeExceedLimit(List<?> files, long maxSize) {
-		return files != null && (maxSize >= 0 &&  files.size() > maxSize);
-	}
-	
-	/**
-	 * Search for all files only in given root directory: matching files with name containing matchNamePart.
-	 * If recursiveDeep is true, then all subdirectories of root will be scanned too unless a result is already found. 
-	 * If false then search will continue until a result is found
-	 */
-	public static List<File> findOnlyFilesByMatch(
-			File root,
-			String matchNamePart,
-			boolean exactMatch,
-			boolean recursiveDeep,
-			boolean ignoreCase,
-			boolean wildcardMode,
-			long stopAfterNResults) {
-		
-		ArrayList<File> foundMatches = new ArrayList<File>();
-		
-		if(root == null || !root.exists() || !root.isDirectory()) {
-			return foundMatches;
-		}
-		
-		File[] currentLevelFiles = root.listFiles();
-		boolean somethingFound = false;
-		
-		for(File found : currentLevelFiles) {
-			
-			String foundName = ignoreCase ? found.getName().toUpperCase() : found.getName();
-			String matchNameP = ignoreCase ? matchNamePart.toUpperCase() : matchNamePart;
-			
-			// Search for match in current level
-			if (found.isFile() && (
-					(wildcardMode && StringWorker.checkWildcardMatch(foundName, matchNameP, false)) ||
-					(exactMatch && foundName.equals(matchNameP)) ||
-					(!exactMatch && foundName.contains(matchNameP)))) {
-				
-				foundMatches.add(found);
-				somethingFound = true;
-				
-			}
-		}
-		
-		if(!recursiveDeep) {
-			if (!somethingFound) {
-				for (File folder : currentLevelFiles) {
-					if (folder.isDirectory()) {
-						List<File> subFilesFounds = findOnlyFilesByMatch(folder, matchNamePart, exactMatch, recursiveDeep, ignoreCase, wildcardMode, stopAfterNResults);
-						foundMatches.addAll(subFilesFounds);
-						if(!subFilesFounds.isEmpty()) {
-							return foundMatches;
-						}
-					}
-				} 
-			} else {
-				return foundMatches;
-			}
-			
-		} else {
-			for (File folder : currentLevelFiles) {
-				if (folder.isDirectory()) {
-					foundMatches.addAll(findOnlyFilesByMatch(folder, matchNamePart, exactMatch, recursiveDeep, ignoreCase, wildcardMode, stopAfterNResults));
-					
-					if(sizeExceedLimit(foundMatches, stopAfterNResults))
-						return foundMatches;
-				}
-			} 
-		}
-		
-		return foundMatches;
-	}
-	
-	/**
-	 * Search for all folders only in given root directory: matching folders with name containing matchNamePart.
-	 * If recursiveDeep is true, then all subdirectories of root will be scanned too unless a result is already found. 
-	 * If false then search will continue until a result is found
-	 */
-	public static List<File> findOnlyFoldersByMatch(
-			File root,
-			String matchNamePart,
-			boolean exactMatch,
-			boolean recursiveDeep,
-			boolean ignoreCase,
-			boolean wildcardMode,
-			long stopAfterNResults) {
-		
-		ArrayList<File> foundMatches = new ArrayList<File>();
-		
-		if(root == null || !root.exists() || !root.isDirectory()) {
-			return foundMatches;
-		}
-		
-		File[] currentLevelFolders = root.listFiles(foldersOnly());
-		boolean somethingFound = false;
-		
-		for(File found : currentLevelFolders) {
-			
-			String foundName = ignoreCase ? found.getName().toUpperCase() : found.getName();
-			String matchNameP = ignoreCase ? matchNamePart.toUpperCase() : matchNamePart;
-			
-			// Search for match in current level
-			if ((wildcardMode && StringWorker.checkWildcardMatch(foundName, matchNameP, false)) ||
-					(exactMatch && foundName.equals(matchNameP)) || 
-					(!exactMatch && foundName.contains(matchNameP))) {
-				
-				foundMatches.add(found);
-				somethingFound = true;
-			}
-		}
-		
-		if(!recursiveDeep) {
-			if (!somethingFound) {
-				for (File folder : currentLevelFolders) {
-					List<File> subFolderFounds = findOnlyFoldersByMatch(folder, matchNamePart, exactMatch, recursiveDeep, ignoreCase, wildcardMode, stopAfterNResults);
-					foundMatches.addAll(subFolderFounds);
-					if(!subFolderFounds.isEmpty()) {
-						return foundMatches;
-					}
-				} 
-			} else {
-				return foundMatches;
-			}
-			
-		} else {
-			for (File folder : currentLevelFolders) {
-				foundMatches.addAll(findOnlyFoldersByMatch(folder, matchNamePart, exactMatch, recursiveDeep, ignoreCase, wildcardMode, stopAfterNResults));
-				
-				if(sizeExceedLimit(foundMatches, stopAfterNResults))
-					return foundMatches;
-			} 
-		}
-		
-		return foundMatches;
-	}
-	
 	public static FileFilter foldersOnly() {
-		return (file) -> {return file.isDirectory();};
+		return File::isDirectory;
 	}
 
 	public static FileFilter filesOnly() {
-		return (file) -> {return file.isFile();};
+		return File::isFile;
 	}
 }

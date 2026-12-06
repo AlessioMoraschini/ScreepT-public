@@ -18,7 +18,6 @@
  */
 package initializer.configs.impl.om;
 
-import java.util.StringTokenizer;
 import java.util.Vector;
 
 import initializer.configs.arch.INItializerParent;
@@ -47,15 +46,6 @@ public class SteganOption {
 		flagSteg = DEFAULT_FLAG_STEG;
 	}
 	
-	public SteganOption(int defWidth, int defHeight, String imgRecPath, boolean STEG, boolean ultraSec) {
-		super();
-		StringTokenizer tokenizer = new StringTokenizer(imgRecPath, ",");
-		while(tokenizer.hasMoreTokens()) {
-			this.imgRecentPath.add(tokenizer.nextToken());
-		}
-		this.flagSteg = STEG;
-		this.ultraSecure = ultraSec;
-	}
 	
 	public int getDefaultWidth() {
 		return defaultWidth;

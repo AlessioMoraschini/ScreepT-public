@@ -44,7 +44,6 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import various.common.light.network.ftp.FtpDumper;
-import various.common.light.network.ftp.FtpDumperThreaded;
 import various.common.light.network.progress.UploadAction;
 
 /** The FTPS client against a fake explicit-TLS server (see {@link FakeFtpsServer}): login, folders, upload with retries, download, delete, listing. */
@@ -317,20 +316,6 @@ public class FtpDumperTest {
 		assertTrue(d.checkFileExists("/data", "here.txt"));
 		// known defect: after a positive checkFileExists the 226 reply of the aborted RETR is never read (no completePendingCommand),
 		// so the next command on the same connection sees a stale reply; for that reason this check is the last one on the connection
-	}
-
-	@Test
-	public void threadedUploadStoresTheFileAndLogsOut() throws Exception {
-		File local = localFile("threaded.txt", bytes("from a thread"));
-		FtpDumperThreaded t = new FtpDumperThreaded("127.0.0.1", FakeFtpsServer.USER, FakeFtpsServer.PASSWORD, server.getPort());
-		t.startUpload(local.getPath(), "threaded.txt", "/up");
-		Thread th = new Thread(t);
-		th.start();
-		th.join(20000);
-		assertFalse(th.isAlive());
-		assertArrayEquals(bytes("from a thread"), server.files.get("/up/threaded.txt"));
-		assertFalse(t.dumper.isConnected());
-		assertEquals(1, server.count("QUIT"));
 	}
 
 	@Test

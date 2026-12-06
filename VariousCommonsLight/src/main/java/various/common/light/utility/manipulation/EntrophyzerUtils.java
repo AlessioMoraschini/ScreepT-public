@@ -20,322 +20,102 @@ package various.common.light.utility.manipulation;
 
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
-import java.nio.charset.Charset;
-import java.util.ArrayList;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.InputMismatchException;
-import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.Map.Entry;
 
-public class EntrophyzerUtils {
+/**
+ * Byte shuffling driven by a key, used by the crypter (AES and steganography ciphers).
+ * <p>
+ * WARNING: the output must stay identical byte by byte, or files encrypted by older versions can no longer be opened
+ * (see EntrophyzerUtilsTest, that compares with the original algorithm).
+ */
+public final class EntrophyzerUtils {
 
-	/**
-	 * This method sort a map according to keys contained
-	 */
-	public static TreeMap<Integer, Integer> sortMapByKey(Map<Integer, Integer> map){
-        TreeMap<Integer, Integer> treeMap = new TreeMap<Integer, Integer>(map);
-
-		return treeMap;
+	private EntrophyzerUtils() {
 	}
 
-	public static <E extends Comparable<E>, T> TreeMap<E, T> sortMapByKeyGeneric(Map<E, T> map){
-		TreeMap<E, T> treeMap = new TreeMap<E, T>(map);
-		
-		return treeMap;
+	public static <E extends Comparable<E>, T> TreeMap<E, T> sortMapByKeyGeneric(Map<E, T> map) {
+		return new TreeMap<E, T>(map);
 	}
-	
-	/**
-	 * This method sort a map according to values
-	 * @param map
-	 * @return
-	 */
-    public static <K, V extends Comparable<? super V>> Map<K, V> sortMapByValue(Map<K, V> map) {
-        List<Entry<K, V>> list = new ArrayList<>(map.entrySet());
-        list.sort(Entry.comparingByValue());
 
-        Map<K, V> result = new LinkedHashMap<>();
-        for (Entry<K, V> entry : list) {
-            result.put(entry.getKey(), entry.getValue());
-        }
-
-        return result;
-    }
-    
 	/**
-	 * This method creates an hashmap containing indexes as key, and corresponding int values from keyArray 
-	 * @param keyArray
-	 * @return
+	 * Shuffles the bytes block by block (blocks as long as the keys; the last, shorter one uses the first keys): inside a
+	 * block the byte i goes to the rank of keys[i] (equal keys keep their order).
 	 */
-	public static Map<Integer, Integer> arrayToIndexedMap(int[] valuesArray){
-		Map<Integer, Integer> map = new LinkedHashMap<Integer, Integer>();
-		
-		for(int i=0 ; i<valuesArray.length; i++){
-			map.put(i, valuesArray[i]);
+	public static byte[] orderArrayByKey(byte[] source, int[] keys) {
+		return shuffle(source, keys, true);
+	}
+
+	/** Inverse of {@link #orderArrayByKey(byte[], int[])} with the same keys */
+	public static byte[] reorderBackArrayByKey(byte[] ordered, int[] keys) {
+		return shuffle(ordered, keys, false);
+	}
+
+	private static byte[] shuffle(byte[] source, int[] keys, boolean forward) {
+		int n = keys.length;
+		if (n == 0) {
+			return source.clone(); // used to loop forever
 		}
-		
-		return map;
-	}
-	
-	/**
-	 * This method creates an hashmap containing indexes as key, and corresponding generic Type values from keyArray 
-	 * @param keyArray
-	 * @return
-	 */
-	public static<E> Map<Integer, E> arrayToIndexedMap(E[] valuesArray){
-		Map<Integer, E> map = new LinkedHashMap<Integer, E>();
-		
-		for(int i=0 ; i<valuesArray.length; i++){
-			map.put(i, valuesArray[i]);
-		}
-		
-		return map;
-	}
-	
-	/**
-	 * Integer keys map-array mapper
-	 * @param keyArray
-	 * @return
-	 */
-	public Map<Integer, Integer> arrayToIndexedIntMap(int[] keyArray){
-		Map<Integer, Integer> map = new LinkedHashMap<Integer, Integer>();
-		
-		for(int i=0 ; i<keyArray.length; i++){
-			map.put(i, keyArray[i]);
-		}
-		
-		return map;
-	}
-	
-	/////////////////////////////////////////////////////////////////////////////// CORE METHODS
-
-	/**
-	 * This method sorts the given array of bytes using the order of the given keys
-	 * @param source
-	 * @param keys
-	 * @return
-	 */
-	public static byte[] orderArrayByKey(byte[] source, int[] keys ) {
-    	int srcLength = source.length;
-    	int N = keys.length;
-		byte[] result = new byte[srcLength];
-		Map<Integer, Integer> keysMap = arrayToIndexedMap(keys);
-		Map<Integer, Integer> valSortedMap = sortMapByValue(keysMap);
-		Integer[] indexSortedArray = new Integer[N];
-		indexSortedArray = valSortedMap.keySet().toArray(indexSortedArray);
+		byte[] result = new byte[source.length];
+		int[] full = ranks(keys, n);
 		int progr = 0;
-		
-		boolean end = false;
-		
-		while(!end) {
-			
-			if(progr+N <= srcLength) {
-				// if there is space in result to use full keys array
-				
-				// update current portion of source bytes
-				byte[] sourcePortion = new byte[N];
-				System.arraycopy(source, progr, sourcePortion, 0, N);
-				// reorder portion using indexes calculated from keys and copy in new section of result
-				sourcePortion = orderFromIndexes(sourcePortion, indexSortedArray);
-				System.arraycopy(sourcePortion, 0, result, progr, sourcePortion.length);
-				progr += N;
-				
-			}else {
-				int subLength = srcLength-progr;
-				// update current portion of source bytes
-				byte[] sourcePortion = new byte[subLength];
-				System.arraycopy(source, progr, sourcePortion, 0, subLength);
-				// extract residual elements number from indexes array
-				indexSortedArray = new Integer[subLength];
-				keysMap = arrayToIndexedMap(Arrays.copyOfRange(keys, 0, subLength));
-				valSortedMap = sortMapByValue(keysMap);
-				indexSortedArray = valSortedMap.keySet().toArray(indexSortedArray);
-				// reorder portion using indexes calculated from keys and copy in new section of result
-				sourcePortion = orderFromIndexes(sourcePortion, indexSortedArray);
-				System.arraycopy(sourcePortion, 0, result, progr, subLength);
+		for (; progr + n <= source.length; progr += n) {
+			move(source, result, progr, full, forward);
+		}
+		int rest = source.length - progr;
+		if (rest > 0) {
+			move(source, result, progr, ranks(keys, rest), forward);
+		}
+		return result;
+	}
 
-				end = true;
+	private static void move(byte[] from, byte[] to, int offset, int[] sorted, boolean forward) {
+		for (int i = 0; i < sorted.length; i++) {
+			if (forward) {
+				to[offset + sorted[i]] = from[offset + i];
+			} else {
+				to[offset + i] = from[offset + sorted[i]];
 			}
 		}
-		
-    	return result;
-    }
-    
-    public static byte[] reorderBackArrayByKey(byte[] ordered, int[] keys) {
-    	int srcLength = ordered.length;
-    	int N = keys.length;
-		byte[] result = new byte[srcLength];
-		Map<Integer, Integer> keysMap = arrayToIndexedMap(keys);
-		Map<Integer, Integer> valSortedMap = sortMapByValue(keysMap);
-		Integer[] indexSortedArray = new Integer[N];
-		indexSortedArray = valSortedMap.keySet().toArray(indexSortedArray);
-		int progr = 0;
-		
-		boolean end = false;
-		
-		while(!end) {
-			
-			if(progr+N <= srcLength) {
-				// if there is space in result to use full keys array
-				
-				// update current portion of source bytes
-				byte[] sourcePortion = new byte[N];
-				System.arraycopy(ordered, progr, sourcePortion, 0, N);
-				// reorder portion using indexes calculated from keys and copy in new section of result
-				sourcePortion = reorderBackFromIndexes(sourcePortion, indexSortedArray);
-				System.arraycopy(sourcePortion, 0, result, progr, sourcePortion.length);
-				progr += N;
-				
-			}else {
-				int subLength = srcLength-progr;
-				// update current portion of source bytes
-				byte[] sourcePortion = new byte[subLength];
-				System.arraycopy(ordered, progr, sourcePortion, 0, subLength);
-				// extract residual elements number from indexes array
-				indexSortedArray = new Integer[subLength];
-				keysMap = arrayToIndexedMap(Arrays.copyOfRange(keys, 0, subLength));
-				valSortedMap = sortMapByValue(keysMap);
-				indexSortedArray = valSortedMap.keySet().toArray(indexSortedArray);
-				// reorder portion using indexes calculated from keys and copy in new section of result
-				sourcePortion = reorderBackFromIndexes(sourcePortion, indexSortedArray);
-				System.arraycopy(sourcePortion, 0, result, progr, subLength);
+	}
 
-				end = true;
-			}
+	/** Indexes 0..length-1 sorted by keys[index]; stable, so equal keys keep the order of their indexes */
+	static int[] ranks(int[] keys, int length) {
+		Integer[] indexes = new Integer[length];
+		for (int i = 0; i < length; i++) {
+			indexes[i] = i;
 		}
-		
-    	return result;
-    }
-    ////////////////////////////////////////////////////////////////////////////// END CORE METHODS
-	
+		Arrays.sort(indexes, (a, b) -> Integer.compare(keys[a], keys[b]));
+		int[] result = new int[length];
+		for (int i = 0; i < length; i++) {
+			result[i] = indexes[i];
+		}
+		return result;
+	}
+
+	/** Signed values: byte -1 becomes int -1 */
+	public static int[] byteArrayToInt(byte[] source) {
+		if (source == null) {
+			throw new InputMismatchException("Source byte array is null!");
+		}
+		int[] output = new int[source.length];
+		for (int i = 0; i < source.length; i++) {
+			output[i] = source[i];
+		}
+		return output;
+	}
+
 	/**
-	 * This method order the byte source according to unique indexes defined in <strong>indexes</strong>.
-	 * @param source
-	 * @param indexes
-	 * @return null if length of source differ from indexes length
+	 * UTF-8 bytes of the chars, cut or padded with zeros to lengthLimit (taken from the encoder buffer, as it always was);
+	 * the encoder buffer is wiped.
 	 */
-	private static byte[] orderFromIndexes(byte[] source, Integer[] indexes) {
-    	if(source.length!=indexes.length) {
-    		return null;
-    	}
-    	
-    	byte[] result = new byte[indexes.length];
-
-    	for(int i=0; i<indexes.length; i++) {
-    		result[indexes[i]] = source[i];
-    	}
-    	
-    	return result;
-    }
-    
-	/**
-	 * This method order the byte source back to original according to unique indexes defined in <strong>indexes</strong>.
-	 * @param source
-	 * @param indexes
-	 * @return null if length of source differ from indexes length
-	 */
-    private static byte[] reorderBackFromIndexes(byte[] ordered, Integer[] indexes) {
-    	if(ordered.length!=indexes.length) {
-    		return null;
-    	}
-    	
-    	byte[] result = new byte[indexes.length];
-
-    	for(int i=0; i<indexes.length; i++) {
-    		result[i] = ordered[indexes[i]];
-    	}
-    	
-    	return result;
-    }
-    
-    /**
-	 * This method order the Generic type source array according to unique indexes defined in <strong>indexes</strong>.
-	 * @param source
-	 * @param indexes
-	 * @return null if length of source differ from indexes length
-	 */
-    public static<E> E[] orderFromIndexes(E[] source, Integer[] indexes) {
-    	if(source.length!=indexes.length) {
-    		return null;
-    	}
-    	
-    	E[] result = source.clone();
-
-    	for(int i=0; i<indexes.length; i++) {
-    		result[indexes[i]] = source[i];
-    	}
-    	
-    	return result;
-    }
-    
-    /**
-	 * This method order back to original the generic type source according to unique indexes defined in <strong>indexes</strong>.
-	 * @param source
-	 * @param indexes
-	 * @return null if length of source differ from indexes length
-	 */
-    public static<E> E[] reorderBackFromIndexes(E[] ordered, Integer[] indexes) {
-    	if(ordered.length!=indexes.length) {
-    		return null;
-    	}
-    	
-    	E[] result = ordered.clone();
-
-    	for(int i=0; i<indexes.length; i++) {
-    		result[i] = ordered[indexes[i]];
-    	}
-    	
-    	return result;
-    }
-    
-    public static Integer[] convertCharsToInteger(char[] source) throws InputMismatchException {
-    	if(source == null) {
-    		throw new InputMismatchException("Source characters array is null!");
-    	}
-    	
-    	Integer[] output = new Integer[source.length];
-    	for(int i = 0; i < source.length; i++) {
-    		output[i] = (int)source[i]; 
-    	}
-    	
-    	return output;
-    }
-
-    public static int[] convertCharsToInt(char[] source) throws InputMismatchException {
-    	if(source == null) {
-    		throw new InputMismatchException("Source characters array is null!");
-    	}
-    	
-    	int[] output = new int[source.length];
-    	for(int i = 0; i < source.length; i++) {
-    		output[i] = (int)source[i]; 
-    	}
-    	
-    	return output;
-    }
-    
-    public static int[] byteArrayToInt(byte[] source) {
-    	if(source == null) {
-    		throw new InputMismatchException("Source byte array is null!");
-    	}
-    	
-    	int[] output = new int[source.length];
-    	for(int i = 0; i < source.length; i++) {
-    		output[i] = (int)source[i]; 
-    	}
-    	
-    	return output;
-    }
-    
 	public static byte[] convertCharsToBytes(char[] sourceChar, int lengthLimit) {
-		CharBuffer chBuff = CharBuffer.wrap(sourceChar);
-		ByteBuffer byBuff = Charset.forName("UTF-8").encode(chBuff);
+		ByteBuffer byBuff = StandardCharsets.UTF_8.encode(CharBuffer.wrap(sourceChar));
 		byte[] bytes = Arrays.copyOfRange(byBuff.array(), 0, lengthLimit);
-		Arrays.fill(byBuff.array(), (byte)0); // clear array data
-		
+		Arrays.fill(byBuff.array(), (byte) 0);
 		return bytes;
 	}
-    
 }

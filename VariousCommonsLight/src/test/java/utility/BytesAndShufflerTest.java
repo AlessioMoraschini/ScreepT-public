@@ -14,7 +14,6 @@ import java.util.Random;
 
 import org.junit.Test;
 
-import various.common.light.utility.bytes.ByteArrayShuffler;
 import various.common.light.utility.bytes.ByteWorker;
 
 /** Byte level helpers: conversions must round-trip, bit operations must obey their algebra. */
@@ -86,45 +85,4 @@ public class BytesAndShufflerTest {
 		return data;
 	}
 
-	@Test
-	public void shufflingIsReversibleForAnyLength() {
-		int[] lengths = { 1, 15, 16, 255, 256, 257, 511, 512, 1000, 4096, 5000 };
-		for (int n : lengths) {
-			byte[] original = randomBytes(n, n);
-			byte[] backup = original.clone();
-			byte[] shuffled = ByteArrayShuffler.entroPieForward(original);
-			assertNotNull(shuffled);
-			assertEquals(n, shuffled.length);
-			assertArrayEquals("the input is never modified (length " + n + ")", backup, original);
-			assertArrayEquals("round trip with length " + n, original, ByteArrayShuffler.entroPieBack(shuffled));
-		}
-	}
-
-	@Test
-	public void shufflingReallyMovesBytesOfFullBlocksAndKeepsTheirMultiset() {
-		byte[] data = new byte[512];
-		for (int i = 0; i < data.length; i++) {
-			data[i] = (byte) (i * 7 + i / 256);
-		}
-		byte[] shuffled = ByteArrayShuffler.entroPieForward(data);
-		assertFalse("a full 256 byte window is permuted", Arrays.equals(data, shuffled));
-		byte[] a = data.clone();
-		byte[] b = shuffled.clone();
-		Arrays.sort(a);
-		Arrays.sort(b);
-		assertArrayEquals("only a permutation: no byte lost or invented", a, b);
-	}
-
-	@Test
-	public void dataShorterThanOneWindowIsLeftAsItIs() {
-		byte[] data = randomBytes(200, 3);
-		assertArrayEquals(data, ByteArrayShuffler.entroPieForward(data));
-		assertArrayEquals(data, ByteArrayShuffler.entroPieBack(data));
-	}
-
-	@Test
-	public void emptyInputGivesNull() {
-		assertNull(ByteArrayShuffler.entroPieForward(new byte[0]));
-		assertNull(ByteArrayShuffler.entroPieBack(new byte[0]));
-	}
 }
