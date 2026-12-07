@@ -65,6 +65,10 @@ import org.xhtmlrenderer.swing.LinkListener;
  * opened in the browser and internal anchors.
  */
 public class HtmlViewerPanel extends JPanel {
+	/** Loads in flight, and the section to scroll to when the last of them is shown */
+	private final java.util.concurrent.atomic.AtomicInteger loading = new java.util.concurrent.atomic.AtomicInteger();
+	private volatile String pendingAnchor;
+
 
 	private static final long serialVersionUID = 6025331894473350617L;
 	private static final Logger logger = Logger.getLogger(HtmlViewerPanel.class);
@@ -160,8 +164,28 @@ public class HtmlViewerPanel extends JPanel {
 
 	// ------------------------------------------------------------------ public API
 
+	/** Scrolls to the element with the given id (the section of the guide), waiting for the page if it is still loading */
+	public void scrollToAnchor(String id) {
+		if (loading.get() > 0) {
+			// the page is not there yet: the scroll happens when the last load that is running has been shown
+			pendingAnchor = id;
+		} else {
+			scrollToId(id);
+		}
+	}
+
+	/** One load less in flight; the last one to finish applies the scroll that was asked while loading */
+	private void loadFinished() {
+		if (loading.decrementAndGet() <= 0 && pendingAnchor != null) {
+			String id = pendingAnchor;
+			pendingAnchor = null;
+			scrollToId(id);
+		}
+	}
+
 	/** Loads a page: file path or file:/http: URI. Safe to call from any thread. */
 	public void load(final String pathOrUri) {
+		loading.incrementAndGet();
 		new Thread(() -> {
 			try {
 				URI uri = pathOrUri.startsWith("file:") || pathOrUri.startsWith("http") ? URI.create(pathOrUri) : new File(pathOrUri).toURI();
@@ -172,10 +196,16 @@ public class HtmlViewerPanel extends JPanel {
 					html = Jsoup.connect(uri.toString()).get().outerHtml();
 				}
 				final Document prepared = prepare(html, uri.toString());
-				SwingUtilities.invokeLater(() -> show(prepared, uri.toString()));
+				SwingUtilities.invokeLater(() -> {
+					show(prepared, uri.toString());
+					loadFinished();
+				});
 			} catch (Exception e) {
 				logger.error("Cannot load " + pathOrUri, e);
-				SwingUtilities.invokeLater(() -> showError(pathOrUri, e));
+				SwingUtilities.invokeLater(() -> {
+					showError(pathOrUri, e);
+					loadFinished();
+				});
 			}
 		}, "html-viewer-loader").start();
 	}
@@ -348,9 +378,12 @@ public class HtmlViewerPanel extends JPanel {
 		}
 	}
 
-	/** Scrolls to the element with given id; the layout may not be ready yet, so it retries for a short while */
+	/**
+	 * Scrolls to the element with given id. The layout of a long page takes time and the position of the element moves while it
+	 * runs, so it follows the element every 60 ms until its position has been the same for a few checks (or 10 s have passed).
+	 */
 	private void scrollToId(final String id) {
-		final int[] tries = { 0 };
+		final int[] state = { 0, -1, 0 }; // tries, last position, checks in a row with the same position
 		final Timer timer = new Timer(60, null);
 		timer.addActionListener(e -> {
 			Box box = null;
@@ -360,9 +393,15 @@ public class HtmlViewerPanel extends JPanel {
 				// layout not ready
 			}
 			if (box != null) {
-				timer.stop();
-				xhtml.scrollTo(new Point(0, Math.max(0, box.getAbsY() - 12)));
-			} else if (++tries[0] > 25) {
+				int y = Math.max(0, box.getAbsY() - 12);
+				xhtml.scrollTo(new Point(0, y));
+				state[2] = y == state[1] ? state[2] + 1 : 0;
+				state[1] = y;
+				if (state[2] >= 4) {
+					timer.stop();
+				}
+			}
+			if (++state[0] > 160) {
 				timer.stop();
 			}
 		});

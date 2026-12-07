@@ -40,14 +40,17 @@ import javax.swing.event.DocumentListener;
 
 import org.apache.commons.io.FileUtils;
 
+import gui.commons.cli.CliSetupDialog;
 import gui.commons.frameutils.frame.om.ConsoleConcatenationMode;
 import gui.commons.frameutils.frame.om.ConsoleConcatenationModeWindows;
 import gui.commons.frameutils.frame.panels.arch.ParentPanel;
 import gui.commons.frameutils.frame.panels.common.LoadNewSavePanel;
 import gui.commons.frameutils.frame.panels.common.PlayStopPausePanel;
+import gui.commons.frameutils.frame.terminal.ShellLauncher;
 import gui.commons.frameutils.frame.terminal.TerminalPanel;
 import gui.commons.frameutils.shortcuts.ShellShortcutsListener;
 import gui.commons.splitpanel.SplitPaneUtils;
+import various.common.light.cli.ScptSession;
 import net.miginfocom.swing.MigLayout;
 import os.commons.om.OSinfo;
 import os.commons.utils.SysUtils;
@@ -88,6 +91,8 @@ public class ShellReadWritePanel extends ParentPanel {
 	public JCheckBox checkBoxAutoscroll;
 	public JCheckBox checkBoxInteractive;
 	private JButton searchTerminalButton;
+	/** Command line (scpt): add it to the PATH, remove it, open the guide */
+	private JButton cliButton;
 	public JLabel labelConcatenationMode;
 	public JLabel lblInteractiveInputDescription;
 	public JLabel lblCurrentFile;
@@ -238,6 +243,11 @@ public class ShellReadWritePanel extends ParentPanel {
 		searchTerminalButton.setVisible(false);
 		add(searchTerminalButton, "cell 9 0 1 1, alignx right, aligny center");
 
+		cliButton = ScreepTGuiFactory.getButton("", null, null, IconsPathConfigurator.ICON_CONSOLE, true);
+		cliButton.setToolTipText(I18n.t("cli.button_tip"));
+		cliButton.addActionListener(e -> CliSetupDialog.open(SwingUtilities.getWindowAncestor(this)));
+		add(cliButton, "cell 8 0 1 1, grow");
+
 		add(lblCurrentFile, "cell 9 0 1 1, alignx right");
 
 		pinToTopButton = getPinToTopButton(parentFrame);
@@ -338,6 +348,14 @@ public class ShellReadWritePanel extends ParentPanel {
 	private void createTerminal() {
 		terminal = new TerminalPanel();
 		terminal.setTerminalFontSize(GeneralConfig.SHELL_PANEL_FONT_SIZE);
+		// scpt (the command line of ScreepT) is a command here, also when it is not in the PATH of the system
+		try {
+			java.util.Map<String, String> env = new java.util.HashMap<String, String>();
+			ScptSession.putPath(env, ShellLauncher.isPosix(ShellLauncher.command()));
+			terminal.setExtraEnvironment(env);
+		} catch (IOException e) {
+			logger.warn("scpt is not available in the terminal: " + e.getMessage());
+		}
 		terminal.setRestartAction(this::startTerminal);
 		terminalView = new FillingPanel();
 		terminalView.add(terminal, BorderLayout.CENTER);
@@ -799,6 +817,11 @@ public class ShellReadWritePanel extends ParentPanel {
 		commands.add(command);
 
 		ProcessBuilder builder = new ProcessBuilder(commands);
+		try {
+			ScptSession.putPath(builder.environment(), !new OSinfo().isWindows());
+		} catch (IOException e) {
+			logger.warn("scpt is not available in the commands: " + e.getMessage());
+		}
 		return builder.start();
 	}
 

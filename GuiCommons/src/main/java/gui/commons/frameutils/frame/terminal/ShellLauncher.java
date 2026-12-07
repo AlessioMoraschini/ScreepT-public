@@ -33,6 +33,12 @@ public final class ShellLauncher {
 	private ShellLauncher() {
 	}
 
+	/** True for the shells that read POSIX paths and scripts (bash, zsh, sh, Git Bash), false for cmd and PowerShell */
+	public static boolean isPosix(String[] shell) {
+		String name = new File(shell[0]).getName().toLowerCase(java.util.Locale.ROOT);
+		return !(name.startsWith("cmd") || name.startsWith("powershell") || name.startsWith("pwsh"));
+	}
+
 	public static String[] command() {
 		String forced = System.getProperty("screept.shell");
 		if (forced == null || forced.trim().isEmpty()) {
