@@ -69,9 +69,30 @@ public class SystemClipboardUtils {
 		return false;
 	}
 	
+	/** The OS clipboard can be held for a moment by another process: retry briefly, then give up quietly (copy is best effort). */
+	private static void setContentsRetrying(Transferable contents, ClipboardOwner owner) {
+		for(int attempt = 1; attempt <= 5; attempt++) {
+			try {
+				Toolkit.getDefaultToolkit().getSystemClipboard().setContents(contents, owner);
+				return;
+			} catch(IllegalStateException e) {
+				if(attempt == 5) {
+					logger.warn("System clipboard busy, content not copied: " + e.getMessage());
+					return;
+				}
+				try {
+					Thread.sleep(60);
+				} catch(InterruptedException ie) {
+					Thread.currentThread().interrupt();
+					return;
+				}
+			}
+		}
+	}
+
 	public static void setClipobardFiles(final List<File> filesToAdd) {
 		
-		Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new Transferable() {
+		setContentsRetrying(new Transferable() {
 			
 			@Override
 			public boolean isDataFlavorSupported(DataFlavor flavor) {
@@ -98,12 +119,12 @@ public class SystemClipboardUtils {
 	
 	public static void setClipobardString(final List<File> filesToAdd, EOL eol) {
 		StringSelection ss = new StringSelection(StringWorker.concatFilePaths(filesToAdd, eol));
-		Toolkit.getDefaultToolkit().getSystemClipboard().setContents(ss, ss);
+		setContentsRetrying(ss, ss);
 	}
 
 	public static void setClipobardString(String string) {
 		StringSelection ss = new StringSelection(string);
-		Toolkit.getDefaultToolkit().getSystemClipboard().setContents(ss, ss);
+		setContentsRetrying(ss, ss);
 	}
 
 	public static String readAsString(Clipboard clipboard) {

@@ -160,6 +160,8 @@ public class TextEditorOption {
 
 	/** Viewer chosen by the user for an extension, only where different from the default: "ext=viewerId;ext=viewerId" */
 	public String viewerAssociations = "";
+	/** Keyboard shortcuts changed by the user (see EditorKeymap): id=keys;id=keys */
+	public String customShortcuts = "";
 	/** Exclusion rules of the file tree filter, serialized by TreeFilterRules (empty = defaults) */
 	public String treeFilterRules = "";
 	public Double dividerBottomPosRatio;

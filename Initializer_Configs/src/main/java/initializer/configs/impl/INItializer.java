@@ -345,6 +345,7 @@ public class INItializer extends INItializerParent {
 		text(TEXT_EDITOR_OPT, "preferredSyntaxIfNotSync", TextEditorOption.DEF_preferredSyntaxIfNotSync, () -> te.preferredSyntaxIfNotSync, te::setPreferredSyntaxIfNotSync);
 		text(TEXT_EDITOR_OPT, "prefDictspellChecker", TextEditorOption.DEF_prefDictspellChecker, () -> te.prefDictspellChecker, te::setPrefDictspellChecker);
 		freeText(TEXT_EDITOR_OPT, "viewerAssociations", () -> te.viewerAssociations, value -> te.viewerAssociations = value);
+		freeText(TEXT_EDITOR_OPT, "customShortcuts", () -> te.customShortcuts, value -> te.customShortcuts = value);
 		freeText(TEXT_EDITOR_OPT, "treeFilterRules", () -> te.treeFilterRules, value -> te.treeFilterRules = value);
 		freeText(TEXT_EDITOR_OPT, "pluginViewersSeen", () -> te.pluginViewersSeen, value -> te.pluginViewersSeen = value);
 
