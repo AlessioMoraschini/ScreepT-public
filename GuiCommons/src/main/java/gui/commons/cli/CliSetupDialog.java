@@ -51,8 +51,8 @@ public class CliSetupDialog extends JDialog {
 	private final ToolStyle.Badge badge = ToolStyle.badge();
 	private final JLabel folder = ToolStyle.mutedLabel("");
 	private final JLabel message = ToolStyle.mutedLabel("");
-	private final JButton add = ToolStyle.button(I18n.t("cli.add"), null, null);
-	private final JButton remove = ToolStyle.button(I18n.t("cli.remove"), null, null);
+	private final JButton add = ToolStyle.button(I18n.t("cli.add"), null, I18n.t("cli.add_tip"));
+	private final JButton remove = ToolStyle.button(I18n.t("cli.remove"), null, I18n.t("cli.remove_tip"));
 
 	public CliSetupDialog(Window owner, CliPathManager manager) {
 		super(owner, I18n.t("cli.title"), Dialog.ModalityType.MODELESS);

@@ -18,6 +18,7 @@
  */
 package gui.commons.utils;
 
+import various.common.light.i18n.I18n;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -152,47 +153,48 @@ public final class PasswordStrength {
 
 		List<String> tips = new ArrayList<String>();
 		if (length < 12) {
-			tips.add("Use at least 12 characters (now " + length + ")");
+			tips.add(I18n.fmt("Use at least 12 characters (now {0})", length));
 		}
 		if (!hasUpper) {
-			tips.add("Add uppercase letters");
+			tips.add(I18n.tr("Add uppercase letters"));
 		}
 		if (!hasLower) {
-			tips.add("Add lowercase letters");
+			tips.add(I18n.tr("Add lowercase letters"));
 		}
 		if (!hasDigit) {
-			tips.add("Add digits");
+			tips.add(I18n.tr("Add digits"));
 		}
 		if (!hasSymbol) {
-			tips.add("Add symbols, like !@#$%");
+			tips.add(I18n.tr("Add symbols, like !@#$%"));
 		}
 		if (repeats > 0) {
-			tips.add("Avoid 3 identical characters in a row");
+			tips.add(I18n.tr("Avoid 3 identical characters in a row"));
 		}
 		if (sequences > 0) {
-			tips.add("Avoid sequences like abc or 321");
+			tips.add(I18n.tr("Avoid sequences like abc or 321"));
 		}
 		if (walks > 0) {
-			tips.add("Avoid keyboard walks like qwerty");
+			tips.add(I18n.tr("Avoid keyboard walks like qwerty"));
 		}
 		if (famous > 0) {
-			tips.add("Avoid famous passwords (password, admin, letmein...)");
+			tips.add(I18n.tr("Avoid famous passwords (password, admin, letmein...)"));
 		}
 		if (next != null) {
 			if (penaltyFree) {
 				int moreChars = (int) Math.ceil((next.getMinBits() - bits) / bitsPerChar);
-				tips.add("+" + Math.max(1, moreChars) + " characters reach \"" + next.getTitle() + "\"");
+				tips.add(I18n.fmt("+{0} characters reach \"{1}\"", Math.max(1, moreChars), I18n.tr(next.getTitle())));
 			} else {
-				tips.add("Fix the points above to reach \"" + next.getTitle() + "\"");
+				tips.add(I18n.fmt("Fix the points above to reach \"{0}\"", I18n.tr(next.getTitle())));
 			}
 		} else if (tips.isEmpty()) {
-			tips.add("Nothing left to fix. Enjoy being unhackable :)");
+			tips.add(I18n.tr("Nothing left to fix. Enjoy being unhackable :)"));
 		}
 
 		return new Result(level, length, roundedBits, tips);
 	}
 
-	private static Level levelFor(int bits) {
+	/** The level reached with this many bits: for who has its own estimate and must not make a String of the password */
+	public static Level levelFor(int bits) {
 		Level[] levels = Level.values();
 		for (int i = levels.length - 1; i >= 0; i--) {
 			if (bits >= levels[i].getMinBits()) {

@@ -210,9 +210,9 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		bar.add(tool("Copy", ToolIcons.Kind.COPY, "Copy the image shown to the clipboard (Ctrl+C)", this::copyToClipboard));
 		if (!readOnly) {
 			bar.add(tool("Paste", ToolIcons.Kind.PASTE, "Open the image in the clipboard (Ctrl+V)", this::pasteFromClipboard));
-			btnCompare = new javax.swing.JToggleButton("Before");
+			btnCompare = new javax.swing.JToggleButton("Original");
 			btnCompare.putClientProperty("JButton.buttonType", "toolBarButton");
-			btnCompare.setMargin(new java.awt.Insets(3, 8, 3, 8));
+			btnCompare.setMargin(new java.awt.Insets(3, 5, 3, 5));
 			btnCompare.setToolTipText(I18n.t("gui.show_the_image_without_the_pending"));
 			ToolStyle.hand(btnCompare);
 			btnCompare.addActionListener(e -> {
@@ -228,6 +228,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		bar.add(caption);
 		final JComboBox<String> background = new JComboBox<String>(new String[] {"Checker", "Dark", "Gray", "Light", "Black", "White"});
 		ToolStyle.hand(background);
+		background.setToolTipText("Background behind the image");
 		background.addActionListener(e -> canvas.setBackgroundStyle((String) background.getSelectedItem()));
 		bar.add(background, "wmin 0");
 		bar.add(GuideHelp.button(GuideAnchors.IMAGE_STUDIO));
@@ -236,7 +237,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 			@Override
 			public void componentResized(java.awt.event.ComponentEvent e) {
 				int width = bar.getWidth();
-				caption.setVisible(width > 540);
+				caption.setVisible(width > 900); // before the list gets cut
 				background.setVisible(width > 420);
 			}
 		});
@@ -246,7 +247,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 	private JButton tool(String text, ToolIcons.Kind icon, String tooltip, final Runnable run) {
 		JButton button = ToolStyle.button(text, icon, tooltip);
 		button.putClientProperty("JButton.buttonType", "toolBarButton");
-		button.setMargin(new java.awt.Insets(3, 8, 3, 8));
+		button.setMargin(new java.awt.Insets(3, 5, 3, 5));
 		button.addActionListener(e -> run.run());
 		return button;
 	}
@@ -295,6 +296,9 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		actions.add(btnApply, "wmin 0");
 		actions.add(btnUndo, "wmin 0");
 		actions.add(btnRevert, "wmin 0");
+		for (JButton b : new JButton[] { btnApply, btnUndo, btnRevert }) {
+			b.setMargin(new java.awt.Insets(2, 2, 2, 2)); // three in a narrow column: room for longer languages
+		}
 		updateActions();
 		return actions;
 	}

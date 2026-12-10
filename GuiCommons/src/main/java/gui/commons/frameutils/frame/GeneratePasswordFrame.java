@@ -123,7 +123,7 @@ public class GeneratePasswordFrame extends ParentFrame {
 
 		logger.info(this.getClass().getName() + " - Starting...");
 
-		setTitle("Generate Password - " + GeneralConfig.APPLICATION_NAME);
+		setTitle(I18n.tr("Generate Password") + " - " + GeneralConfig.APPLICATION_NAME);
 
 		setAlwaysOnTop(true);
 
@@ -195,11 +195,11 @@ public class GeneratePasswordFrame extends ParentFrame {
 		lengthRow.add(spinnerLength);
 		lengthRow.add(ToolStyle.mutedLabel("Recommended: 20 characters or more (Legacy crypter modes: 16)"));
 
-		rdbtnUseNumbers = ToolStyle.hand(new JCheckBox("Use numbers [" + ConversionUtils.numberString + "]"));
+		rdbtnUseNumbers = ToolStyle.hand(new JCheckBox(I18n.tr("Use numbers") + " [" + ConversionUtils.numberString + "]"));
 		rdbtnUseNumbers.setSelected(numbersFlag);
-		rdbtnUseSymbols = ToolStyle.hand(new JCheckBox("Use Symbols [" + ConversionUtils.symbolString + "]"));
+		rdbtnUseSymbols = ToolStyle.hand(new JCheckBox(I18n.tr("Use Symbols") + " [" + ConversionUtils.symbolString + "]"));
 		rdbtnUseSymbols.setSelected(symbolsFlag);
-		rdbtnUseSpecials = ToolStyle.hand(new JCheckBox("Use Specials [" + ConversionUtils.specialString + "]"));
+		rdbtnUseSpecials = ToolStyle.hand(new JCheckBox(I18n.tr("Use Specials") + " [" + ConversionUtils.specialString + "]"));
 		rdbtnUseSpecials.setSelected(specialsFlag);
 
 		JPanel charsRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 0));
@@ -411,7 +411,7 @@ public class GeneratePasswordFrame extends ParentFrame {
 			strengthBadge.setToolTipText(null);
 			return;
 		}
-		strengthBadge.setStatus(result.getLevel().getTitle() + " - " + result.getBits() + " bits", null, levelColor(result.getLevel()));
+		strengthBadge.setStatus(I18n.fmt("{0} - {1} bits", I18n.tr(result.getLevel().getTitle()), result.getBits()), null, levelColor(result.getLevel()));
 		strengthBadge.setToolTipText(tipsHtml(result.getTips()));
 	}
 
@@ -427,7 +427,7 @@ public class GeneratePasswordFrame extends ParentFrame {
 			return;
 		}
 		strengthMeter.setLevel(result.getLevel());
-		checkBadge.setStatus(result.getLevel().getTitle() + " - " + result.getBits() + " bits", null, levelColor(result.getLevel()));
+		checkBadge.setStatus(I18n.fmt("{0} - {1} bits", I18n.tr(result.getLevel().getTitle()), result.getBits()), null, levelColor(result.getLevel()));
 		tipsLabel.setText(tipsHtml(result.getTips()));
 	}
 

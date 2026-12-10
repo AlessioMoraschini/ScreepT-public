@@ -290,7 +290,7 @@ public class HashCheckerFrame extends ParentFrame {
 				loadFile(typed, true);
 			} else {
 				pathField.putClientProperty("JComponent.outline", "error");
-				fileInfoLabel.setText("Not found: " + text);
+				fileInfoLabel.setText(I18n.fmt("Not found: {0}", text));
 			}
 		});
 
@@ -418,7 +418,7 @@ public class HashCheckerFrame extends ParentFrame {
 		currentIsFolder = toLoadFile.isDirectory();
 		pathField.setText(toLoadFile.getAbsolutePath());
 		pathField.putClientProperty("JComponent.outline", null);
-		setTitle("File Hash Checker - " + toLoadFile.getName());
+		setTitle(I18n.tr("File Hash Checker") + " - " + toLoadFile.getName());
 		fileInfoLabel.setText(describe(toLoadFile));
 		for (Row row : rows) {
 			row.raw = null;
@@ -433,9 +433,9 @@ public class HashCheckerFrame extends ParentFrame {
 	private static String describe(File file) {
 		String modified = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(new Date(file.lastModified()));
 		if (file.isDirectory()) {
-			return "Folder, modified " + modified + ". Its hash combines (XOR) the hashes of all the files inside";
+			return I18n.fmt("Folder, modified {0}. Its hash combines (XOR) the hashes of all the files inside", modified);
 		}
-		return ToolStyle.size(file.length()) + ", modified " + modified;
+		return I18n.fmt("{0}, modified {1}", ToolStyle.size(file.length()), modified);
 	}
 
 	private void cancel() {
@@ -534,7 +534,7 @@ public class HashCheckerFrame extends ParentFrame {
 					}
 					finishRun();
 					refreshValues();
-					compareBadge.setStatus("Cannot read " + file.getName() + ": " + e.getMessage(), ToolIcons.of(ToolIcons.Kind.CROSS, 14, Color.WHITE), ToolStyle.RED);
+					compareBadge.setStatus(I18n.fmt("Cannot read {0}: {1}", file.getName(), e.getMessage()), ToolIcons.of(ToolIcons.Kind.CROSS, 14, Color.WHITE), ToolStyle.RED);
 				});
 			}
 		}, "HashCheckerWorker");
@@ -553,12 +553,12 @@ public class HashCheckerFrame extends ParentFrame {
 	private static String summary(boolean folder, long[] stats, double seconds) {
 		String time = seconds < 1 ? Math.round(seconds * 1000) + " ms" : String.format(Locale.ROOT, "%.1f s", seconds);
 		if (folder) {
-			return stats[1] + " files, " + ToolStyle.size(stats[0]) + " in " + time;
+			return I18n.fmt("{0} files, {1} in {2}", stats[1], ToolStyle.size(stats[0]), time);
 		}
 		if (seconds > 0.3) {
-			return "Done in " + time + " (" + ToolStyle.size((long) (stats[0] / seconds)) + "/s)";
+			return I18n.fmt("Done in {0} ({1}/s)", time, ToolStyle.size((long) (stats[0] / seconds)));
 		}
-		return "Done in " + time;
+		return I18n.fmt("Done in {0}", time);
 	}
 
 	// ---------------------------------------------------------------------------------------------------------------
@@ -680,7 +680,7 @@ public class HashCheckerFrame extends ParentFrame {
 				}
 				stats[0] += current.length();
 				stats[1]++;
-				final String progress = stats[1] + " files - " + current.getName();
+				final String progress = I18n.fmt("{0} files - {1}", stats[1], current.getName());
 				SwingUtilities.invokeLater(() -> {
 					if (run == generation.get()) {
 						progressBar.setString(progress);
@@ -727,7 +727,7 @@ public class HashCheckerFrame extends ParentFrame {
 			row.value.setText(text);
 			row.value.setCaretPosition(0);
 			// the full hash in the tooltip, split in groups of 32 digits, when the field is too narrow to show it
-			row.value.setToolTipText(text.length() > 40 ? "<html><tt>" + splitEvery(text, 32) + "</tt><br>Click to select, double click to copy</html>" : "Click to select, double click to copy");
+			row.value.setToolTipText(text.length() > 40 ? "<html><tt>" + splitEvery(text, 32) + "</tt><br>" + I18n.tr("Click to select, double click to copy") + "</html>" : "Click to select, double click to copy");
 			row.value.setEnabled(selected);
 			row.copy.setEnabled(row.raw != null && !NOT_FOR_FOLDERS.equals(row.raw));
 			String placeholder;
@@ -738,14 +738,14 @@ public class HashCheckerFrame extends ParentFrame {
 			} else {
 				placeholder = running ? "Calculating..." : "Press F5 to calculate";
 			}
-			row.value.putClientProperty("JTextField.placeholderText", placeholder);
+			row.value.putClientProperty("JTextField.placeholderText", I18n.tr(placeholder));
 			row.value.repaint();
 		}
 		expectedChanged();
 	}
 
 	private void showEmptyState() {
-		fileInfoLabel.setText("No file loaded: drop one here, paste its path above or press Browse (Ctrl+O)");
+		fileInfoLabel.setText("No file loaded: drop one here or press Browse (Ctrl+O)");
 		refreshValues();
 	}
 
@@ -777,7 +777,7 @@ public class HashCheckerFrame extends ParentFrame {
 				if (row.raw != null && row.raw.equalsIgnoreCase(token)) {
 					row.mark.setIcon(ToolIcons.of(ToolIcons.Kind.CHECK, 16, ToolStyle.GREEN));
 					row.value.putClientProperty("JComponent.outline", ToolStyle.GREEN);
-					compareBadge.setStatus("Match: the file has the expected " + row.algo.name, ToolIcons.of(ToolIcons.Kind.CHECK, 14, Color.WHITE), ToolStyle.GREEN);
+					compareBadge.setStatus(I18n.fmt("Match: the file has the expected {0}", row.algo.name), ToolIcons.of(ToolIcons.Kind.CHECK, 14, Color.WHITE), ToolStyle.GREEN);
 					return;
 				}
 			}
@@ -803,8 +803,8 @@ public class HashCheckerFrame extends ParentFrame {
 			compareBadge.setStatus("Load a file to compare it with this hash", null, null);
 			return;
 		}
-		String hint = suggested != null ? " (" + token.length() + " digits: " + Algo.namesForHexLength(token.length()) + ")" : " (" + token.length() + " digits)";
-		compareBadge.setStatus("No match: different file or algorithm" + hint, ToolIcons.of(ToolIcons.Kind.CROSS, 14, Color.WHITE), ToolStyle.RED);
+		String hint = suggested != null ? " " + I18n.fmt("({0} digits: {1})", token.length(), Algo.namesForHexLength(token.length())) : " " + I18n.fmt("({0} digits)", token.length());
+		compareBadge.setStatus(I18n.tr("No match: different file or algorithm") + hint, ToolIcons.of(ToolIcons.Kind.CROSS, 14, Color.WHITE), ToolStyle.RED);
 	}
 
 	/** A hash in the clipboard when the window opens is proposed as expected value */
@@ -831,7 +831,7 @@ public class HashCheckerFrame extends ParentFrame {
 			}
 		}
 		ToolStyle.copyToClipboard(text.toString());
-		statusLabel.setText("Copied " + selectedRowsWithValue() + " hashes");
+		statusLabel.setText(I18n.fmt("Copied {0} hashes", selectedRowsWithValue()));
 	}
 
 	private int selectedRows() {
@@ -908,7 +908,7 @@ public class HashCheckerFrame extends ParentFrame {
 			// small preferred width: the field grows with the window instead of sizing itself on a 128 digit hash
 			value.setColumns(24);
 			value.setToolTipText("Click to select, double click to copy");
-			copy = ToolStyle.iconButton(ToolIcons.Kind.COPY, "Copy the " + algo.name + " hash");
+			copy = ToolStyle.iconButton(ToolIcons.Kind.COPY, I18n.fmt("Copy the {0} hash", algo.name));
 
 			check.addActionListener(e -> {
 				rememberSelection(this);
@@ -933,7 +933,7 @@ public class HashCheckerFrame extends ParentFrame {
 		private void copyValue() {
 			if (raw != null && !NOT_FOR_FOLDERS.equals(raw)) {
 				ToolStyle.copyToClipboard(formatted(this));
-				statusLabel.setText(algo.name + " copied");
+				statusLabel.setText(I18n.fmt("{0} copied", algo.name));
 			}
 		}
 	}
