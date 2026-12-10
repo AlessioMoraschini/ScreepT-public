@@ -29,7 +29,7 @@ public class GuiOption {
 	public final static String DEFAULT_GUI_PREF_THEME ="DarkStar";
 	public final static boolean DEFAULT_GUI_DARK_NIMBUS = false;
 	public final static int DEFAULT_NIMBUS_SIZE = 1;
-	public final static UiSizePreset DEFAULT_UI_SIZE_PRESET = UiSizePreset.MEDIUM;
+	public final static UiSizePreset DEFAULT_UI_SIZE_PRESET = UiSizePreset.SMALL;
 	/** Empty: keeps the font families of LAF and components */
 	public final static String DEFAULT_UI_FONT_FAMILY = "";
 

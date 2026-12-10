@@ -1,5 +1,6 @@
 package various.common.light.gui;
 
+import javax.swing.JComboBox;
 import various.common.light.i18n.I18n;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -97,6 +98,8 @@ public class LightLicenseViewer extends JDialog {
 	public static LightLicenseViewer instance = null;
 
 	public static boolean mandatoryChoice = true;
+	/** First start, before the application is open: the acceptance window offers the language of the interface */
+	public static boolean offerLanguageChoice = false;
 
 	private File loadedLicense;
 	private float fontSize;
@@ -122,6 +125,18 @@ public class LightLicenseViewer extends JDialog {
 		public String toString() {
 			return label;
 		}
+	}
+
+	/** The windows already open are translated at once; the callers remember the choice */
+	private JComboBox<I18n.Language> languageCombo() {
+		JComboBox<I18n.Language> combo = new JComboBox<I18n.Language>(I18n.LANGUAGES.toArray(new I18n.Language[0]));
+		combo.setSelectedItem(I18n.getLanguageInfo(I18n.getLanguage()));
+		combo.addActionListener(e -> {
+			I18n.setLanguage(((I18n.Language) combo.getSelectedItem()).code);
+			applyReaderStyle();
+			loadFile(loadedLicense);
+		});
+		return combo;
 	}
 
 	public LightLicenseViewer(File sourceLicense, String header, String title) {
@@ -161,14 +176,17 @@ public class LightLicenseViewer extends JDialog {
 		getContentPane().setLayout(new MigLayout("fill, insets 16, gapy 10", "[grow,fill]", "[][grow,fill][]"));
 
 		// header
-		JPanel headerPanel = new JPanel(new MigLayout("insets 0, wrap 1, gapy 2", "[grow,fill]"));
+		JPanel headerPanel = new JPanel(new MigLayout("insets 0, gapy 2, hidemode 3", "[grow,fill][]"));
 		headerPanel.setOpaque(false);
 		lblNewLabel = new JLabel(correctHeader);
 		lblNewLabel.setFont(deriveFont(base, 6f, Font.BOLD));
-		headerPanel.add(lblNewLabel);
+		headerPanel.add(lblNewLabel, "cell 0 0, wmin 0");
 		lblSubtitle = new JLabel(" ");
 		lblSubtitle.setForeground(muted());
-		headerPanel.add(lblSubtitle);
+		headerPanel.add(lblSubtitle, "cell 0 1, wmin 0");
+		if (offerLanguageChoice && mandatoryChoice) {
+			headerPanel.add(languageCombo(), "cell 1 0 1 2, aligny center");
+		}
 		getContentPane().add(headerPanel, "wrap");
 
 		// reader
@@ -424,7 +442,7 @@ public class LightLicenseViewer extends JDialog {
 
 		btnBrowser.addActionListener((e) -> {
 			try {
-				Desktop.getDesktop().browse(FileVarious.getCanonicalFileSafe(loadedLicense).toURI());
+				Desktop.getDesktop().browse(FileVarious.getCanonicalFileSafe(translationOf(loadedLicense)).toURI());
 			} catch (Exception e1) {
 				dialogHelper.warn(I18n.fmt("msg.cannot_open_browser", e1.getMessage()));
 			}
@@ -492,7 +510,10 @@ public class LightLicenseViewer extends JDialog {
 		Color link = UIManager.getColor("Component.accentColor");
 		link = link != null ? link : new Color(58, 124, 214);
 		Font base = UIManager.getFont("Label.font");
-		String family = base != null ? base.getFamily() : "SansSerif";
+		// the font of the interface has no Chinese glyphs: the logical font has them
+		boolean chinese = "zh".equals(I18n.getLanguage());
+		String family = chinese ? Font.DIALOG : base != null ? base.getFamily() : "SansSerif";
+		base = chinese ? new Font(Font.DIALOG, Font.PLAIN, Math.round(fontSize)) : base;
 
 		HTMLEditorKit kit = new HTMLEditorKit();
 		StyleSheet styles = new StyleSheet();
@@ -513,13 +534,28 @@ public class LightLicenseViewer extends JDialog {
 		jEditorPane.setFont(deriveFont(base, 1f, Font.PLAIN).deriveFont(fontSize));
 	}
 
+	/**
+	 * The file in the language of the interface ({@code name_it.html} beside {@code name.html}), or the file itself when
+	 * there is none: only the ScreepT license is translated, the English text is the one that applies
+	 */
+	static File translationOf(File document) {
+		String name = document.getName();
+		int dot = name.lastIndexOf('.');
+		if (dot < 0 || "en".equals(I18n.getLanguage())) {
+			return document;
+		}
+		File translated = new File(document.getParentFile(), name.substring(0, dot) + "_" + I18n.getLanguage() + name.substring(dot));
+		return translated.isFile() ? translated : document;
+	}
+
 	private void loadFile(File licenseToLoad) {
 		if (licenseToLoad == null) {
 			return;
 		}
 		String fileContent = "License not found at: " + licenseToLoad;
+		File shownFile = translationOf(licenseToLoad);
 		try {
-			fileContent = FileWorker.readFileAsString(licenseToLoad, "UTF-8");
+			fileContent = FileWorker.readFileAsString(shownFile, "UTF-8");
 		} catch (Exception e) {
 			dialogHelper.warn(I18n.t("msg.license_not_found"));
 			licenseLoadedCorrectly = false;
@@ -532,7 +568,7 @@ public class LightLicenseViewer extends JDialog {
 		GuiUtils.scrollJScrollPane(scrollPane, false);
 		jEditorPane.setCaretPosition(0);
 
-		lblSubtitle.setText(licenseToLoad.getName());
+		lblSubtitle.setText(shownFile.getName());
 
 		loadedLicense = licenseToLoad;
 		runFind();
@@ -566,7 +602,7 @@ public class LightLicenseViewer extends JDialog {
 		} catch (BadLocationException e) {
 			// text changed while searching: nothing to highlight
 		}
-		findCount.setText(matches.isEmpty() ? "0 found" : matches.size() + " found");
+		findCount.setText(matches.size() + " " + I18n.tr("found"));
 		if (!matches.isEmpty()) {
 			stepMatch(1);
 		}

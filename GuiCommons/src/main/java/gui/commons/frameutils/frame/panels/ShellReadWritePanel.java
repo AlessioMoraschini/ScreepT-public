@@ -40,8 +40,11 @@ import javax.swing.event.DocumentListener;
 
 import org.apache.commons.io.FileUtils;
 
+import com.formdev.flatlaf.util.UIScale;
+
 import gui.commons.cli.CliSetupDialog;
 import gui.commons.help.HelpIcon;
+import gui.commons.panel.WrapRowLayout;
 import gui.commons.frameutils.frame.om.ConsoleConcatenationMode;
 import gui.commons.frameutils.frame.om.ConsoleConcatenationModeWindows;
 import gui.commons.frameutils.frame.panels.arch.ParentPanel;
@@ -94,7 +97,6 @@ public class ShellReadWritePanel extends ParentPanel {
 	private JButton searchTerminalButton;
 	/** Command line (scpt): add it to the PATH, remove it, open the guide */
 	private JButton cliButton;
-	private static final String CLI_IN_TEXT_MODE = "cell 8 0 1 1, grow";
 	public JLabel labelConcatenationMode;
 	public JLabel lblInteractiveInputDescription;
 	public JLabel lblCurrentFile;
@@ -119,12 +121,12 @@ public class ShellReadWritePanel extends ParentPanel {
 	private Consumer<Boolean> onInteractiveChanged;
 	/** Toolbar parts hidden while the terminal is shown (search, interactive switch and pin stay in the header) */
 	private final List<Component> textModeParts = new ArrayList<Component>();
-	private static final String CELL_SPLIT = "cell 0 2 11 1,grow";
-	private static final String ROWS_TEXT_MODE = "[25px:25px][:0px:30px][50px,grow]";
+	private static final String CELL_SPLIT = "cell 0 2 2 1,grow,wmin 0";
+	private static final String ROWS_TEXT_MODE = "[][:0px:30px][50px,grow]";
 	private static final String LC_TEXT_MODE = "fill, insets 1, hidemode 2";
 	/** Interactive: hidden parts take no room in the grid (hidemode 3) */
 	private static final String LC_INTERACTIVE = "fill, insets 1, hidemode 3";
-	private static final String ROWS_INTERACTIVE = "[25px:25px][0:0:0][50px,grow]";
+	private static final String ROWS_INTERACTIVE = "[][0:0:0][50px,grow]";
 
 	private JFrame parentFrame;
 
@@ -194,16 +196,20 @@ public class ShellReadWritePanel extends ParentPanel {
 	public void initGui() {
 		setLayout(new MigLayout(
 				LC_TEXT_MODE,
-				"[60px][60px][25px][140px][150px:150px:150px][][][][25px][60px, grow][20px]",
-				"[25px:25px][:0px:30px][50px,grow]"));
+				"[][0:0,grow,fill]",
+				ROWS_TEXT_MODE));
 
-		// HEADER
+		// HEADER: one row, wrapped on more rows when the console is narrow
+		JPanel header = new JPanel(new WrapRowLayout(UIScale.scale(4), UIScale.scale(2)));
+		header.setOpaque(false);
+		add(header, "cell 0 0 2 1,grow,wmin 0");
 		playStopPausePanel = new PlayStopPausePanel(playAction(), stopAction(), pauseAction());
 		playStopPausePanel.setPauseVisible(false);
 		playStopPausePanel.setOpaque(true);
 		playStopPausePanel.getPlayButton().setToolTipText(I18n.t("gui.launch_selected_text_or_current_contiguous"));
 		playStopPausePanel.getStopButton().setToolTipText(I18n.t("gui.stop_execution"));
-		add(playStopPausePanel, "cell 0 0 1 1,grow");
+		playStopPausePanel.setPreferredSize(new Dimension(UIScale.scale(86), UIScale.scale(28)));
+		header.add(playStopPausePanel);
 
 		loadNewSavePanel = new LoadNewSavePanel(loadAction(null), newAction(), saveAction(null), saveAsAction());
 		loadNewSavePanel.getLoadButton().setToolTipText(I18n.t("gui.load_file_into_text_area"));
@@ -211,27 +217,32 @@ public class ShellReadWritePanel extends ParentPanel {
 		loadNewSavePanel.getSaveAsButton().setToolTipText(I18n.t("gui.save_current_file_as"));
 		loadNewSavePanel.setNewVisible(false);
 		loadNewSavePanel.setOpaque(true);
-		add(loadNewSavePanel, "cell 1 0 1 1,grow");
+		loadNewSavePanel.setPreferredSize(new Dimension(UIScale.scale(124), UIScale.scale(28)));
+		header.add(loadNewSavePanel);
 
 		clcButton = ScreepTGuiFactory.getButton("", null, null, IconsPathConfigurator.ICON_TEXT_CLEAR, true);
-		add(clcButton, "cell 2 0 1 1,grow");
+		header.add(clcButton);
 
 		checkBoxAutoscroll = ScreepTGuiFactory.getCheckBox(I18n.t("gui.autoscroll"), I18n.t("gui.enable_disable_output_text_area_auto"), false);
-		add(checkBoxAutoscroll, "cell 3 0 1 1,grow");
+		checkBoxAutoscroll.putClientProperty(WrapRowLayout.GROUP, true);
+		header.add(checkBoxAutoscroll);
 
 		checkBoxConcatenation = ScreepTGuiFactory.getCheckBox(I18n.t("gui.concatenate_lines"), I18n.t("gui.when_executing_all_executed_lines_will"), false);
-		add(checkBoxConcatenation, "cell 4 0 1 1,alignx center, aligny center");
+		checkBoxConcatenation.putClientProperty(WrapRowLayout.GROUP, true);
+		header.add(checkBoxConcatenation);
 
 		labelConcatenationMode = ScreepTGuiFactory.getLabel(I18n.t("gui.lines_concatenation_mode"), null, null, null, false);
-		add(labelConcatenationMode, "cell 5 0 1 1,alignx right, aligny center");
+		labelConcatenationMode.putClientProperty(WrapRowLayout.GROUP, true);
+		header.add(labelConcatenationMode);
 
 		comboConcatenationMode = new JComboBox<String>(getComboModes());
 		comboConcatenationMode.setCursor(GuiUtils.CURSOR_HAND);
-		add(comboConcatenationMode, "cell 6 0 1 1, alignx right");
+		header.add(comboConcatenationMode);
 
 		checkBoxInteractive = ScreepTGuiFactory.getCheckBox(I18n.t("gui.interactive"), I18n.t("gui.interactive_terminal_a_real_shell_with"), false);
 		checkBoxInteractive.setEnabled(TerminalPanel.isSupported());
-		add(checkBoxInteractive, "cell 7 0 1 1,alignx center, aligny center, gapleft 12, gapright 8");
+		checkBoxInteractive.putClientProperty(WrapRowLayout.GROUP, true);
+		header.add(checkBoxInteractive);
 
 		lblCurrentFile = ScreepTGuiFactory.getLabel(I18n.t("gui.no_file_loaded"), null, null, null, true);
 		lblCurrentFile.setForeground(Color.DARK_GRAY);
@@ -243,19 +254,25 @@ public class ShellReadWritePanel extends ParentPanel {
 			}
 		});
 		searchTerminalButton.setVisible(false);
-		add(searchTerminalButton, "cell 9 0 1 1, alignx right, aligny center");
+		header.add(searchTerminalButton);
 
 		cliButton = ScreepTGuiFactory.getButton("", null, null, IconsPathConfigurator.ICON_CONSOLE, true);
 		cliButton.setIcon(new HelpIcon(18));
 		cliButton.setToolTipText(I18n.t("cli.button_tip"));
 		cliButton.addActionListener(e -> CliSetupDialog.open(SwingUtilities.getWindowAncestor(this)));
-		add(cliButton, CLI_IN_TEXT_MODE);
+		header.add(cliButton);
 
-		add(lblCurrentFile, "cell 9 0 1 1, alignx right");
+		// pushes the file name and the pin to the right
+		JPanel glue = new JPanel();
+		glue.setOpaque(false);
+		glue.putClientProperty(WrapRowLayout.GROW, 0);
+		header.add(glue);
+		lblCurrentFile.putClientProperty(WrapRowLayout.GROUP, true);
+		header.add(lblCurrentFile);
 
 		pinToTopButton = getPinToTopButton(parentFrame);
 		if(parentFrame != null) {
-			add(pinToTopButton, "cell 10 0 1 1, alignx right, grow");
+			header.add(pinToTopButton);
 		}
 
 		// TOGGLE JTEXT FIELD for interactive input after start
@@ -268,7 +285,7 @@ public class ShellReadWritePanel extends ParentPanel {
 				Color.BLACK,
 				Color.RED,
 				ScreepTGuiFactory.DEFAULT_TEXT_AREA_FONT.deriveFont(15f), true);
-		add(interactiveInputField, "cell 1 1 10 1,grow,hidemode 2");
+		add(interactiveInputField, "cell 1 1,grow,wmin 0,hidemode 2");
 
 
 		// SPLIT PANE
@@ -375,10 +392,6 @@ public class ShellReadWritePanel extends ParentPanel {
 		}
 		searchTerminalButton.setVisible(interactive);
 		MigLayout mig = (MigLayout) getLayout();
-		// interactive: switch and search sit side by side on the left of the header, where the toolbar was
-		mig.setComponentConstraints(checkBoxInteractive, interactive ? "cell 0 0 2 1, alignx left, aligny center" : "cell 7 0 1 1,alignx center, aligny center, gapleft 12, gapright 8");
-		mig.setComponentConstraints(searchTerminalButton, interactive ? "cell 2 0 1 1, alignx left, aligny center" : "cell 9 0 1 1, alignx right, aligny center");
-		mig.setComponentConstraints(cliButton, interactive ? "cell 3 0 1 1, alignx left, aligny center" : CLI_IN_TEXT_MODE);
 		mig.setLayoutConstraints(interactive ? LC_INTERACTIVE : LC_TEXT_MODE);
 		mig.setRowConstraints(interactive ? ROWS_INTERACTIVE : ROWS_TEXT_MODE);
 		revalidate();

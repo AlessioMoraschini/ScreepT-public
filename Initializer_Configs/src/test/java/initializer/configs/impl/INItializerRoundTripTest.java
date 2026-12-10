@@ -110,7 +110,7 @@ public class INItializerRoundTripTest {
 		assertEquals(FileOptions.DEFAULT_FLAG_AUTOSAVE, second.getFileOpt().isFlagAutosave());
 		assertEquals(FileOptions.DEF_fSearchPerformance, second.getFileOpt().getfSearchPerformance());
 		assertEquals(GuiOption.DEFAULT_GUI_STYLE, second.getGuiOpt().getPreferredStyle());
-		assertEquals(UiSizePreset.MEDIUM, second.getGuiOpt().getUiSizePreset());
+		assertEquals(UiSizePreset.SMALL, second.getGuiOpt().getUiSizePreset());
 		assertEquals(GenericOption.DEFAULT_CHARSET, second.getGenOpt().getCharset());
 		assertEquals(GenericOption.DEFAULT_PANEL_CLASS_AT_START, second.getGenOpt().getLastPanelOpened());
 		assertEquals(GenericOption.DEFAULT_VOLUME, second.getGenOpt().getGeneralVolume(), 0.001f);
@@ -540,7 +540,7 @@ public class INItializerRoundTripTest {
 		INItializer r = open();
 		r.readConfigIniFile();
 		assertEquals(GuiOption.DEFAULT_UI_SIZE_PRESET, r.getGuiOpt().getUiSizePreset());
-		assertEquals(100, r.getGuiOpt().getUiMenuFontScale());
+		assertEquals(GuiOption.DEFAULT_UI_SIZE_PRESET.menuFontScale, r.getGuiOpt().getUiMenuFontScale());
 	}
 
 	@Test

@@ -75,10 +75,10 @@ public class OptionBeansTest {
 	}
 
 	@Test
-	public void guiOptionStartsOnMediumPreset() {
+	public void guiOptionStartsOnSmallPreset() {
 		GuiOption g = new GuiOption();
-		assertEquals(UiSizePreset.MEDIUM, g.getUiSizePreset());
-		assertEquals(100, g.getUiGeneralFontScale());
+		assertEquals(UiSizePreset.SMALL, g.getUiSizePreset());
+		assertEquals(90, g.getUiGeneralFontScale());
 		assertEquals(GuiOption.DEFAULT_GUI_STYLE, g.getPreferredStyle());
 		assertEquals(GuiOption.DEFAULT_UI_FONT_FAMILY, g.getUiFontFamily());
 	}

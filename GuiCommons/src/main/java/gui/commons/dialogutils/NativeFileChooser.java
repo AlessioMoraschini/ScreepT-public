@@ -18,6 +18,7 @@
  */
 package gui.commons.dialogutils;
 
+import various.common.light.i18n.I18n;
 import java.awt.Component;
 import java.awt.HeadlessException;
 
@@ -42,6 +43,12 @@ public class NativeFileChooser extends JFileChooser {
 	public static final String NATIVE_DIALOG_PROPERTY = "screept.nativeFileDialog";
 
 	private static final boolean WINDOWS = System.getProperty("os.name", "").toLowerCase().startsWith("windows");
+
+	/** The native dialog is not a Swing component: its title is translated here */
+	@Override
+	public void setDialogTitle(String dialogTitle) {
+		super.setDialogTitle(dialogTitle == null ? null : I18n.tr(dialogTitle));
+	}
 
 	@Override
 	public int showDialog(Component parent, String approveButtonText) throws HeadlessException {
