@@ -176,6 +176,17 @@
 			<groupId>VariousCommonsLight</groupId>
 			<artifactId>VariousCommonsLight</artifactId>
 			<version>${various.common.version}</version>
+			<!-- this artifact is a fat jar (also packed into the launcher): no JavaScript engine in it -->
+			<exclusions>
+				<exclusion>
+					<groupId>org.mozilla</groupId>
+					<artifactId>rhino</artifactId>
+				</exclusion>
+				<exclusion>
+					<groupId>org.mozilla</groupId>
+					<artifactId>rhino-engine</artifactId>
+				</exclusion>
+			</exclusions>
 		</dependency>
 
 	</dependencies>
