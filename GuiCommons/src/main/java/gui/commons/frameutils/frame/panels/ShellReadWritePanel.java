@@ -41,6 +41,7 @@ import javax.swing.event.DocumentListener;
 import org.apache.commons.io.FileUtils;
 
 import gui.commons.cli.CliSetupDialog;
+import gui.commons.help.HelpIcon;
 import gui.commons.frameutils.frame.om.ConsoleConcatenationMode;
 import gui.commons.frameutils.frame.om.ConsoleConcatenationModeWindows;
 import gui.commons.frameutils.frame.panels.arch.ParentPanel;
@@ -93,6 +94,7 @@ public class ShellReadWritePanel extends ParentPanel {
 	private JButton searchTerminalButton;
 	/** Command line (scpt): add it to the PATH, remove it, open the guide */
 	private JButton cliButton;
+	private static final String CLI_IN_TEXT_MODE = "cell 8 0 1 1, grow";
 	public JLabel labelConcatenationMode;
 	public JLabel lblInteractiveInputDescription;
 	public JLabel lblCurrentFile;
@@ -192,7 +194,7 @@ public class ShellReadWritePanel extends ParentPanel {
 	public void initGui() {
 		setLayout(new MigLayout(
 				LC_TEXT_MODE,
-				"[60px][60px][25px][140px][150px:150px:150px][70px][70px:70px][125px][25px][60px, grow][20px]",
+				"[60px][60px][25px][140px][150px:150px:150px][][][][25px][60px, grow][20px]",
 				"[25px:25px][:0px:30px][50px,grow]"));
 
 		// HEADER
@@ -229,7 +231,7 @@ public class ShellReadWritePanel extends ParentPanel {
 
 		checkBoxInteractive = ScreepTGuiFactory.getCheckBox(I18n.t("gui.interactive"), I18n.t("gui.interactive_terminal_a_real_shell_with"), false);
 		checkBoxInteractive.setEnabled(TerminalPanel.isSupported());
-		add(checkBoxInteractive, "cell 7 0 1 1,alignx center, aligny center");
+		add(checkBoxInteractive, "cell 7 0 1 1,alignx center, aligny center, gapleft 12, gapright 8");
 
 		lblCurrentFile = ScreepTGuiFactory.getLabel(I18n.t("gui.no_file_loaded"), null, null, null, true);
 		lblCurrentFile.setForeground(Color.DARK_GRAY);
@@ -244,9 +246,10 @@ public class ShellReadWritePanel extends ParentPanel {
 		add(searchTerminalButton, "cell 9 0 1 1, alignx right, aligny center");
 
 		cliButton = ScreepTGuiFactory.getButton("", null, null, IconsPathConfigurator.ICON_CONSOLE, true);
+		cliButton.setIcon(new HelpIcon(18));
 		cliButton.setToolTipText(I18n.t("cli.button_tip"));
 		cliButton.addActionListener(e -> CliSetupDialog.open(SwingUtilities.getWindowAncestor(this)));
-		add(cliButton, "cell 8 0 1 1, grow");
+		add(cliButton, CLI_IN_TEXT_MODE);
 
 		add(lblCurrentFile, "cell 9 0 1 1, alignx right");
 
@@ -373,8 +376,9 @@ public class ShellReadWritePanel extends ParentPanel {
 		searchTerminalButton.setVisible(interactive);
 		MigLayout mig = (MigLayout) getLayout();
 		// interactive: switch and search sit side by side on the left of the header, where the toolbar was
-		mig.setComponentConstraints(checkBoxInteractive, interactive ? "cell 0 0 2 1, alignx left, aligny center" : "cell 7 0 1 1,alignx center, aligny center");
+		mig.setComponentConstraints(checkBoxInteractive, interactive ? "cell 0 0 2 1, alignx left, aligny center" : "cell 7 0 1 1,alignx center, aligny center, gapleft 12, gapright 8");
 		mig.setComponentConstraints(searchTerminalButton, interactive ? "cell 2 0 1 1, alignx left, aligny center" : "cell 9 0 1 1, alignx right, aligny center");
+		mig.setComponentConstraints(cliButton, interactive ? "cell 3 0 1 1, alignx left, aligny center" : CLI_IN_TEXT_MODE);
 		mig.setLayoutConstraints(interactive ? LC_INTERACTIVE : LC_TEXT_MODE);
 		mig.setRowConstraints(interactive ? ROWS_INTERACTIVE : ROWS_TEXT_MODE);
 		revalidate();

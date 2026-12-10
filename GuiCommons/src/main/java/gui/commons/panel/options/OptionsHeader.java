@@ -18,6 +18,7 @@
  */
 package gui.commons.panel.options;
 
+import gui.commons.help.GuideHelp;
 import various.common.light.gui.ShortcutKeys;
 import java.awt.Font;
 import java.awt.Window;
@@ -51,9 +52,15 @@ public class OptionsHeader extends JPanel {
 
 	private final JTextField searchField = new JTextField();
 
+	/** Adds the "?" that opens the section of the guide about this window */
+	public OptionsHeader withHelp(String guideAnchor) {
+		add(GuideHelp.button(guideAnchor));
+		return this;
+	}
+
 	public <W extends Window & RootPaneContainer> OptionsHeader(String title, OptionsPanel optionsPanel, W window) {
 
-		super(new MigLayout("insets 14 18 10 18", "[]push[]"));
+		super(new MigLayout("insets 14 18 10 18", "[]push[][]"));
 
 		Font base = UIManager.getFont("Label.font");
 		JLabel titleLabel = new JLabel(title);

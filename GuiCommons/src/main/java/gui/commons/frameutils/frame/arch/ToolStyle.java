@@ -18,6 +18,7 @@
  */
 package gui.commons.frameutils.frame.arch;
 
+import gui.commons.help.GuideHelp;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
@@ -128,6 +129,18 @@ public final class ToolStyle {
 		if (description != null && !description.isEmpty()) {
 			header.add(mutedLabel(description));
 		}
+		return header;
+	}
+
+	/** Header with the "?" that opens the section of the guide about this window */
+	public static JPanel header(String title, String description, String guideAnchor) {
+		JPanel header = header(title, description);
+		// beside the title, wherever the header ends in the window
+		JPanel row = new JPanel(new MigLayout("insets 0, gapx 10", "[][]"));
+		row.setOpaque(false);
+		row.add(header.getComponent(0));
+		row.add(GuideHelp.button(guideAnchor));
+		header.add(row, "", 0);
 		return header;
 	}
 

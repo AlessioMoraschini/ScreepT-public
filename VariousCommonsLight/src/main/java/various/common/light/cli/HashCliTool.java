@@ -19,6 +19,7 @@
 package various.common.light.cli;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -26,7 +27,9 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.io.PrintStream;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
@@ -134,11 +137,38 @@ public class HashCliTool implements CliTool {
 		}
 	}
 
+	/** The sum file as text: ">" in Windows PowerShell writes UTF-16, other tools put a mark in front of UTF-8 */
+	private static BufferedReader openSums(File sums) throws IOException {
+		byte[] bytes = Files.readAllBytes(sums.toPath());
+		Charset charset = StandardCharsets.UTF_8;
+		int mark = 0;
+		if (startsWith(bytes, 0xFF, 0xFE)) {
+			charset = StandardCharsets.UTF_16LE;
+			mark = 2;
+		} else if (startsWith(bytes, 0xFE, 0xFF)) {
+			charset = StandardCharsets.UTF_16BE;
+			mark = 2;
+		} else if (startsWith(bytes, 0xEF, 0xBB, 0xBF)) {
+			mark = 3;
+		}
+		return new BufferedReader(new InputStreamReader(new ByteArrayInputStream(bytes, mark, bytes.length - mark), charset));
+	}
+
+	private static boolean startsWith(byte[] bytes, int... mark) {
+		if (bytes.length < mark.length)
+			return false;
+		for (int i = 0; i < mark.length; i++) {
+			if (bytes[i] != (byte) mark[i])
+				return false;
+		}
+		return true;
+	}
+
 	private static int check(File sums, boolean quiet, PrintStream out, PrintStream err) {
 		if (!sums.isFile())
 			return fail(err, sums + ": not a file");
 		int bad = 0, total = 0;
-		try (BufferedReader r = new BufferedReader(new InputStreamReader(new FileInputStream(sums), StandardCharsets.UTF_8))) {
+		try (BufferedReader r = openSums(sums)) {
 			String line;
 			while ((line = r.readLine()) != null) {
 				if (line.trim().isEmpty() || line.startsWith("#"))

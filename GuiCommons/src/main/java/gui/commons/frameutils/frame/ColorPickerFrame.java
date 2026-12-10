@@ -18,6 +18,8 @@
  */
 package gui.commons.frameutils.frame;
 
+import gui.commons.help.GuideHelp;
+import gui.commons.help.GuideAnchors;
 import various.common.light.i18n.I18n;
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -205,8 +207,9 @@ public class ColorPickerFrame extends ParentFrame implements MousePointerCaller 
 		contrastLabel.setToolTipText(I18n.t("gui.contrast_ratio_of_white_and_black"));
 		topBar.add(pickToggle);
 		topBar.add(hint, "wmin 0, wrap");
-		topBar.add(contrastLabel, "span 2, split 2, wmin 0");
+		topBar.add(contrastLabel, "span 2, split 3, wmin 0");
 		topBar.add(statusBadge, "gapleft push");
+		topBar.add(GuideHelp.button(GuideAnchors.COLOR_PICKER));
 		content.add(topBar, "growx, wrap");
 
 		// FORMATS

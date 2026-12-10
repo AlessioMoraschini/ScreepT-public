@@ -18,6 +18,8 @@
  */
 package gui.commons.imagestudio;
 
+import gui.commons.help.GuideHelp;
+import gui.commons.help.GuideAnchors;
 import various.common.light.i18n.I18n;
 import java.awt.Component;
 import java.awt.Graphics2D;
@@ -228,6 +230,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		ToolStyle.hand(background);
 		background.addActionListener(e -> canvas.setBackgroundStyle((String) background.getSelectedItem()));
 		bar.add(background, "wmin 0");
+		bar.add(GuideHelp.button(GuideAnchors.IMAGE_STUDIO));
 		// narrow window or tab: the background choice gives way, the bar never overflows
 		bar.addComponentListener(new java.awt.event.ComponentAdapter() {
 			@Override

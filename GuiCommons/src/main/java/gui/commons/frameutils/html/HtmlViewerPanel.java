@@ -3,6 +3,8 @@
  */
 package gui.commons.frameutils.html;
 
+import various.common.light.i18n.I18n;
+import various.common.light.utility.SystemClipboardUtils;
 import various.common.light.gui.ShortcutKeys;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -49,6 +51,7 @@ import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.nodes.Node;
 import org.jsoup.nodes.TextNode;
+import org.jsoup.select.Elements;
 import org.xhtmlrenderer.extend.NamespaceHandler;
 import org.xhtmlrenderer.render.Box;
 import org.xhtmlrenderer.resource.XMLResource;
@@ -95,6 +98,7 @@ public class HtmlViewerPanel extends JPanel {
 	private int currentHit = -1;
 	private String lastQuery = "";
 	private boolean tocUpdating = false;
+	private Runnable onEscape;
 
 	private static final class Heading {
 		final int level;
@@ -114,6 +118,11 @@ public class HtmlViewerPanel extends JPanel {
 	}
 
 	public HtmlViewerPanel() {
+		this(false);
+	}
+
+	/** @param compact no table of contents: for a window that shows only one section */
+	public HtmlViewerPanel(boolean compact) {
 		super(new BorderLayout());
 
 		xhtml.setOpaque(true);
@@ -157,8 +166,8 @@ public class HtmlViewerPanel extends JPanel {
 		split.setDividerSize(4);
 		split.setContinuousLayout(true);
 
-		add(buildToolbar(), BorderLayout.NORTH);
-		add(split, BorderLayout.CENTER);
+		add(buildToolbar(compact), BorderLayout.NORTH);
+		add(compact ? rightSide : split, BorderLayout.CENTER);
 		installKeys();
 	}
 
@@ -185,29 +194,73 @@ public class HtmlViewerPanel extends JPanel {
 
 	/** Loads a page: file path or file:/http: URI. Safe to call from any thread. */
 	public void load(final String pathOrUri) {
+		loadInBackground(pathOrUri, () -> read(pathOrUri, null));
+	}
+
+	/**
+	 * Loads only the section with this id, from the first of the files that has it. When none has it, the first file is shown
+	 * from the top. Safe to call from any thread.
+	 */
+	public void loadSection(final String id, final File... guides) {
+		loadInBackground(id, () -> {
+			for (File guide : guides) {
+				Loaded section = guide.isFile() ? read(guide.getPath(), id) : null;
+				if (section != null) {
+					return section;
+				}
+			}
+			return read(guides[0].getPath(), null);
+		});
+	}
+
+	/** A page ready to be shown */
+	private static final class Loaded {
+		final Document page;
+		final String base;
+
+		Loaded(Document page, String base) {
+			this.page = page;
+			this.base = base;
+		}
+	}
+
+	private void loadInBackground(final String what, final java.util.concurrent.Callable<Loaded> reader) {
 		loading.incrementAndGet();
 		new Thread(() -> {
 			try {
-				URI uri = pathOrUri.startsWith("file:") || pathOrUri.startsWith("http") ? URI.create(pathOrUri) : new File(pathOrUri).toURI();
-				String html;
-				if ("file".equals(uri.getScheme())) {
-					html = new String(Files.readAllBytes(new File(uri).toPath()), StandardCharsets.UTF_8);
-				} else {
-					html = Jsoup.connect(uri.toString()).get().outerHtml();
-				}
-				final Document prepared = prepare(html, uri.toString());
+				final Loaded loaded = reader.call();
 				SwingUtilities.invokeLater(() -> {
-					show(prepared, uri.toString());
+					show(loaded.page, loaded.base);
 					loadFinished();
 				});
 			} catch (Exception e) {
-				logger.error("Cannot load " + pathOrUri, e);
+				logger.error("Cannot load " + what, e);
 				SwingUtilities.invokeLater(() -> {
-					showError(pathOrUri, e);
+					showError(what, e);
 					loadFinished();
 				});
 			}
 		}, "html-viewer-loader").start();
+	}
+
+	/** Reads and prepares a page, or one section of it: null when the section is not there */
+	private Loaded read(String pathOrUri, String sectionId) throws Exception {
+		URI uri = pathOrUri.startsWith("file:") || pathOrUri.startsWith("http") ? URI.create(pathOrUri) : new File(pathOrUri).toURI();
+		String html;
+		if ("file".equals(uri.getScheme())) {
+			html = new String(Files.readAllBytes(new File(uri).toPath()), StandardCharsets.UTF_8);
+		} else {
+			html = Jsoup.connect(uri.toString()).get().outerHtml();
+		}
+		Document page = Jsoup.parse(html, uri.toString());
+		if (sectionId != null) {
+			// before prepare(): it gives an id to every heading, and the ids are what bounds a section
+			page = GuideSection.extract(page, sectionId);
+			if (page == null) {
+				return null;
+			}
+		}
+		return new Loaded(prepare(page), uri.toString());
 	}
 
 	/**
@@ -247,6 +300,21 @@ public class HtmlViewerPanel extends JPanel {
 		languageUpdating = was;
 	}
 
+	/** For a window that is only the guide: ESC runs this (with a search written, the first ESC clears it) */
+	public void setOnEscape(Runnable action) {
+		onEscape = action;
+		bind(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "escapeViewer", this::escape);
+	}
+
+	private void escape() {
+		if (!searchField.getText().isEmpty()) {
+			searchField.setText("");
+			search("", true);
+		} else if (onEscape != null) {
+			onEscape.run();
+		}
+	}
+
 	public void focusSearch() {
 		searchField.requestFocusInWindow();
 		searchField.selectAll();
@@ -266,8 +334,7 @@ public class HtmlViewerPanel extends JPanel {
 
 	// ------------------------------------------------------------------ page preparation
 
-	private Document prepare(String html, String base) {
-		Document d = Jsoup.parse(html, base);
+	private Document prepare(Document d) {
 		d.select("script, style, link[rel=stylesheet], noscript").remove();
 		// the guide title block (two static logos) is replaced by the animated hero above the page
 		if (!d.select("#titleBlock").isEmpty()) {
@@ -292,6 +359,11 @@ public class HtmlViewerPanel extends JPanel {
 				h.attr("id", "sec-" + (++n));
 			}
 			headings.add(new Heading(h.tagName().charAt(1) - '0', text, h.id()));
+		}
+		// the renderer cannot select text: every block of commands gets a link that copies it
+		int block = 0;
+		for (Element pre : d.select("pre")) {
+			pre.before("<div class=\"copy\"><a href=\"#copy-" + block++ + "\">" + escape(I18n.t("help.copy")) + "</a></div>");
 		}
 		d.head().appendElement("style").attr("type", "text/css").appendChild(new DataNode(theme()));
 		d.outputSettings().syntax(Document.OutputSettings.Syntax.xml).escapeMode(org.jsoup.nodes.Entities.EscapeMode.xhtml)
@@ -365,6 +437,10 @@ public class HtmlViewerPanel extends JPanel {
 			return;
 		}
 		int hash = uri.indexOf('#');
+		if (uri.startsWith("#copy-") && source != null) {
+			copyBlock(Integer.parseInt(uri.substring("#copy-".length())));
+			return;
+		}
 		if (uri.startsWith("#") || (hash > 0 && baseUrl.length() > 0 && uri.substring(0, hash).equals(baseUrl.replaceAll("#.*$", "")))) {
 			scrollToId(uri.substring(hash + 1));
 			return;
@@ -375,6 +451,14 @@ public class HtmlViewerPanel extends JPanel {
 			}
 		} catch (Exception e) {
 			logger.error("Cannot open link " + uri, e);
+		}
+	}
+
+	private void copyBlock(int index) {
+		Elements blocks = source.select("pre");
+		if (index < blocks.size()) {
+			SystemClipboardUtils.setClipobardString(blocks.get(index).wholeText().trim());
+			countLabel.setText(I18n.t("help.copied"));
 		}
 	}
 
@@ -509,7 +593,7 @@ public class HtmlViewerPanel extends JPanel {
 
 	// ------------------------------------------------------------------ toolbar and keys
 
-	private JComponent buildToolbar() {
+	private JComponent buildToolbar(boolean compact) {
 		JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
 		bar.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, borderColor()));
 
@@ -558,8 +642,7 @@ public class HtmlViewerPanel extends JPanel {
 
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				searchField.setText("");
-				search("", true);
+				escape();
 			}
 		});
 
@@ -574,7 +657,9 @@ public class HtmlViewerPanel extends JPanel {
 		JButton zoomIn = button("A+", "Zoom in (Ctrl +)");
 		zoomIn.addActionListener(e -> zoomIn());
 
-		bar.add(toc);
+		if (!compact) {
+			bar.add(toc);
+		}
 		bar.add(searchField);
 		bar.add(prev);
 		bar.add(next);
@@ -670,6 +755,7 @@ public class HtmlViewerPanel extends JPanel {
 			+ "code, kbd, tt { font-family: Consolas, 'Courier New', monospace; font-size: 0.92em; background: " + codeBg + "; color: " + accent2 + "; padding: 1px 5px; border: 1px solid " + line + "; }\n"
 			+ "pre { font-family: Consolas, 'Courier New', monospace; background: " + codeBg + "; border: 1px solid " + line + "; padding: 10px 14px; margin: 0.9em 0; }\n"
 			+ "pre code { border: 0; padding: 0; background: transparent; }\n"
+			+ ".copy { text-align: right; font-size: 0.85em; margin: 0.6em 0 -0.7em 0; }\n"
 			+ "table { border-collapse: collapse; margin: 0.9em 0; }\n"
 			+ "th, td { border: 1px solid " + line + "; padding: 6px 12px; text-align: left; }\n"
 			+ "th { background: " + codeBg + "; color: " + accent + "; }\n"

@@ -18,6 +18,7 @@
  */
 package hw.commons.main;
 
+import gui.commons.help.GuideAnchors;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -469,7 +470,7 @@ public class HwInfoFrame extends ParentFrame{
 	private JPanel buildHeader() {
 		JPanel header = new JPanel(new MigLayout("insets 0, fillx", "[grow,fill][]"));
 		header.setOpaque(false);
-		header.add(ToolStyle.header(I18n.t("hw.title"), I18n.t("hw.subtitle")), "growx");
+		header.add(ToolStyle.header(I18n.t("hw.title"), I18n.t("hw.subtitle"), GuideAnchors.HARDWARE), "growx");
 
 		JPanel buttons = new JPanel(new MigLayout("insets 0, gapx 8", "[][][]"));
 		buttons.setOpaque(false);

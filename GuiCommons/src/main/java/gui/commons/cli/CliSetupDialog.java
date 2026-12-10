@@ -20,7 +20,6 @@ package gui.commons.cli;
 
 import java.awt.Dialog;
 import java.awt.Window;
-import java.util.function.Consumer;
 
 import javax.swing.JButton;
 import javax.swing.JDialog;
@@ -29,9 +28,13 @@ import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 
 import gui.commons.frameutils.frame.arch.ToolStyle;
+import gui.commons.help.GuideAnchors;
+import gui.commons.help.GuideHelp;
 import gui.commons.imagestudio.DialogFit;
 import net.miginfocom.swing.MigLayout;
 import os.commons.cli.CliPathManager;
+import various.common.light.cli.CliTool;
+import various.common.light.cli.Scpt;
 import various.common.light.i18n.I18n;
 
 /**
@@ -40,12 +43,6 @@ import various.common.light.i18n.I18n;
  */
 public class CliSetupDialog extends JDialog {
 	private static final long serialVersionUID = 1L;
-
-	/** Opens the guide at an anchor: set by the application (the guide lives in the main module) */
-	private static Consumer<String> guideOpener;
-
-	/** Anchor of the guide section about the command line */
-	public static final String GUIDE_ANCHOR = "cli";
 
 	/** The window while it is open: modeless (the guide must stay usable), so one at a time */
 	private static CliSetupDialog opened;
@@ -72,6 +69,8 @@ public class CliSetupDialog extends JDialog {
 		sample.setFont(ToolStyle.mono(0f));
 		content.add(tryIt, "gaptop 6");
 		content.add(sample, "gapleft 6");
+		content.add(ToolStyle.mutedLabel(I18n.t("cli.howto")), "gaptop 6");
+		content.add(howTo(), "gapleft 6");
 		content.add(ToolStyle.mutedLabel(wrap(I18n.t("cli.reopen_note"))), "gaptop 6, wmin 0");
 		content.add(message, "wmin 0");
 
@@ -87,12 +86,7 @@ public class CliSetupDialog extends JDialog {
 
 		add.addActionListener(e -> run(true));
 		remove.addActionListener(e -> run(false));
-		guide.addActionListener(e -> {
-			if (guideOpener != null) {
-				guideOpener.accept(GUIDE_ANCHOR);
-			}
-		});
-		guide.setEnabled(guideOpener != null);
+		guide.addActionListener(e -> GuideHelp.open(getOwner(), GuideAnchors.CLI));
 		close.addActionListener(e -> dispose()); // closed by user
 		getRootPane().setDefaultButton(close);
 		ToolStyle.bindKey(this, javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0), "closeCli", this::dispose);
@@ -104,8 +98,20 @@ public class CliSetupDialog extends JDialog {
 		refresh();
 	}
 
-	public static void setGuideOpener(Consumer<String> opener) {
-		guideOpener = opener;
+	/** One button for each tool of scpt: its section of the guide, with examples */
+	private JPanel howTo() {
+		JPanel tools = new JPanel(new MigLayout("insets 0, gap 6 6, wrap 4", "[fill,sg][fill,sg][fill,sg][fill,sg]", ""));
+		tools.setOpaque(false);
+		for (CliTool tool : Scpt.tools()) {
+			JButton button = ToolStyle.button(tool.name(), null, tool.summary());
+			button.addActionListener(e -> GuideHelp.open(getOwner(), GuideAnchors.cliTool(tool.name())));
+			tools.add(button);
+		}
+		// the Shell window itself, where this window is opened from
+		JButton shell = ToolStyle.button("shell", null, I18n.t("gui.interactive_terminal_a_real_shell_with"));
+		shell.addActionListener(e -> GuideHelp.open(getOwner(), GuideAnchors.SHELL));
+		tools.add(shell);
+		return tools;
 	}
 
 	/** Opens the window for the ScreepT that is running (the launchers next to its jar) */

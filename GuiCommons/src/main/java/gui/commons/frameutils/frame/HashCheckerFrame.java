@@ -18,6 +18,7 @@
  */
 package gui.commons.frameutils.frame;
 
+import gui.commons.help.GuideAnchors;
 import various.common.light.i18n.I18n;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -179,7 +180,7 @@ public class HashCheckerFrame extends ParentFrame {
 		JPanel content = new JPanel(new MigLayout("wrap 1, fill, insets 14 18 14 18, gapy 10, hidemode 3", "[grow,fill]", "[][][][grow,fill][]"));
 		setContentPane(content);
 
-		content.add(ToolStyle.header("File Hash Checker", "Drop a file or a folder anywhere in this window, or browse for it"));
+		content.add(ToolStyle.header("File Hash Checker", "Drop a file or a folder anywhere in this window, or browse for it", GuideAnchors.HASH));
 
 		// FILE
 		fileCard = ToolStyle.card(new MigLayout("insets 0, fillx, gap 8 6, hidemode 3", "[][grow,fill][][]", "[][]"));

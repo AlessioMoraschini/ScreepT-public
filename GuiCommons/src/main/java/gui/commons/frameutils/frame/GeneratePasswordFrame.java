@@ -18,6 +18,7 @@
  */
 package gui.commons.frameutils.frame;
 
+import gui.commons.help.GuideAnchors;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -152,7 +153,7 @@ public class GeneratePasswordFrame extends ParentFrame {
 		JPanel content = new JPanel(new MigLayout("wrap 1, fill, insets 14 18 14 18, gapy 10", "[grow,fill]", "[][][][]"));
 		setContentPane(content);
 
-		content.add(ToolStyle.header("Password Generator", "Random passwords from the characters you choose, or derived from a word"));
+		content.add(ToolStyle.header("Password Generator", "Random passwords from the characters you choose, or derived from a word", GuideAnchors.PASSWORD));
 
 		// OUTPUT
 		JPanel output = ToolStyle.card(new MigLayout("insets 0, fillx, gap 8 6", "[grow,fill][][]", "[][]"));

@@ -62,6 +62,19 @@ public class ScptCliTest {
 	}
 
 	@Test
+	public void checkReadsSumFilesWrittenByPowerShell() throws Exception {
+		File f = tmp.newFile("abc.txt");
+		Files.write(f.toPath(), "abc".getBytes(StandardCharsets.UTF_8));
+		String line = scpt("hash", f.getPath()).out;
+		File sums = tmp.newFile("sums.txt");
+		for (byte[] content : new byte[][] { ("\uFEFF" + line).getBytes(StandardCharsets.UTF_16LE),
+				("\uFEFF" + line).getBytes(StandardCharsets.UTF_16BE), ("\uFEFF" + line).getBytes(StandardCharsets.UTF_8) }) {
+			Files.write(sums.toPath(), content);
+			assertEquals(0, scpt("hash", "-c", sums.getPath()).code);
+		}
+	}
+
+	@Test
 	public void noArgumentsAndUnknownToolAreErrors() {
 		Out none = scpt();
 		assertEquals(2, none.code);
