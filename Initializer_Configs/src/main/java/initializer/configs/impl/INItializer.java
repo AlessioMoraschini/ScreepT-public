@@ -18,6 +18,7 @@
  */
 package initializer.configs.impl;
 
+import various.common.light.files.om.FileTreeSort;
 import java.awt.Color;
 import java.io.File;
 import java.util.ArrayList;
@@ -346,6 +347,8 @@ public class INItializer extends INItializerParent {
 		text(TEXT_EDITOR_OPT, "prefDictspellChecker", TextEditorOption.DEF_prefDictspellChecker, () -> te.prefDictspellChecker, te::setPrefDictspellChecker);
 		freeText(TEXT_EDITOR_OPT, "viewerAssociations", () -> te.viewerAssociations, value -> te.viewerAssociations = value);
 		freeText(TEXT_EDITOR_OPT, "customShortcuts", () -> te.customShortcuts, value -> te.customShortcuts = value);
+		key(TEXT_EDITOR_OPT, "fileTreeSort", raw -> te.fileTreeSort = parseEnum(FileTreeSort.class, raw, FileTreeSort.MODIFIED),
+				() -> te.fileTreeSort.name());
 		freeText(TEXT_EDITOR_OPT, "treeFilterRules", () -> te.treeFilterRules, value -> te.treeFilterRules = value);
 		freeText(TEXT_EDITOR_OPT, "pluginViewersSeen", () -> te.pluginViewersSeen, value -> te.pluginViewersSeen = value);
 

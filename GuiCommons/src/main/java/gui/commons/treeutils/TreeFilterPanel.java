@@ -135,7 +135,7 @@ public class TreeFilterPanel extends JPanel {
 	private int[] lastMatches;
 	private boolean lastOver;
 
-	private String[] expansionBefore;
+	private List<File> expansionBefore;
 	private boolean filtering;
 
 	private static final class SearchResult {
@@ -355,7 +355,7 @@ public class TreeFilterPanel extends JPanel {
 		if (filtering && model instanceof FileTreeNamedModel) {
 			((FileTreeNamedModel) model).setFilterView(null);
 			if (expansionBefore != null) {
-				TreeUtils.restoreExpansionStates(tree, expansionBefore);
+				TreeUtils.expandFiles(tree, expansionBefore);
 			}
 		}
 		filtering = false;
@@ -585,7 +585,7 @@ public class TreeFilterPanel extends JPanel {
 			return;
 		}
 		if (!filtering) {
-			expansionBefore = TreeUtils.getExpansionStates(tree);
+			expansionBefore = TreeUtils.getExpandedFiles(tree);
 			filtering = true;
 		}
 		((FileTreeNamedModel) model).setFilterView(result.view);

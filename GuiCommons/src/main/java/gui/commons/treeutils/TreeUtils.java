@@ -18,6 +18,8 @@
  */
 package gui.commons.treeutils;
 
+import java.util.Deque;
+import java.util.ArrayDeque;
 import java.awt.Color;
 import java.awt.Rectangle;
 import java.io.File;
@@ -31,14 +33,12 @@ import java.util.StringTokenizer;
 import javax.swing.JTree;
 import javax.swing.SwingUtilities;
 import javax.swing.ToolTipManager;
-import javax.swing.text.Position.Bias;
 import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.TreeModel;
 import javax.swing.tree.TreeNode;
 import javax.swing.tree.TreePath;
 
 import various.common.light.files.om.FileNamed;
-import various.common.light.om.LimitedConcurrentList;
 
 public class TreeUtils {
 	
@@ -330,30 +330,11 @@ public class TreeUtils {
 				return nodePath;
 			}
 			
-			File root = ((FileNamed)tree.getModel().getRoot()).mFile;
-			if(root != null) {
-				root = root.getAbsoluteFile();
-			}
-			
-			LimitedConcurrentList<File> nodes = new LimitedConcurrentList<File>(Integer.MAX_VALUE);
-			File current = new File(fileToSelect.getCanonicalPath());
-			
-			// find all nodes till root
-			while((current != null && current.exists()) && !current.getName().equals(root.getName())){
-				nodes.add(current);
-				current = current.getParentFile();
-			}
-			nodes.add(new File(root.getCanonicalPath()));
-			// start selection from root node
-			int lastSelRow = 0;
-			while(nodes.getList().size() > 0){
-				File currentSelection = nodes.getLast();
-				nodePath = tree.getNextMatch(currentSelection.getName(), lastSelRow, Bias.Forward);
+			nodePath = pathOf(tree.getModel(), fileToSelect);
+			if (nodePath != null) {
 				tree.setExpandsSelectedPaths(true);
 				tree.setSelectionPath(nodePath);
 				tree.expandPath(nodePath);
-				nodes.removeLast();
-				lastSelRow = tree.getRowForPath(nodePath);
 			}
 			return nodePath;
 		} catch (Exception e) {
@@ -361,7 +342,65 @@ public class TreeUtils {
 		} finally {
 			scrollToVisible(tree, true);
 		}
-		
+
+	}
+
+	/** Path of the node of a file in a named file tree, matching whole names folder by folder; null when it is not there */
+	public static TreePath pathOf(TreeModel model, File file) throws IOException {
+		Object root = model.getRoot();
+		File rootFile = ((FileNamed) root).mFile.getCanonicalFile();
+		Deque<String> names = new ArrayDeque<String>();
+		File current = file.getCanonicalFile();
+		while (current != null && !current.equals(rootFile)) {
+			names.push(current.getName());
+			current = current.getParentFile();
+		}
+		if (current == null) {
+			return null;
+		}
+		TreePath path = new TreePath(root);
+		for (String name : names) {
+			Object parent = path.getLastPathComponent();
+			Object found = null;
+			for (int i = 0; i < model.getChildCount(parent) && found == null; i++) {
+				FileNamed child = (FileNamed) model.getChild(parent, i);
+				// File equality follows the case rules of the file system
+				if (new File(child.mFile.getName()).equals(new File(name))) {
+					found = child;
+				}
+			}
+			if (found == null) {
+				return null;
+			}
+			path = path.pathByAddingChild(found);
+		}
+		return path;
+	}
+
+	/** Open folders of a named file tree, to open them again after a change of model or order (rows may move) */
+	public static List<File> getExpandedFiles(JTree tree) {
+		List<File> open = new ArrayList<File>();
+		Object root = tree.getModel() == null ? null : tree.getModel().getRoot();
+		if (root instanceof FileNamed) {
+			Enumeration<TreePath> paths = tree.getExpandedDescendants(new TreePath(root));
+			while (paths != null && paths.hasMoreElements()) {
+				open.add(((FileNamed) paths.nextElement().getLastPathComponent()).mFile);
+			}
+		}
+		return open;
+	}
+
+	public static void expandFiles(JTree tree, List<File> folders) {
+		for (File folder : folders) {
+			try {
+				TreePath path = pathOf(tree.getModel(), folder);
+				if (path != null) {
+					tree.expandPath(path);
+				}
+			} catch (IOException e) {
+				// that folder stays closed
+			}
+		}
 	}
 
 	public static void scrollToVisible(JTree tree, boolean scrollLeft) {

@@ -375,4 +375,58 @@ public class TreeEngineTest {
 		assertEquals("src", ((File) p.getPathComponent(0)).getName());
 		assertNull(TreeUtils.selectFileInNamedFileTree(null, new JTree(), true));
 	}
+
+	/** By date folders and files are mixed, and a name that is the start of a newer one is not taken for it */
+	@Test
+	public void byDateNewestFirstAndSelectionMatchesTheWholeName() throws Exception {
+		java.io.File root = java.nio.file.Files.createTempDirectory("tree-sort").toFile();
+		java.io.File old = new java.io.File(root, "a");
+		java.io.File dir = new java.io.File(root, "dir");
+		java.io.File newer = new java.io.File(root, "a.bak");
+		org.junit.Assert.assertTrue(old.createNewFile() && dir.mkdir() && newer.createNewFile());
+		old.setLastModified(1_000_000_000_000L);
+		dir.setLastModified(1_100_000_000_000L);
+		newer.setLastModified(1_200_000_000_000L);
+
+		javax.swing.JTree tree = new javax.swing.JTree(new gui.commons.treeutils.om.FileTreeNamedModel(
+				new various.common.light.files.om.FileNamed(root), various.common.light.files.om.FileTreeSort.MODIFIED));
+		javax.swing.tree.TreeModel model = tree.getModel();
+		String[] names = new String[3];
+		for (int i = 0; i < 3; i++) {
+			names[i] = ((various.common.light.files.om.FileNamed) model.getChild(model.getRoot(), i)).getFile().getName();
+		}
+		org.junit.Assert.assertArrayEquals(new String[] { "a.bak", "dir", "a" }, names);
+
+		javax.swing.tree.TreePath selected = TreeUtils.selectFileInNamedFileTree(old, tree, true);
+		org.junit.Assert.assertEquals(old.getName(),
+				((various.common.light.files.om.FileNamed) selected.getLastPathComponent()).getFile().getName());
+
+		newer.delete();
+		dir.delete();
+		old.delete();
+		root.delete();
+	}
+
+	@Test
+	public void openFoldersStayOpenWhenTheOrderChanges() throws Exception {
+		java.io.File root = java.nio.file.Files.createTempDirectory("tree-open").toFile();
+		java.io.File nested = new java.io.File(root, "b/inner");
+		java.io.File other = new java.io.File(root, "a");
+		org.junit.Assert.assertTrue(nested.mkdirs() && other.mkdir());
+		various.common.light.files.om.FileNamed named = new various.common.light.files.om.FileNamed(root);
+		javax.swing.JTree tree = new javax.swing.JTree(new gui.commons.treeutils.om.FileTreeNamedModel(named,
+				various.common.light.files.om.FileTreeSort.NAME));
+		tree.expandPath(TreeUtils.pathOf(tree.getModel(), nested));
+
+		java.util.List<java.io.File> open = TreeUtils.getExpandedFiles(tree);
+		tree.setModel(new gui.commons.treeutils.om.FileTreeNamedModel(named, various.common.light.files.om.FileTreeSort.MODIFIED));
+		TreeUtils.expandFiles(tree, open);
+
+		org.junit.Assert.assertTrue(tree.isExpanded(TreeUtils.pathOf(tree.getModel(), nested)));
+		org.junit.Assert.assertFalse(tree.isExpanded(TreeUtils.pathOf(tree.getModel(), other)));
+		nested.delete();
+		nested.getParentFile().delete();
+		other.delete();
+		root.delete();
+	}
 }

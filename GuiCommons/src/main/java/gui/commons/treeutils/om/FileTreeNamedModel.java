@@ -18,6 +18,8 @@
  */
 package gui.commons.treeutils.om;
 
+import various.common.light.files.om.FileTreeSort;
+import java.util.IdentityHashMap;
 import java.io.File;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -35,7 +37,7 @@ import javax.swing.tree.TreePath;
 import various.common.light.files.om.FileNamed;
 
 /**
- * File tree model. The content of every folder is read from disk once and kept (folders first, then files, both by name):
+ * File tree model. The content of every folder is read from disk once and kept, in the order of a {@link FileTreeSort}:
  * the tree asks for children, count and leaf status on every paint, and reading the folder each time made big folders very
  * slow. The cache is renewed by creating a new model, or by {@link #hasChangedOnDisk()} followed by a new model.
  * It can also show only the result of a filter ({@link #setFilterView}): the matching entries and their folders, taken from memory
@@ -57,6 +59,13 @@ public class FileTreeNamedModel implements TreeModel {
 		}
 	};
 
+	private static final Comparator<FileNamed> BY_NAME = new Comparator<FileNamed>() {
+		@Override
+		public int compare(FileNamed a, FileNamed b) {
+			return a.getFileName().compareToIgnoreCase(b.getFileName());
+		}
+	};
+
 	private static final class Entry {
 		FileNamed[] all;
 		long modified;
@@ -67,8 +76,31 @@ public class FileTreeNamedModel implements TreeModel {
 	private final List<TreeModelListener> listeners = new CopyOnWriteArrayList<TreeModelListener>();
 	private FileNameIndex.View filterView;
 
+	private final FileTreeSort sort;
+
 	public FileTreeNamedModel(final FileNamed root) {
+		this(root, FileTreeSort.FOLDERS_FIRST);
+	}
+
+	public FileTreeNamedModel(final FileNamed root, FileTreeSort sort) {
 		mFile = root;
+		this.sort = sort;
+	}
+
+	private void sort(FileNamed[] sons) {
+		if (sort != FileTreeSort.MODIFIED) {
+			Arrays.sort(sons, sort == FileTreeSort.NAME ? BY_NAME : FOLDERS_FIRST);
+			return;
+		}
+		// each time is read once: a file written while sorting would break the order contract
+		final Map<FileNamed, Long> times = new IdentityHashMap<FileNamed, Long>();
+		for (FileNamed son : sons) {
+			times.put(son, son.mFile.lastModified());
+		}
+		Arrays.sort(sons, (a, b) -> {
+			int newestFirst = Long.compare(times.get(b), times.get(a));
+			return newestFirst != 0 ? newestFirst : BY_NAME.compare(a, b);
+		});
 	}
 
 	private synchronized Entry entry(FileNamed parent) {
@@ -81,7 +113,7 @@ public class FileTreeNamedModel implements TreeModel {
 			if (sons == null || sons.length == 0) {
 				e.all = NONE;
 			} else {
-				Arrays.sort(sons, FOLDERS_FIRST);
+				sort(sons);
 				e.all = sons;
 			}
 			cache.put(dir, e);

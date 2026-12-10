@@ -18,6 +18,7 @@
  */
 package initializer.configs.impl.om;
 
+import various.common.light.files.om.FileTreeSort;
 import java.awt.Color;
 import java.awt.Font;
 import java.io.File;
@@ -164,6 +165,8 @@ public class TextEditorOption {
 	public String customShortcuts = "";
 	/** Exclusion rules of the file tree filter, serialized by TreeFilterRules (empty = defaults) */
 	public String treeFilterRules = "";
+	/** Order of the file tree of the editor */
+	public FileTreeSort fileTreeSort = FileTreeSort.MODIFIED;
 	public Double dividerBottomPosRatio;
 	public int dividerFileTreePosX;
 	public int dividerRightPanePosX;
@@ -272,6 +275,7 @@ public class TextEditorOption {
 		clipboardSyncStyle = DEF_clipboardSyncStyle;
 		mapViewActive = DEF_mapViewActive;
 		treeLocked = DEFAULT_TREE_LOCKED;
+		fileTreeSort = FileTreeSort.MODIFIED;
 		workspaceViewSelected = DEFAULT_WORKSPACE_VIEW_SELECTED;
 		defaultAutoSyntaxSync = DFAULT_AUTO_SYNTAX_SYN_FLAG;
 		preferredSyntaxIfNotSync = DEF_preferredSyntaxIfNotSync;
