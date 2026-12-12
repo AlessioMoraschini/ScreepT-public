@@ -88,8 +88,7 @@
 		<dependency>
 		    <groupId>org.jsoup</groupId>
 		    <artifactId>jsoup</artifactId>
-		    <!-- <version>${jsoup.version}</version> -->
-		    <version>1.12.2</version>
+		    <version>${jsoup.version}</version>
 		</dependency>
 		
 				

@@ -106,12 +106,12 @@
 		<dependency>
 			<groupId>org.mozilla</groupId>
 			<artifactId>rhino</artifactId>
-			<version>1.7.14</version>
+			<version>1.7.14.1</version>
 		</dependency>
 		<dependency>
 			<groupId>org.mozilla</groupId>
 			<artifactId>rhino-engine</artifactId>
-			<version>1.7.14</version>
+			<version>1.7.14.1</version>
 		</dependency>
 
 		<!-- Exclude test only dependencies from build -->

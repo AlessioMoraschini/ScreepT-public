@@ -9,6 +9,7 @@ import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.nodes.Node;
+import org.jsoup.nodes.TextNode;
 
 class CopyNode {
     private static final String[] VOID_ELEMENTS = {
@@ -57,10 +58,23 @@ class CopyNode {
         return element.nodeName().equals("code") || (parent != null && parent.isCode());
     }
 
+    /** Like textContent in the DOM: text nodes only. Element.wholeText() of newer jsoup gives a new line for every br */
+    private static String textContent (Element element) {
+        StringBuilder text = new StringBuilder();
+        for (Node child : element.childNodes()) {
+            if (child instanceof TextNode) {
+                text.append(((TextNode)child).getWholeText());
+            } else if (child instanceof Element) {
+                text.append(textContent((Element)child));
+            }
+        }
+        return text.toString();
+    }
+
     static boolean isBlank (Node element) {
         String textContent;
         if (element instanceof Element) {
-            textContent = ((Element)element).wholeText();
+            textContent = textContent((Element)element);
         } else {
             textContent = element.outerHtml();
         }
@@ -77,7 +91,7 @@ class CopyNode {
         if (!isBlock(element)) {
             String textContent;
             if (element instanceof Element) {
-                textContent = ((Element)element).wholeText();
+                textContent = textContent((Element)element);
             } else {
                 textContent = element.outerHtml();
             }
