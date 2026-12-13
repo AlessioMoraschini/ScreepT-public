@@ -131,13 +131,13 @@ public class ImageSettingsPanel extends JPanel {
 
 		accordion.addSection(SEC_CONVERT, buildConvert(), StudioMode.BASIC, true);
 		accordion.addSection(SEC_RESIZE, buildResize(), StudioMode.BASIC, false);
-		accordion.addSection(SEC_CROP, buildCrop(), StudioMode.CLASSIC, false);
-		accordion.addSection(SEC_ADJUST, buildAdjustments(), StudioMode.CLASSIC, false);
-		accordion.addSection(SEC_EFFECTS, buildEffects(), StudioMode.CLASSIC, false);
-		accordion.addSection(SEC_FILTERS, buildFilters(), StudioMode.CLASSIC, false);
+		accordion.addSection(SEC_CROP, animated(buildCrop(), Animation.CROP), StudioMode.CLASSIC, false);
+		accordion.addSection(SEC_ADJUST, animated(buildAdjustments(), Animation.ADJUSTMENTS), StudioMode.CLASSIC, false);
+		accordion.addSection(SEC_EFFECTS, animated(buildEffects(), Animation.EFFECTS), StudioMode.CLASSIC, false);
+		accordion.addSection(SEC_FILTERS, animated(buildFilters(), Animation.FILTERS), StudioMode.CLASSIC, false);
 		accordion.addSection(SEC_PSY, buildPsychedelia(), StudioMode.CLASSIC, false);
-		accordion.addSection(SEC_TRANSFORM, buildTransform(), StudioMode.CLASSIC, false);
-		accordion.addSection(SEC_DECORATE, buildDecorate(), StudioMode.NERD, false);
+		accordion.addSection(SEC_TRANSFORM, animated(buildTransform(), Animation.TRANSFORM), StudioMode.CLASSIC, false);
+		accordion.addSection(SEC_DECORATE, animated(buildDecorate(), Animation.DECORATE), StudioMode.NERD, false);
 		accordion.addSection(SEC_PRESETS, buildPresets(), StudioMode.BASIC, false);
 
 		JPanel holder = new ScrollableHolder(new MigLayout("insets 0 0 0 6, aligny top", "[grow,fill]", ""));
@@ -154,6 +154,87 @@ public class ImageSettingsPanel extends JPanel {
 		presetFingerprint = ImageSettingsStore.fingerprint(settings);
 	}
 
+	// ------------------------------------------------------------------ animations
+
+	/** One switch per section; they stay on when the section is closed */
+	private final Map<Animation, JToggleButton> animateToggles = new EnumMap<Animation, JToggleButton>(Animation.class);
+	/** Null until the host can show animations: the switches are hidden (batch) */
+	private Runnable animationsListener;
+	private java.util.function.DoubleSupplier animationTime;
+
+	/**
+	 * @param listener called when the animations in use change
+	 * @param time     position in the cycle, 0..1, of the preview running
+	 */
+	public void enableAnimations(Runnable listener, java.util.function.DoubleSupplier time) {
+		animationsListener = listener;
+		animationTime = time;
+		refreshBadges();
+	}
+
+	public java.util.Set<Animation> activeAnimations() {
+		java.util.Set<Animation> active = java.util.EnumSet.noneOf(Animation.class);
+		for (Map.Entry<Animation, JToggleButton> entry : animateToggles.entrySet()) {
+			if (entry.getValue().isSelected()) {
+				active.add(entry.getKey());
+			}
+		}
+		return active;
+	}
+
+	public void stopAnimations() {
+		for (JToggleButton toggle : animateToggles.values()) {
+			toggle.setSelected(false);
+		}
+	}
+
+	JToggleButton animateToggle(Animation animation) {
+		JToggleButton toggle = animateToggles.get(animation);
+		if (toggle == null) {
+			toggle = new JToggleButton(I18n.t("anim.animate"));
+			toggle.setName("animate." + animation);
+			toggle.setToolTipText(I18n.t("anim.animate_tip"));
+			toggle.setFocusPainted(false);
+			toggle.setEnabled(false);
+			toggle.setVisible(false);
+			ToolStyle.hand(toggle);
+			toggle.addItemListener(e -> {
+				if (animationsListener != null) {
+					animationsListener.run();
+					refreshBadges();
+				}
+			});
+			animateToggles.put(animation, toggle);
+		}
+		return toggle;
+	}
+
+	private JPanel animated(JPanel content, Animation animation) {
+		JPanel p = new JPanel(new MigLayout("insets 0, wrap 1, gapy 6, hidemode 3", "[grow,fill]", ""));
+		p.setOpaque(false);
+		p.add(content, "growx, wmin 0");
+		p.add(animateToggle(animation), "growx");
+		return p;
+	}
+
+	/** A switch is on only while its section has something set */
+	private void refreshAnimationToggles() {
+		for (Map.Entry<Animation, JToggleButton> entry : animateToggles.entrySet()) {
+			JToggleButton toggle = entry.getValue();
+			boolean configured = entry.getKey().isConfigured(settings);
+			toggle.setVisible(animationsListener != null);
+			toggle.setEnabled(configured);
+			if (!configured) {
+				toggle.setSelected(false);
+			}
+		}
+	}
+
+	private void badge(String section, String text, Animation animation) {
+		JToggleButton toggle = animateToggles.get(animation);
+		accordion.setBadge(section, toggle != null && toggle.isSelected() ? ("\u25b6 " + text).trim() : text);
+	}
+
 	// ------------------------------------------------------------------ presets
 
 	private File currentPreset;
@@ -163,9 +244,9 @@ public class ImageSettingsPanel extends JPanel {
 	private JPanel buildPresets() {
 		JPanel p = new JPanel(new MigLayout("insets 0, wrap 2, gap 4", "[grow,fill][grow,fill]", ""));
 		p.setOpaque(false);
-		lblPreset = ToolStyle.mutedLabel("No preset. The last settings are remembered automatically.");
+		lblPreset = ToolStyle.mutedLabel(wrapped("No preset. The last settings are remembered automatically."));
 		p.add(lblPreset, "span 2, wmin 0");
-		JLabel hint = ToolStyle.mutedLabel("Import: .properties, .xmp (Camera Raw, Lightroom), .lrtemplate");
+		JLabel hint = ToolStyle.mutedLabel(wrapped("Import: .properties, .xmp (Camera Raw, Lightroom), .lrtemplate"));
 		hint.setToolTipText(PhotoshopPresets.SUPPORTED_HINT);
 		p.add(hint, "span 2, wmin 0");
 		JButton save = ToolStyle.button(I18n.t("common.save"), null, "Save the settings in the preset file (asks before overwriting)");
@@ -183,12 +264,17 @@ public class ImageSettingsPanel extends JPanel {
 		return p;
 	}
 
+	/** Long texts go on more lines instead of being cut */
+	private static String wrapped(String text) {
+		return "<html><body style='width:170px'>" + text.replace("&", "&amp;").replace("<", "&lt;") + "</body></html>";
+	}
+
 	private void updatePresetLabel() {
 		if (lblPreset == null) {
 			return;
 		}
-		lblPreset.setText(currentPreset == null ? "No preset. The last settings are remembered automatically."
-				: "Preset: " + currentPreset.getName() + (isPresetDirty() ? " (changed)" : ""));
+		lblPreset.setText(wrapped(currentPreset == null ? "No preset. The last settings are remembered automatically."
+				: "Preset: " + currentPreset.getName() + (isPresetDirty() ? " (changed)" : "")));
 	}
 
 	private boolean isPresetDirty() {
@@ -202,7 +288,8 @@ public class ImageSettingsPanel extends JPanel {
 		if (forSave) {
 			chooser.setSelectedFile(new File(chooser.getCurrentDirectory(), currentPreset != null ? currentPreset.getName() : "my_preset.properties"));
 		}
-		if (chooser.showDialog(this, forSave ? "Export" : "Import") != gui.commons.dialogutils.NativeFileChooser.APPROVE_OPTION) {
+		int answer = forSave ? chooser.showSaveDialog(this) : chooser.showDialog(this, "Import");
+		if (answer != gui.commons.dialogutils.NativeFileChooser.APPROVE_OPTION) {
 			return null;
 		}
 		File file = chooser.getSelectedFile();
@@ -252,13 +339,10 @@ public class ImageSettingsPanel extends JPanel {
 
 	private void exportPreset() {
 		File file = choosePresetFile(true);
-		if (file == null) {
-			return;
+		File target = file == null ? null : gui.commons.dialogutils.SaveTarget.confirm(this, file);
+		if (target != null) {
+			writePreset(target);
 		}
-		if (file.exists() && javax.swing.JOptionPane.showConfirmDialog(this, "Overwrite " + file.getName() + "?", I18n.t("common.file_exists"), javax.swing.JOptionPane.YES_NO_OPTION) != javax.swing.JOptionPane.YES_OPTION) {
-			return;
-		}
-		writePreset(file);
 	}
 
 	/** Saves in the preset in use; without one it works like Export. Asks before overwriting. */
@@ -338,6 +422,11 @@ public class ImageSettingsPanel extends JPanel {
 
 	public void applyMode(StudioMode mode) {
 		accordion.applyMode(mode);
+		for (Map.Entry<Animation, JToggleButton> entry : animateToggles.entrySet()) {
+			if (!mode.atLeast(entry.getKey().minimumMode)) {
+				entry.getValue().setSelected(false); // no way to switch it off from here
+			}
+		}
 		for (Runnable refresher : modeRefreshers) {
 			refresher.run();
 		}
@@ -377,7 +466,7 @@ public class ImageSettingsPanel extends JPanel {
 	}
 
 	public void setEstimate(String text) {
-		lblEstimate.setText(text);
+		lblEstimate.setText(wrapped(text));
 	}
 
 	/** Re-reads every control from the settings (after a reset) without firing change events */
@@ -443,7 +532,7 @@ public class ImageSettingsPanel extends JPanel {
 				changed();
 			}
 		});
-		p.add(comboFormat);
+		p.add(comboFormat, "wmin 0");
 
 		lblQuality = ToolStyle.mutedLabel("Quality: " + settings.quality);
 		p.add(lblQuality);
@@ -506,7 +595,7 @@ public class ImageSettingsPanel extends JPanel {
 				changed();
 			}
 		});
-		p.add(comboResize);
+		p.add(comboResize, "wmin 0");
 
 		p.add(ToolStyle.mutedLabel(I18n.t("gui.quick_size")));
 		final String[] quickNames = {"Pick a common size...", "Full HD  1920 x 1080", "HD  1280 x 720", "4K  3840 x 2160", "Square  1080 x 1080",
@@ -532,8 +621,6 @@ public class ImageSettingsPanel extends JPanel {
 		p.add(quick, "wmin 0");
 
 		p.add(ToolStyle.mutedLabel(I18n.t("gui.percent")));
-
-		p.add(ToolStyle.mutedLabel(I18n.t("gui.percent")));
 		spinPercent = spinner(settings.percent, 1, 800, v -> settings.percent = v);
 		p.add(spinPercent);
 		p.add(ToolStyle.mutedLabel(I18n.t("gui.width")));
@@ -553,7 +640,7 @@ public class ImageSettingsPanel extends JPanel {
 			}
 		});
 		p.add(resamplingLabel);
-		p.add(comboResampling);
+		p.add(comboResampling, "wmin 0");
 
 		lblResizeResult = ToolStyle.mutedLabel(" ");
 		p.add(lblResizeResult, "span 2, wmin 0");
@@ -610,7 +697,7 @@ public class ImageSettingsPanel extends JPanel {
 	}
 
 	private JPanel buildAdjustments() {
-		JPanel p = new JPanel(new MigLayout("insets 0, wrap 3, gapy 2, hidemode 3", "[96!][grow,fill][30!,right]", ""));
+		JPanel p = new JPanel(new MigLayout("insets 0, wrap 3, gapy 2, hidemode 3", sliderColumns(), ""));
 		p.setOpaque(false);
 		sBrightness = slider(p, "Brightness", -100, 100, 0, null, v -> settings.brightness = v);
 		sContrast = slider(p, "Contrast", -100, 100, 0, null, v -> settings.contrast = v);
@@ -620,7 +707,7 @@ public class ImageSettingsPanel extends JPanel {
 		sSaturation = slider(p, "Saturation", -100, 100, 0, null, v -> settings.saturation = v);
 		bind(p, "Vibrance", -100, 100, 0, () -> settings.vibrance, v -> settings.vibrance = v);
 		final List<javax.swing.JComponent> nerdOnly = new ArrayList<javax.swing.JComponent>();
-		JPanel nerd = new JPanel(new MigLayout("insets 0, wrap 3, gapy 2, hidemode 3", "[96!][grow,fill][30!,right]", ""));
+		JPanel nerd = new JPanel(new MigLayout("insets 0, wrap 3, gapy 2, hidemode 3", sliderColumns(), ""));
 		nerd.setOpaque(false);
 		sGamma = slider(nerd, "Gamma", 20, 300, 100, "%.2f", v -> settings.gamma = v / 100.0);
 		sTemperature = slider(nerd, "Temperature", -100, 100, 0, null, v -> settings.temperature = v);
@@ -656,6 +743,13 @@ public class ImageSettingsPanel extends JPanel {
 		return p;
 	}
 
+	/** Caption, slider, value: the fixed columns follow the size of the font, so the rows of a section stay aligned */
+	private static String sliderColumns() {
+		java.awt.Font font = javax.swing.UIManager.getFont("Label.font");
+		int size = font == null ? 12 : font.getSize();
+		return "[" + Math.max(96, size * 8) + "!][grow,fill][" + Math.max(30, size * 13 / 5) + "!,right]";
+	}
+
 	/** A slider that also follows the settings when they are reset or loaded from a preset */
 	private JSlider bind(JPanel p, String label, int min, int max, int value, final java.util.function.IntSupplier getter, IntSetter setter) {
 		final JSlider slider = slider(p, label, min, max, value, null, setter);
@@ -681,7 +775,7 @@ public class ImageSettingsPanel extends JPanel {
 	}
 
 	private JPanel buildPsychedelia() {
-		final JPanel p = new JPanel(new MigLayout("insets 0, wrap 3, gapy 2, hidemode 3", "[96!][grow,fill][30!,right]", ""));
+		final JPanel p = new JPanel(new MigLayout("insets 0, wrap 3, gapy 2, hidemode 3", sliderColumns(), ""));
 		p.setOpaque(false);
 		p.add(ToolStyle.mutedLabel("Shape"), "wmin 0");
 		final JComboBox<ImageSettings.PsyMode> mode = new JComboBox<ImageSettings.PsyMode>(ImageSettings.PsyMode.values());
@@ -701,30 +795,19 @@ public class ImageSettingsPanel extends JPanel {
 		bind(p, "Waves", 0, 100, 0, () -> settings.psyWave, v -> settings.psyWave = v);
 		bind(p, "Frequency", 1, 40, 8, () -> settings.psyFrequency, v -> settings.psyFrequency = v);
 		bind(p, "Zoom (%)", 25, 400, 100, () -> settings.psyZoom, v -> settings.psyZoom = v);
-		final JSlider phase = bind(p, "Phase", 0, 359, 0, () -> settings.psyPhase, v -> settings.psyPhase = v);
+		bind(p, "Phase", 0, 359, 0, () -> settings.psyPhase, v -> settings.psyPhase = v);
 		bind(p, "Rainbow", 0, 100, 0, () -> settings.psyColor, v -> settings.psyColor = v);
 		bind(p, "RGB split", 0, 40, 0, () -> settings.psySplit, v -> settings.psySplit = v);
 		bind(p, "Centre X", -50, 50, 0, () -> settings.psyX, v -> settings.psyX = v);
 		bind(p, "Centre Y", -50, 50, 0, () -> settings.psyY, v -> settings.psyY = v);
 
-		final javax.swing.JToggleButton animate = new javax.swing.JToggleButton("Animate");
-		animate.setToolTipText("Turns the phase on and on, on a light preview; switch it off to keep the picture you like");
-		animate.setFocusPainted(false);
-		ToolStyle.hand(animate);
-		final javax.swing.Timer motion = new javax.swing.Timer(50, null);
-		motion.addActionListener(e -> {
-			if (!animate.isShowing()) {
-				animate.setSelected(false); // section closed, mode changed or studio gone
-				motion.stop();
-				return;
-			}
-			phase.setValue((phase.getValue() + 3) % 360);
-		});
-		animate.addItemListener(e -> {
-			if (animate.isSelected()) {
-				motion.start();
-			} else {
-				motion.stop();
+		final JToggleButton animate = animateToggle(Animation.PSYCHEDELIA);
+		// switched off by hand: the picture stays as it is at that moment
+		animate.addActionListener(e -> {
+			if (!animate.isSelected() && animationTime != null) {
+				settings.psyPhase = (settings.psyPhase + (int) Math.round(360 * animationTime.getAsDouble())) % 360;
+				syncFromSettings();
+				changed();
 			}
 		});
 		JButton random = ToolStyle.button("Surprise me", null, "A random shape with random values");
@@ -752,7 +835,7 @@ public class ImageSettingsPanel extends JPanel {
 			syncFromSettings();
 			changed();
 		});
-		JPanel buttons = new JPanel(new MigLayout("insets 0, gap 4", "[grow,fill,sg a][grow,fill,sg a][grow,fill,sg a]", ""));
+		JPanel buttons = new JPanel(new MigLayout("insets 0, gap 4, hidemode 3", "[grow,fill,sg a][grow,fill,sg a][grow,fill,sg a]", ""));
 		buttons.setOpaque(false);
 		for (javax.swing.AbstractButton button : new javax.swing.AbstractButton[] { random, animate, reset }) {
 			button.setMargin(new java.awt.Insets(2, 2, 2, 2));
@@ -763,7 +846,7 @@ public class ImageSettingsPanel extends JPanel {
 	}
 
 	private JPanel buildCrop() {
-		JPanel p = new JPanel(new MigLayout("insets 0, wrap 3, gapy 2, hidemode 3", "[96!][grow,fill][30!,right]", ""));
+		JPanel p = new JPanel(new MigLayout("insets 0, wrap 3, gapy 2, hidemode 3", sliderColumns(), ""));
 		p.setOpaque(false);
 		p.add(ToolStyle.mutedLabel(I18n.t("gui.ratio")), "wmin 0");
 		final JComboBox<ImageSettings.CropRatio> ratio = new JComboBox<ImageSettings.CropRatio>(ImageSettings.CropRatio.values());
@@ -815,7 +898,7 @@ public class ImageSettingsPanel extends JPanel {
 	}
 
 	private JPanel buildEffects() {
-		JPanel p = new JPanel(new MigLayout("insets 0, wrap 3, gapy 2, hidemode 3", "[96!][grow,fill][30!,right]", ""));
+		JPanel p = new JPanel(new MigLayout("insets 0, wrap 3, gapy 2, hidemode 3", sliderColumns(), ""));
 		p.setOpaque(false);
 		bind(p, "Sharpness", 0, 100, 0, () -> settings.sharpness, v -> settings.sharpness = v);
 		bind(p, "Blur (px)", 0, 20, 0, () -> settings.blur, v -> settings.blur = v);
@@ -832,7 +915,7 @@ public class ImageSettingsPanel extends JPanel {
 	}
 
 	private JPanel buildDecorate() {
-		JPanel p = new JPanel(new MigLayout("insets 0, wrap 3, gapy 3, hidemode 3", "[96!][grow,fill][30!,right]", ""));
+		JPanel p = new JPanel(new MigLayout("insets 0, wrap 3, gapy 3, hidemode 3", sliderColumns(), ""));
 		p.setOpaque(false);
 		bind(p, "Border (px)", 0, 200, 0, () -> settings.borderWidth, v -> settings.borderWidth = v);
 		p.add(ToolStyle.mutedLabel(I18n.t("gui.border_color")), "wmin 0");
@@ -953,7 +1036,7 @@ public class ImageSettingsPanel extends JPanel {
 		}
 		p.add(filterGrid, "growx, wmin 0");
 
-		JPanel strength = new JPanel(new MigLayout("insets 0, wrap 3", "[96!][grow,fill][30!,right]", ""));
+		JPanel strength = new JPanel(new MigLayout("insets 0, wrap 3", sliderColumns(), ""));
 		strength.setOpaque(false);
 		sFilterStrength = slider(strength, "Strength", 0, 100, 100, null, v -> settings.filterStrength = v);
 		p.add(strength, "growx");
@@ -1168,7 +1251,7 @@ public class ImageSettingsPanel extends JPanel {
 			settings.flipV = !settings.flipV;
 			changed();
 		});
-		JPanel level = new JPanel(new MigLayout("insets 0, wrap 3", "[96!][grow,fill][30!,right]", ""));
+		JPanel level = new JPanel(new MigLayout("insets 0, wrap 3", sliderColumns(), ""));
 		level.setOpaque(false);
 		bind(level, "Straighten", -45, 45, 0, () -> settings.straighten, v -> settings.straighten = v);
 		p.add(level, "span 2, growx");
@@ -1234,14 +1317,16 @@ public class ImageSettingsPanel extends JPanel {
 				+ (settings.exposure != 0 ? 1 : 0) + (settings.shadows != 0 ? 1 : 0) + (settings.highlights != 0 ? 1 : 0)
 				+ (settings.vibrance != 0 ? 1 : 0) + (settings.tint != 0 ? 1 : 0);
 		int effects = (settings.sharpness != 0 ? 1 : 0) + (settings.blur != 0 ? 1 : 0) + (settings.vignette != 0 ? 1 : 0) + (settings.grain != 0 ? 1 : 0);
-		accordion.setBadge(SEC_EFFECTS, effects > 0 ? effects + " on" : "");
-		accordion.setBadge(SEC_CROP, !settings.hasCrop() ? "" : settings.cropRatio != ImageSettings.CropRatio.FREE ? settings.cropRatio.w + ":" + settings.cropRatio.h : "margins");
+		refreshAnimationToggles();
+		badge(SEC_PSY, "", Animation.PSYCHEDELIA);
+		badge(SEC_EFFECTS, effects > 0 ? effects + " on" : "", Animation.EFFECTS);
+		badge(SEC_CROP, !settings.hasCrop() ? "" : settings.cropRatio != ImageSettings.CropRatio.FREE ? settings.cropRatio.w + ":" + settings.cropRatio.h : "margins", Animation.CROP);
 		int decoration = (settings.borderWidth > 0 ? 1 : 0) + (settings.corners > 0 ? 1 : 0) + (settings.hasWatermark() ? 1 : 0);
-		accordion.setBadge(SEC_DECORATE, decoration > 0 ? decoration + " on" : "");
-		accordion.setBadge(SEC_ADJUST, adjustments > 0 ? adjustments + " set" : "");
-		accordion.setBadge(SEC_FILTERS, settings.filters.isEmpty() ? "" : settings.filters.size() + " on");
+		badge(SEC_DECORATE, decoration > 0 ? decoration + " on" : "", Animation.DECORATE);
+		badge(SEC_ADJUST, adjustments > 0 ? adjustments + " set" : "", Animation.ADJUSTMENTS);
+		badge(SEC_FILTERS, settings.filters.isEmpty() ? "" : settings.filters.size() + " on", Animation.FILTERS);
 		String transform = (settings.straighten != 0 ? settings.straighten + "\u00b0 fine " : "") + (settings.rotation != 0 ? settings.rotation + "\u00b0 " : "") + (settings.flipH ? "H " : "") + (settings.flipV ? "V" : "");
-		accordion.setBadge(SEC_TRANSFORM, transform.trim());
+		badge(SEC_TRANSFORM, transform.trim(), Animation.TRANSFORM);
 	}
 
 	// used by the host shortcuts

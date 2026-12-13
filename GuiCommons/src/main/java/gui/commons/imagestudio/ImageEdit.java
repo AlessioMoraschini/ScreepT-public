@@ -237,7 +237,7 @@ public final class ImageEdit {
 	}
 
 	/** Rotates by a small angle and enlarges just enough to leave no empty corner: same size as the source */
-	public static BufferedImage straighten(BufferedImage src, int degrees) {
+	public static BufferedImage straighten(BufferedImage src, double degrees) {
 		int w = src.getWidth();
 		int h = src.getHeight();
 		double theta = Math.toRadians(degrees);

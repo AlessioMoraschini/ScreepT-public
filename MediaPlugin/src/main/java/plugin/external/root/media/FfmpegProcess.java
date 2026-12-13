@@ -24,6 +24,10 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -38,6 +42,8 @@ final class FfmpegProcess implements Closeable {
 	private final Process process;
 	private final StringBuilder errors = new StringBuilder();
 	private final Thread drain;
+	/** Where the output arrives instead of the pipe, or null */
+	private Socket socket;
 
 	private FfmpegProcess(List<String> command) throws IOException {
 		process = new ProcessBuilder(command).start();
@@ -58,6 +64,37 @@ final class FfmpegProcess implements Closeable {
 		return new FfmpegProcess(command);
 	}
 
+	/**
+	 * Like {@link #start}, for a big output: the arguments end before the target, which is added here. It is a loopback
+	 * socket, because the pipes of Windows are too slow for raw video; the pipe is the fallback.
+	 */
+	static FfmpegProcess streaming(String program, String... arguments) throws IOException {
+		try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
+			server.setSoTimeout(50);
+			FfmpegProcess process = start(program, withTarget(arguments, "tcp://127.0.0.1:" + server.getLocalPort()));
+			boolean alive = true;
+			long giveUp = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+			while (alive && System.nanoTime() < giveUp) {
+				// asked before waiting: a process that has just ended may still have its connection queued
+				alive = process.process.isAlive();
+				try {
+					process.socket = server.accept();
+					return process;
+				} catch (SocketTimeoutException notYet) {
+					// still opening the input
+				}
+			}
+			process.close();
+		}
+		return start(program, withTarget(arguments, "pipe:1"));
+	}
+
+	private static String[] withTarget(String[] arguments, String target) {
+		String[] all = Arrays.copyOf(arguments, arguments.length + 1);
+		all[arguments.length] = target;
+		return all;
+	}
+
 	/** The whole standard output of a short command */
 	static String output(String program, String... arguments) throws IOException {
 		try (FfmpegProcess process = start(program, arguments);
@@ -72,8 +109,8 @@ final class FfmpegProcess implements Closeable {
 		}
 	}
 
-	InputStream stream() {
-		return process.getInputStream();
+	InputStream stream() throws IOException {
+		return socket != null ? socket.getInputStream() : process.getInputStream();
 	}
 
 	BufferedReader reader() {
@@ -115,6 +152,13 @@ final class FfmpegProcess implements Closeable {
 
 	@Override
 	public void close() {
+		if (socket != null) {
+			try {
+				socket.close();
+			} catch (IOException ignored) {
+				// closing anyway
+			}
+		}
 		process.destroyForcibly();
 		try {
 			process.waitFor(3, TimeUnit.SECONDS);

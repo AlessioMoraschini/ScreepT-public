@@ -54,6 +54,7 @@ import javax.swing.SwingWorker;
 import javax.swing.Timer;
 
 import gui.commons.dialogutils.NativeFileChooser;
+import gui.commons.dialogutils.SaveTarget;
 import gui.commons.frameutils.frame.ImageViewerFrame;
 import gui.commons.frameutils.frame.arch.ToolIcons;
 import gui.commons.frameutils.frame.arch.ToolStyle;
@@ -147,6 +148,19 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 	private int estimateSequence;
 	private JButton btnUndo;
 
+	/** Preview of the animations switched on in the sections */
+	private final Timer animationTimer = new Timer(60, e -> animationTick());
+	private long animationStart;
+	/** Where the last preview stopped: asked after the switch has already stopped the timer */
+	private double animationStoppedAt;
+	private AnimationRenderer animationRenderer;
+	private String animationKey;
+	private BufferedImage animationSource;
+	private BufferedImage animationFrame;
+	private boolean animationBusy;
+	private boolean exportingAnimation;
+	private JButton btnAnimation;
+
 	/** Full studio, with the edit panel on the right: the Image Studio window */
 	public ImageStudioPanel(File imageFile) {
 		this(imageFile, false);
@@ -157,7 +171,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 	 *                 with a button that opens the image in the studio window
 	 */
 	public ImageStudioPanel(File imageFile, boolean readOnly) {
-		super(new MigLayout("insets 6, gapx 8, gapy 6, hidemode 3", "[grow,fill,shrink]" + (readOnly ? "[240:260:290]" : "[270:300:330]"), "[][grow,fill,shrink][]"));
+		super(new MigLayout("insets 6, gapy 6, hidemode 3", "[grow,fill,shrink]", "[grow,fill,shrink][]"));
 		this.readOnly = readOnly;
 		this.file = imageFile;
 		if (imageFile != null) {
@@ -169,16 +183,22 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		toolsBar = buildToolsBar();
 		buildExtraSections();
 
-		add(toolsBar, "cell 0 0, growx, wmin 0");
-		add(canvas, "cell 0 1, grow, wmin 0, hmin 0");
-		add(buildSidebar(), "cell 1 0, spany 2, grow, wmin 0");
+		JPanel picture = new JPanel(new MigLayout("insets 0, wrap 1, gapy 6, hidemode 3", "[grow,fill,shrink]", "[][grow,fill,shrink]"));
+		picture.setOpaque(false);
+		picture.add(toolsBar, "wmin 0");
+		picture.add(canvas, "grow, wmin 0, hmin 0");
+		picture.setMinimumSize(new java.awt.Dimension(420, 0)); // the tool bar stays whole
+		JPanel side = buildSidebar();
+		java.awt.Font font = javax.swing.UIManager.getFont("Label.font");
+		int sideWidth = readOnly ? 270 : Math.max(340, font == null ? 0 : font.getSize() * 24);
+		add(new SidebarSplit(picture, side, sideWidth), "cell 0 0, grow, wmin 0, hmin 0");
 
 		JPanel status = new JPanel(new MigLayout("insets 0, gapx 16", "[grow,fill,shrink][][]", "[]"));
 		status.setOpaque(false);
 		status.add(lblStatus, "wmin 0");
 		status.add(lblPixel);
 		status.add(lblZoom);
-		add(status, "cell 0 2, span 2, growx, wmin 0");
+		add(status, "cell 0 1, growx, wmin 0");
 
 		canvas.setPixelListener(lblPixel::setText);
 		canvas.setZoomListener(lblZoom::setText);
@@ -208,8 +228,8 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		estimateTimer = new Timer(ESTIMATE_DELAY_MS, e -> renderEstimate());
 		estimateTimer.setRepeats(false);
 		settingsPanel.setCropEditListener(open -> {
-			cropEditing = open;
-			cropEditFingerprint = open ? fingerprintWithoutCrop() : null;
+			cropEditing = open && !settingsPanel.activeAnimations().contains(Animation.CROP);
+			cropEditFingerprint = cropEditing ? fingerprintWithoutCrop() : null;
 			previewTimer.stop();
 			renderPreview();
 			canvas.repaint();
@@ -223,6 +243,9 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		}
 		applyMode();
 		bindKeys();
+		if (!readOnly) {
+			settingsPanel.enableAnimations(this::animationsChanged, this::animationPosition);
+		}
 
 		if (imageFile != null) {
 			loadFile(imageFile);
@@ -320,6 +343,10 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		JButton export = ToolStyle.accent(ToolStyle.button(I18n.t("gui.export"), null, "Write the result in any format, with the quality set above (Ctrl+Shift+S)"), ToolStyle.GREEN);
 		export.addActionListener(e -> exportAs());
 		actions.add(export, "span 2, growx, h 32!, wrap");
+		btnAnimation = ToolStyle.button(I18n.t("anim.export"), null, I18n.t("anim.export_tip"));
+		btnAnimation.setName("exportAnimation");
+		btnAnimation.addActionListener(e -> exportAnimation());
+		actions.add(btnAnimation, "span 2, growx, wrap");
 		btnApply = ToolStyle.button(I18n.t("gui.apply"), null, "Bake the adjustments, filters, rotation and resize in the image (with undo)");
 		btnApply.addActionListener(e -> applyEdits());
 		btnUndo = ToolStyle.button(I18n.t("gui.undo"), null, "Undo the last change (Ctrl+Z)");
@@ -348,6 +375,97 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		btnUndo.setEnabled(!undo.isEmpty() || historyTimer.isRunning());
 		btnRedo.setEnabled(!redo.isEmpty());
 		btnRevert.setEnabled(original != null && (base != original || !settings.isIdentity()));
+		btnAnimation.setEnabled(base != null && !settingsPanel.activeAnimations().isEmpty());
+	}
+
+	// ------------------------------------------------------------------ animations
+
+	private double animationPosition() {
+		return !animationTimer.isRunning() ? animationStoppedAt
+				: (System.currentTimeMillis() - animationStart) % AnimationRenderer.CYCLE_MS / (double) AnimationRenderer.CYCLE_MS;
+	}
+
+	private void animationsChanged() {
+		java.util.Set<Animation> active = settingsPanel.activeAnimations();
+		// an animated crop is seen on the result, not as a rectangle to drag
+		boolean editing = settingsPanel.isCropEditing() && !active.contains(Animation.CROP);
+		if (editing != cropEditing) {
+			cropEditing = editing;
+			cropEditFingerprint = editing ? fingerprintWithoutCrop() : null;
+			previewTimer.restart();
+		}
+		if (active.isEmpty()) {
+			animationStoppedAt = animationPosition();
+			animationTimer.stop();
+			animationFrame = null;
+			animationRenderer = null;
+			animationKey = null;
+			animationSource = null;
+			canvas.setDraft(null);
+			previewTimer.restart();
+		} else if (!animationTimer.isRunning()) {
+			animationStart = System.currentTimeMillis();
+			animationTimer.start();
+		}
+		updateActions();
+	}
+
+	/** One frame at a time, from a small copy of the picture: the settings are not touched */
+	private void animationTick() {
+		if (!isDisplayable()) {
+			animationTimer.stop();
+			return;
+		}
+		if (animationBusy || exportingAnimation || base == null || cropEditing || comparing || !isShowing()) {
+			return;
+		}
+		final BufferedImage source = base;
+		final java.util.Set<Animation> active = settingsPanel.activeAnimations();
+		final ImageSettings snapshot = settings.copy();
+		final String key = ImageSettingsStore.fingerprint(snapshot) + active;
+		final AnimationRenderer known = source == animationSource && key.equals(animationKey) ? animationRenderer : null;
+		final double position = animationPosition();
+		animationBusy = true;
+		new SwingWorker<BufferedImage, Void>() {
+			private AnimationRenderer renderer;
+
+			@Override
+			protected BufferedImage doInBackground() {
+				renderer = known != null ? known : new AnimationRenderer(source, snapshot, active, DRAFT_SIDE, null);
+				return renderer.frame(position);
+			}
+
+			@Override
+			protected void done() {
+				animationBusy = false;
+				try {
+					BufferedImage frame = get();
+					if (animationTimer.isRunning() && base == source && !cropEditing && !comparing) {
+						animationRenderer = renderer;
+						animationKey = key;
+						animationSource = source;
+						animationFrame = frame;
+						canvas.setDraft(frame);
+					}
+				} catch (Exception e) {
+					logger.error("Animation preview failed", e);
+					settingsPanel.stopAnimations();
+				}
+			}
+		}.execute();
+	}
+
+	private void exportAnimation() {
+		java.util.Set<Animation> active = settingsPanel.activeAnimations();
+		if (base == null || active.isEmpty()) {
+			return;
+		}
+		exportingAnimation = true;
+		try {
+			new AnimationExportDialog(SwingUtilities.getWindowAncestor(this), base, settings.copy(), active, file).setVisible(true);
+		} finally {
+			exportingAnimation = false;
+		}
 	}
 
 	private void addInfoSection(String title, JComponent content, StudioMode minimumMode, boolean expanded) {
@@ -587,7 +705,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 
 		private void renderDraft() {
 			// small pictures too: while animating the controls never stop, so the full render does not start
-			if (base == null || cropEditing || comparing || !settings.hasPsychedelia()) {
+			if (base == null || cropEditing || comparing || animationTimer.isRunning() || !settings.hasPsychedelia()) {
 				return;
 			}
 			if (drafting) {
@@ -694,6 +812,9 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 					}
 					preview = result;
 					canvas.setImage(comparing ? base : preview, false);
+					if (!comparing && animationTimer.isRunning()) {
+						canvas.setDraft(animationFrame); // no flash of the still picture
+					}
 					histogram.setImage(preview);
 					refreshInfo();
 				} catch (Exception e) {
@@ -943,7 +1064,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		File dir = file != null ? file.getParentFile() : new File(".");
 		chooser.setSelectedFile(new File(dir, baseName + "_edit." + settings.format));
 		chooser.setDialogTitle("Export image");
-		if (chooser.showDialog(this, "Export") != NativeFileChooser.APPROVE_OPTION || chooser.getSelectedFile() == null) {
+		if (chooser.showSaveDialog(this) != NativeFileChooser.APPROVE_OPTION || chooser.getSelectedFile() == null) {
 			return;
 		}
 		File target = chooser.getSelectedFile();
@@ -954,7 +1075,8 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		} else {
 			target = new File(target.getParentFile(), target.getName() + "." + settings.format);
 		}
-		if (target.exists() && JOptionPane.showConfirmDialog(this, "Overwrite " + target.getName() + "?", I18n.t("common.file_exists"), JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
+		target = SaveTarget.confirm(this, target);
+		if (target == null) {
 			return;
 		}
 		try {
@@ -1122,11 +1244,12 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 			int dot = name.lastIndexOf('.');
 			chooser.setSelectedFile(new File(file.getParentFile(), (dot < 0 ? name : name.substring(0, dot)) + "_clean" + (dot < 0 ? "" : name.substring(dot))));
 			chooser.setDialogTitle("Save a clean copy");
-			if (chooser.showDialog(this, "Save") != NativeFileChooser.APPROVE_OPTION || chooser.getSelectedFile() == null) {
+			if (chooser.showSaveDialog(this) != NativeFileChooser.APPROVE_OPTION || chooser.getSelectedFile() == null) {
 				return;
 			}
 			File target = chooser.getSelectedFile();
-			if (target.exists() && JOptionPane.showConfirmDialog(this, "Overwrite " + target.getName() + "?", I18n.t("common.file_exists"), JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
+			target = SaveTarget.confirm(this, target);
+			if (target == null) {
 				return;
 			}
 			MetadataStripper.writeSafely(r.changed() ? r.output : java.nio.file.Files.readAllBytes(file.toPath()), target);

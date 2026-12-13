@@ -241,9 +241,9 @@ class FfmpegEngine implements InstallableEngine {
 			for (int i = 0; i < buffers.length; i++) {
 				buffers[i] = new BufferedImage(size.width, size.height, BufferedImage.TYPE_3BYTE_BGR);
 			}
-			process = FfmpegProcess.start("ffmpeg", "-v", "error", "-ss", seconds(fromMillis), "-i", file.getAbsolutePath(),
+			process = FfmpegProcess.streaming("ffmpeg", "-v", "error", "-ss", seconds(fromMillis), "-i", file.getAbsolutePath(),
 					"-map", "0:V:0", "-vf", "scale=" + size.width + ":" + size.height, "-r",
-					String.format(Locale.ROOT, "%.3f", fps), "-pix_fmt", "bgr24", "-f", "rawvideo", "pipe:1");
+					String.format(Locale.ROOT, "%.3f", fps), "-pix_fmt", "bgr24", "-f", "rawvideo");
 			in = new DataInputStream(process.stream());
 		}
 

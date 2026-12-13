@@ -33,6 +33,8 @@ import javax.sound.sampled.SourceDataLine;
 public class StreamPlayback implements MediaPlayback {
 
 	private static final long LATE_MILLIS = 150;
+	/** A source slower than the clock still moves the picture at least this often */
+	private static final long MAX_STILL_NANOS = 200_000_000L;
 
 	private final MediaSource source;
 	private volatile Listener listener;
@@ -284,6 +286,7 @@ public class StreamPlayback implements MediaPlayback {
 		private void playVideo() {
 			try {
 				MediaSource.Frame frame;
+				long shownAt = System.nanoTime();
 				while (!stopped && (frame = frames.next()) != null) {
 					long wait;
 					while (!stopped && (wait = frame.millis - clock()) > 0) {
@@ -294,8 +297,11 @@ public class StreamPlayback implements MediaPlayback {
 						}
 					}
 					Listener current = listener;
-					if (!stopped && current != null && clock() - frame.millis < LATE_MILLIS) {
+					// late frames are skipped to catch up, but not all of them: the picture would freeze
+					if (!stopped && current != null
+							&& (clock() - frame.millis < LATE_MILLIS || System.nanoTime() - shownAt > MAX_STILL_NANOS)) {
 						current.frame(frame.image);
+						shownAt = System.nanoTime();
 					}
 				}
 				done(null);
