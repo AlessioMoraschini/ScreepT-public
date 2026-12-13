@@ -111,7 +111,7 @@ public class CustomTabbedPaneUI_v1 extends javax.swing.plaf.basic.BasicTabbedPan
     /** A pinned tab has no width here: it lives in the strip of the pinned tabs above (see PinnedTabStrip) */
     private boolean isPinnedHidden(int tabIndex) {
     	java.awt.Component header = mainTabPane.getTabComponentAt(tabIndex);
-    	return header instanceof TabHeadPanel_Full && ((TabHeadPanel_Full) header).isPinned();
+    	return header instanceof TabHeadPanel_Full && ((TabHeadPanel_Full) header).isPinned() && !header.isVisible();
     }
 
     @Override

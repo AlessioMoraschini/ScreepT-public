@@ -169,6 +169,12 @@ public class TabHeadPanel_Full extends JPanel{
 		closeButton.repaint();
 	}
 
+	/** As {@link #setPinned}, for tabs without a separate row for the pinned ones: the header stays visible */
+	public void setPinnedInPlace(boolean pinned, Runnable unpinAction) {
+		setPinned(pinned, unpinAction);
+		setVisible(true);
+	}
+
 	public boolean isPinned() {
 		return pinned;
 	}

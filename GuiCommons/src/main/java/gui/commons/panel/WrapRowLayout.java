@@ -50,9 +50,17 @@ public class WrapRowLayout implements LayoutManager {
 	private int askedWidth = -1;
 	private int askedHeight = -1;
 
+	/** Rows stick to the right side */
+	private final boolean alignRight;
+
 	public WrapRowLayout(int hgap, int vgap) {
+		this(hgap, vgap, false);
+	}
+
+	public WrapRowLayout(int hgap, int vgap, boolean alignRight) {
 		this.hgap = hgap;
 		this.vgap = vgap;
+		this.alignRight = alignRight;
 	}
 
 	@Override
@@ -105,7 +113,7 @@ public class WrapRowLayout implements LayoutManager {
 					growing += property(c, GROW) != null ? 1 : 0;
 				}
 				free = Math.max(0, free + hgap);
-				int x = insets.left;
+				int x = insets.left + (alignRight && growing == 0 ? free : 0);
 				for (Component c : row) {
 					int w = baseWidth(c);
 					if (property(c, GROW) != null) {
