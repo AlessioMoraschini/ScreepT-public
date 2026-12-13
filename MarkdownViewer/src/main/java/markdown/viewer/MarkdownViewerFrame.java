@@ -1111,11 +1111,17 @@ public class MarkdownViewerFrame extends ParentFrame {
 	}
 
 	private void applyPreviewStyle() {
-		HTMLEditorKit kit = new HTMLEditorKit();
-		// own style sheet: the default one is shared with every html panel of the application
-		StyleSheet sheet = new StyleSheet();
-		sheet.addStyleSheet(kit.getStyleSheet());
-		kit.setStyleSheet(sheet);
+		// own style sheet: HTMLEditorKit.setStyleSheet would replace the default of the whole application
+		final StyleSheet sheet = new StyleSheet();
+		sheet.addStyleSheet(new HTMLEditorKit().getStyleSheet());
+		HTMLEditorKit kit = new HTMLEditorKit() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public StyleSheet getStyleSheet() {
+				return sheet;
+			}
+		};
 
 		boolean dark = previewDark;
 		String bg = dark ? "#1e1f22" : "#ffffff";

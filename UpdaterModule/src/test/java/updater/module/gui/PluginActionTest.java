@@ -345,6 +345,35 @@ public class PluginActionTest {
 	}
 
 	@Test
+	public void warningsAreShownInTheQuestionAndNoStopsTheDownload() {
+		PluginDTO plugin = notInstalled();
+		plugin.getWarnings().add("Needs a separate program");
+		dialogs.yes = false;
+
+		run(plugin);
+
+		assertEquals(1, dialogs.questions.size());
+		assertTrue(dialogs.questions.get(0), dialogs.questions.get(0).contains("<li>Needs a separate program</li>"));
+		assertTrue(manager.calls.isEmpty());
+	}
+
+	@Test
+	public void theIncompatibilityIsNotRepeatedAmongTheWarnings() {
+		PluginManager.currentAppVersion = "0.9.1";
+		PluginDTO plugin = notInstalled();
+		plugin.setMinAppVersion("0.9.87");
+		String problem = PluginManager.compatibilityProblem(plugin);
+		plugin.getWarnings().add(problem);
+		plugin.getWarnings().add("Other note");
+
+		run(plugin);
+
+		assertTrue(dialogs.questions.get(0).contains("Other note"));
+		assertFalse(dialogs.questions.get(0).contains(problem));
+		assertTrue(dialogs.questions.get(1).startsWith(problem));
+	}
+
+	@Test
 	public void installErrorsAreExplainedAndTheManagerStillRestarts() {
 		PluginDTO plugin = notInstalled();
 		RecordingManager m = new RecordingManager(plugin);

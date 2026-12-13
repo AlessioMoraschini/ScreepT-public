@@ -515,9 +515,8 @@ public class LightLicenseViewer extends JDialog {
 		String family = chinese ? Font.DIALOG : base != null ? base.getFamily() : "SansSerif";
 		base = chinese ? new Font(Font.DIALOG, Font.PLAIN, Math.round(fontSize)) : base;
 
-		HTMLEditorKit kit = new HTMLEditorKit();
-		StyleSheet styles = new StyleSheet();
-		styles.addStyleSheet(kit.getStyleSheet());
+		HTMLEditorKit kit = new IsolatedHtmlKit();
+		StyleSheet styles = kit.getStyleSheet();
 		int px = Math.round(fontSize);
 		styles.addRule("body {color:" + hex(fg) + "; background-color:" + hex(bg) + "; font-family:'" + family + "'; font-size:" + px + "px; margin:14px 18px;}");
 		styles.addRule("p, div, td, li, span, b, u, i, font {color:" + hex(fg) + ";}");
@@ -525,7 +524,6 @@ public class LightLicenseViewer extends JDialog {
 		styles.addRule("a {color:" + hex(link) + ";}");
 		styles.addRule("pre, code {font-family:monospace; font-size:" + Math.max(9, px - 2) + "px; color:" + hex(fg) + ";}");
 		styles.addRule(".app_name {color:" + hex(link) + "; font-weight:bold;}");
-		kit.setStyleSheet(styles);
 		jEditorPane.setEditorKit(kit);
 		jEditorPane.setBackground(bg);
 		jEditorPane.setForeground(fg);

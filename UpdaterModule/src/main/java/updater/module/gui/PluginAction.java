@@ -101,13 +101,17 @@ final class PluginAction implements Runnable {
 	private Decision decide(PluginDTO plugin, boolean installed) {
 		String prefix = ButtonEditor.getButtonString(plugin, true);
 		Decision decision;
+		// a plugin that asks for a newer ScreepT has its own question below: not repeated among the warnings
+		String problem = PluginManager.compatibilityProblem(plugin);
+		String warnings = PluginManager.warningsHtml(plugin, problem);
 
 		if (!installed || plugin.isUpToDate()) {
-			boolean confirm = PluginManagerGUI.dialogHelper.yesOrNo(prefix + plugin.getName() + " ?");
+			String question = prefix + plugin.getName() + " ?";
+			boolean confirm = PluginManagerGUI.dialogHelper.yesOrNo(installed ? question : withWarnings(question, warnings));
 			decision = !confirm ? Decision.CANCEL : installed ? Decision.REMOVE : Decision.INSTALL;
 		} else {
 			String option = PluginManagerGUI.dialogHelper.showYNMessageCommon(
-					"Choose an option for " + plugin.getName(),
+					withWarnings("Choose an option for " + plugin.getName(), warnings),
 					"Update or remove " + plugin.getName(),
 					JOptionPane.QUESTION_MESSAGE,
 					false,
@@ -119,13 +123,16 @@ final class PluginAction implements Runnable {
 
 		// a plugin that asks for a newer ScreepT than this one: the user is told, and where to get it
 		if (decision == Decision.INSTALL || decision == Decision.UPDATE) {
-			String problem = PluginManager.compatibilityProblem(plugin);
 			if (problem != null
 					&& !PluginManagerGUI.dialogHelper.yesOrNo(problem + " " + I18n.t("plug.continue_anyway"), I18n.t("plug.compatibility_title"))) {
 				decision = Decision.CANCEL;
 			}
 		}
 		return decision;
+	}
+
+	private static String withWarnings(String question, String warnings) {
+		return warnings.isEmpty() ? question : "<html><body width='420'>" + question + "<br><br>" + warnings + "</body></html>";
 	}
 
 	private void remove(PluginManager manager, PluginDTO plugin, boolean updateAfterDelete) {

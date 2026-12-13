@@ -441,6 +441,22 @@ public class PluginManager {
 				I18n.t("app.help"), updateMenuName());
 	}
 
+	/**
+	 * The warnings of the plugin as HTML, to be read before downloading it; empty when there is none besides the excluded one
+	 * (which the caller tells on its own).
+	 */
+	public static String warningsHtml(PluginDTO plugin, String excluded) {
+		StringBuilder items = new StringBuilder();
+		if (plugin.getWarnings() != null) {
+			for (String warning : plugin.getWarnings()) {
+				if (!warning.trim().isEmpty() && !warning.equals(excluded)) {
+					items.append("<li>").append(warning).append("</li>");
+				}
+			}
+		}
+		return items.length() == 0 ? "" : I18n.t("plug.warnings_found").replace("<br>", "") + "<ul>" + items + "</ul>";
+	}
+
 	/** "Check for software updates" as the menu shows it, without the dots */
 	public static String updateMenuName() {
 		return I18n.t("app.check_for_software_updates").replace("...", "").replace("\u2026", "").trim();
