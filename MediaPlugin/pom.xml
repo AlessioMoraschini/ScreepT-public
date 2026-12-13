@@ -1,0 +1,98 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+
+	<groupId>MediaPlugin</groupId>
+	<artifactId>MediaPlugin</artifactId>
+	<version>0.0.1-SNAPSHOT</version>
+	<packaging>jar</packaging>
+
+	<name>MediaPlugin</name>
+	<description>Adds FFmpeg to the media player and converter of ScreepT</description>
+
+	<parent>
+		<groupId>PluginsParent</groupId>
+		<artifactId>PluginsParent</artifactId>
+		<version>1.0.0-SNAPSHOT</version>
+		<relativePath>../../ScreepT-public/PluginsParent</relativePath>
+	</parent>
+
+	<!-- APACHE LICENSE 2.0 -->
+	<inceptionYear>${screept.start.year}</inceptionYear>
+	<licenses>
+		<license>
+			<name>${screept.license.name}</name>
+			<url>${screept.license.url}</url>
+		</license>
+	</licenses>
+	<developers>
+		<developer>
+			<name>${developer.name}</name>
+		</developer>
+	</developers>
+
+	<properties>
+		<outdir>${media.plugin.export.destination}</outdir>
+	</properties>
+
+	<dependencies>
+		<!-- All provided by the application: the plugin jar holds only its own classes -->
+		<dependency>
+			<groupId>ExternalPluginInterface</groupId>
+			<artifactId>external.plugin.interface</artifactId>
+			<version>${ext.plugin.interface.version}</version>
+			<scope>provided</scope>
+		</dependency>
+		<dependency>
+			<groupId>MultimediaConversion</groupId>
+			<artifactId>MultimediaConversion</artifactId>
+			<version>${multimedia.conversion.version}</version>
+			<scope>provided</scope>
+		</dependency>
+		<dependency>
+			<groupId>junit</groupId>
+			<artifactId>junit</artifactId>
+			<version>${junit.version}</version>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>testUtils</groupId>
+			<artifactId>testUtils</artifactId>
+			<version>${test.utils.version}</version>
+			<scope>test</scope>
+		</dependency>
+	</dependencies>
+
+	<build>
+		<finalName>MediaPlugin</finalName>
+		<plugins>
+			<plugin>
+				<artifactId>maven-compiler-plugin</artifactId>
+				<version>${maven.compiler.version}</version>
+				<configuration>
+					<source>${jdk.source.level}</source>
+					<target>${jdk.target.level}</target>
+				</configuration>
+			</plugin>
+			<plugin>
+				<artifactId>maven-antrun-plugin</artifactId>
+				<executions>
+					<execution>
+						<id>export-jar</id>
+						<phase>package</phase>
+						<configuration>
+							<tasks>
+								<mkdir dir="${outdir}" />
+								<copy file="${project.build.directory}/${project.build.finalName}.jar"
+									tofile="${outdir}/${media.plugin.export.name}.jar" overwrite="true" />
+							</tasks>
+						</configuration>
+						<goals>
+							<goal>run</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
+		</plugins>
+	</build>
+</project>

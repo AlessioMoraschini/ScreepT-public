@@ -53,6 +53,9 @@
 		<markdown.viewer.export.name>MARKDOWN_VIEWER</markdown.viewer.export.name>
 		<markdown.viewer.export.destination>${export.plugins.folder}/${markdown.viewer.export.name}/${plugin.common.root.dir}/${markdown.viewer.export.name}</markdown.viewer.export.destination>
 
+		<media.plugin.export.name>MEDIA_FFMPEG</media.plugin.export.name>
+		<media.plugin.export.destination>${export.plugins.folder}/${media.plugin.export.name}/${plugin.common.root.dir}/${media.plugin.export.name}</media.plugin.export.destination>
+
 		<hacks.project.export.skip>false</hacks.project.export.skip>
 		<hacks.project.export.name>Tricks_Project</hacks.project.export.name>
 		<hacks.project.export.destination>${export.plugins.folder}/${hacks.project.export.name}/${plugin.common.root.dir}/${hacks.project.export.name}</hacks.project.export.destination>
@@ -72,6 +75,8 @@
 		<module>${common.local.repository.folder}/MarkdownViewer</module>
 		<module>${common.local.repository.folder}/CodeComparator</module>
 		<module>${common.local.repository.folder}/Hacks_Project</module>
+		<module>${common.local.repository.folder}/MultimediaConversion</module>
+		<module>${common.local.repository.folder}/MediaPlugin</module>
 	</modules>
 
 	<build>
@@ -91,6 +96,7 @@
 								<mkdir dir="${code.compare.export.destination}" />
 								<mkdir dir="${hacks.project.export.destination}" />
 								<mkdir dir="${markdown.viewer.export.destination}" />
+								<mkdir dir="${media.plugin.export.destination}" />
 							</tasks>
 						</configuration>
 						<goals>

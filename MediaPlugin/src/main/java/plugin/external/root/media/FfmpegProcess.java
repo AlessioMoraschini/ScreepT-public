@@ -1,0 +1,125 @@
+/**
+ *
+ * =========================================================================================
+ *  Copyright (C) 2019-2026
+ *
+ *  AM-Design-Development - (Alessio Moraschini)
+ * =========================================================================================
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file
+ * except in compliance with the License. You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under the
+ * License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+ * either express or implied. See the License for the specific language governing permissions
+ * and limitations under the License.
+ */
+package plugin.external.root.media;
+
+import java.io.BufferedReader;
+import java.io.Closeable;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+/** A running ffmpeg or ffprobe: arguments without a shell, errors always drained, killed when closed */
+final class FfmpegProcess implements Closeable {
+
+	private static final int KEPT_ERRORS = 2000;
+
+	private final Process process;
+	private final StringBuilder errors = new StringBuilder();
+	private final Thread drain;
+
+	private FfmpegProcess(List<String> command) throws IOException {
+		process = new ProcessBuilder(command).start();
+		process.getOutputStream().close();
+		drain = new Thread(this::drainErrors, "ffmpeg-errors");
+		drain.setDaemon(true);
+		drain.start();
+	}
+
+	static FfmpegProcess start(String program, String... arguments) throws IOException {
+		File file = FfmpegTools.find(program);
+		if (file == null) {
+			throw new IOException(program + " not found");
+		}
+		List<String> command = new ArrayList<String>();
+		command.add(file.getAbsolutePath());
+		command.addAll(Arrays.asList(arguments));
+		return new FfmpegProcess(command);
+	}
+
+	/** The whole standard output of a short command */
+	static String output(String program, String... arguments) throws IOException {
+		try (FfmpegProcess process = start(program, arguments);
+				BufferedReader reader = process.reader()) {
+			StringBuilder result = new StringBuilder();
+			String line;
+			while ((line = reader.readLine()) != null) {
+				result.append(line).append('\n');
+			}
+			process.check();
+			return result.toString();
+		}
+	}
+
+	InputStream stream() {
+		return process.getInputStream();
+	}
+
+	BufferedReader reader() {
+		return new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8));
+	}
+
+	/** Waits for the end and throws the last errors if the command failed */
+	void check() throws IOException {
+		try {
+			int code = process.waitFor();
+			drain.join(2000);
+			if (code != 0) {
+				synchronized (errors) {
+					throw new IOException(errors.length() > 0 ? errors.toString().trim() : "exit code " + code);
+				}
+			}
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new IOException(e);
+		}
+	}
+
+	private void drainErrors() {
+		byte[] buffer = new byte[1024];
+		try (InputStream in = process.getErrorStream()) {
+			int read;
+			while ((read = in.read(buffer)) >= 0) {
+				synchronized (errors) {
+					errors.append(new String(buffer, 0, read, StandardCharsets.UTF_8));
+					if (errors.length() > KEPT_ERRORS) {
+						errors.delete(0, errors.length() - KEPT_ERRORS);
+					}
+				}
+			}
+		} catch (IOException ignored) {
+			// the process has been closed
+		}
+	}
+
+	@Override
+	public void close() {
+		process.destroyForcibly();
+		try {
+			process.waitFor(3, TimeUnit.SECONDS);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
+	}
+}

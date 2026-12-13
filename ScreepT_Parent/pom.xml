@@ -47,6 +47,7 @@
 		<module>${common.local.repository.folder}/HardwareCommons</module>
 		<module>${screept.local.repository.folder}/GuiTextEditorCommons</module>
 		<module>${common.local.repository.folder}/MultimediaConversion</module>
+		<module>${common.local.repository.folder}/MediaPlugin</module>
 		<module>${common.local.repository.folder}/UltimateCalculator</module>
 		<module>${screept.local.repository.folder}/ScreepT_Launcher</module>
 		<module>${screept.local.repository.folder}/ScreepT</module>
