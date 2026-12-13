@@ -72,7 +72,11 @@ import various.common.light.utility.manipulation.ConversionUtils;
 public class ImageStudioPanel extends JPanel implements TabContent {
 	private static final long serialVersionUID = 1L;
 	private static final SafeLogger logger = new SafeLogger(ImageStudioPanel.class);
+	/** Images kept by the history (the steps that change only the controls share the image and cost nothing) */
 	private static final int MAX_UNDO = 8;
+	private static final int MAX_STEPS = 200;
+	/** Pause after the last change before it becomes a step: a slider being dragged is one step */
+	private static final int HISTORY_DELAY_MS = 350;
 	private static final int PREVIEW_DELAY_MS = 120;
 	private static final int ESTIMATE_DELAY_MS = 500;
 
@@ -105,13 +109,35 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 	/** The Crop section is open: the canvas shows the whole image (no crop, no rotation) with the crop drawn on it */
 	private boolean cropEditing;
 	private String cropEditFingerprint;
-	private final LinkedList<BufferedImage> undo = new LinkedList<BufferedImage>();
+	private final LinkedList<Step> undo = new LinkedList<Step>();
+	private final LinkedList<Step> redo = new LinkedList<Step>();
+	/** What is shown now, as last recorded */
+	private Step committed;
+	private final Timer historyTimer = new Timer(HISTORY_DELAY_MS, e -> commit());
+	private boolean restoring;
+	private JButton btnRedo;
+
+	/** A point of the history: the image and the values of the controls */
+	private static final class Step {
+		final BufferedImage image;
+		final ImageSettings settings;
+		final String fingerprint;
+
+		Step(BufferedImage image, ImageSettings settings) {
+			this.image = image;
+			this.settings = settings.copy();
+			this.fingerprint = ImageSettingsStore.fingerprint(settings.edits());
+		}
+	}
 	private boolean pasted;
 	private Runnable changeListener;
 
 	private final Timer previewTimer;
 	private final Timer estimateTimer;
 	private int previewSequence;
+	/** One render at a time: the changes made while it runs are taken together by the next one */
+	private boolean rendering;
+	private boolean renderAgain;
 	private int estimateSequence;
 	private JButton btnUndo;
 
@@ -170,6 +196,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		});
 
 
+		historyTimer.setRepeats(false);
 		previewTimer = new Timer(PREVIEW_DELAY_MS, e -> renderPreview());
 		previewTimer.setRepeats(false);
 		estimateTimer = new Timer(ESTIMATE_DELAY_MS, e -> renderEstimate());
@@ -281,22 +308,25 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 	}
 
 	private JPanel buildActions() {
-		JPanel actions = new JPanel(new MigLayout("insets 0, gapx 6, gapy 6", "[grow,fill,sg a][grow,fill,sg a][grow,fill,sg a]", ""));
+		JPanel actions = new JPanel(new MigLayout("insets 0, gapx 6, gapy 6", "[grow,fill,sg a][grow,fill,sg a]", ""));
 		actions.setOpaque(false);
-		actions.add(new javax.swing.JSeparator(), "span 3, growx, wrap");
+		actions.add(new javax.swing.JSeparator(), "span 2, growx, wrap");
 		JButton export = ToolStyle.accent(ToolStyle.button(I18n.t("gui.export"), null, "Write the result in any format, with the quality set above (Ctrl+Shift+S)"), ToolStyle.GREEN);
 		export.addActionListener(e -> exportAs());
-		actions.add(export, "span 3, growx, h 32!, wrap");
+		actions.add(export, "span 2, growx, h 32!, wrap");
 		btnApply = ToolStyle.button(I18n.t("gui.apply"), null, "Bake the adjustments, filters, rotation and resize in the image (with undo)");
 		btnApply.addActionListener(e -> applyEdits());
-		btnUndo = ToolStyle.button(I18n.t("gui.undo"), null, "Undo the last applied edit (Ctrl+Z)");
+		btnUndo = ToolStyle.button(I18n.t("gui.undo"), null, "Undo the last change (Ctrl+Z)");
 		btnUndo.addActionListener(e -> undoLast());
+		btnRedo = ToolStyle.button(I18n.t("misc.redo"), null, "Redo the change just undone (Ctrl+Y)");
+		btnRedo.addActionListener(e -> redoLast());
 		btnRevert = ToolStyle.button(I18n.t("gui.revert"), null, "Discard every edit and reload the original image");
 		btnRevert.addActionListener(e -> revertToOriginal());
 		actions.add(btnApply, "wmin 0");
+		actions.add(btnRevert, "wmin 0, wrap");
 		actions.add(btnUndo, "wmin 0");
-		actions.add(btnRevert, "wmin 0");
-		for (JButton b : new JButton[] { btnApply, btnUndo, btnRevert }) {
+		actions.add(btnRedo, "wmin 0");
+		for (JButton b : new JButton[] { btnApply, btnUndo, btnRedo, btnRevert }) {
 			b.setMargin(new java.awt.Insets(2, 2, 2, 2)); // three in a narrow column: room for longer languages
 		}
 		updateActions();
@@ -309,8 +339,9 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 			return;
 		}
 		btnApply.setEnabled(base != null && !settings.isIdentity());
-		btnUndo.setEnabled(!undo.isEmpty());
-		btnRevert.setEnabled(original != null && (!undo.isEmpty() || !settings.isIdentity()));
+		btnUndo.setEnabled(!undo.isEmpty() || historyTimer.isRunning());
+		btnRedo.setEnabled(!redo.isEmpty());
+		btnRevert.setEnabled(original != null && (base != original || !settings.isIdentity()));
 	}
 
 	private void addInfoSection(String title, JComponent content, StudioMode minimumMode, boolean expanded) {
@@ -394,6 +425,16 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		key(java.awt.event.KeyEvent.VK_V, 0, "flipV", () -> settingsPanel.flip(false));
 		key(java.awt.event.KeyEvent.VK_V, ShortcutKeys.MENU_DOWN_MASK, "paste", this::pasteFromClipboard);
 		key(java.awt.event.KeyEvent.VK_Z, ShortcutKeys.MENU_DOWN_MASK, "undo", this::undoLast);
+		key(java.awt.event.KeyEvent.VK_Y, ShortcutKeys.MENU_DOWN_MASK, "redo", this::redoLast);
+		key(java.awt.event.KeyEvent.VK_Z, ShortcutKeys.MENU_DOWN_MASK | java.awt.event.InputEvent.SHIFT_DOWN_MASK, "redo2", this::redoLast);
+		// the history works wherever the focus is in the studio window, also after a click outside the panel
+		for (String history : new String[] {"undo", "redo", "redo2"}) {
+			for (KeyStroke stroke : getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).keys()) {
+				if (history.equals(getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).get(stroke))) {
+					getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(stroke, history);
+				}
+			}
+		}
 		key(java.awt.event.KeyEvent.VK_S, ShortcutKeys.MENU_DOWN_MASK, "save", () -> save());
 		key(java.awt.event.KeyEvent.VK_S, ShortcutKeys.MENU_DOWN_MASK | java.awt.event.InputEvent.SHIFT_DOWN_MASK, "export", this::exportAs);
 	}
@@ -438,6 +479,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 					canvas.setMessage(null);
 					setBaseImage(read, true);
 					original = read;
+					resetHistory();
 					String ext = fileExtension(source);
 					if (ImageEdit.writableFormats().contains(ext)) {
 						settings.format = ext;
@@ -515,6 +557,9 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 	}
 
 	private void onSettingsChanged() {
+		if (!restoring && !readOnly && committed != null) {
+			historyTimer.restart();
+		}
 		if (cropEditing) {
 			// the crop is drawn live on the canvas: the image itself is rendered again only when something else changes
 			canvas.repaint();
@@ -537,6 +582,11 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		if (base == null) {
 			return;
 		}
+		if (rendering) {
+			previewSequence++; // what is being rendered is already old
+			renderAgain = true;
+			return;
+		}
 		final BufferedImage source = base;
 		final ImageSettings snapshot = settings.copy();
 		final boolean editingCrop = cropEditing;
@@ -555,6 +605,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 			refreshInfo();
 			return;
 		}
+		rendering = true;
 		new SwingWorker<BufferedImage, Void>() {
 			@Override
 			protected BufferedImage doInBackground() {
@@ -563,6 +614,12 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 
 			@Override
 			protected void done() {
+				rendering = false;
+				if (renderAgain) {
+					renderAgain = false;
+					renderPreview();
+					return;
+				}
 				if (sequence != previewSequence) {
 					return; // a newer render is on its way
 				}
@@ -633,33 +690,128 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		if (base == null || settings.isIdentity()) {
 			return;
 		}
-		BufferedImage result = preview != null ? preview : ImageEdit.apply(base, settings);
-		undo.addLast(base);
-		while (undo.size() > MAX_UNDO) {
-			undo.removeFirst();
-		}
+		commit();
+		// a preview still being rendered belongs to older values: then the edits are applied here
+		boolean upToDate = preview != null && !rendering && !previewTimer.isRunning();
+		BufferedImage result = upToDate ? preview : ImageEdit.apply(base, settings);
+		previewSequence++;
+		renderAgain = false;
 		settings.resetEdits();
 		settingsPanel.syncFromSettings();
 		setBaseImage(result, false);
+		commit();
+	}
+
+	// ------------------------------------------------------------------ history
+
+	/** Records the current state, if it differs from the last recorded one */
+	private void commit() {
+		historyTimer.stop();
+		if (base == null || committed == null) {
+			return;
+		}
+		Step now = new Step(base, settings);
+		if (now.image == committed.image && now.fingerprint.equals(committed.fingerprint)) {
+			return;
+		}
+		undo.addLast(committed);
+		committed = now;
+		redo.clear();
+		trimHistory();
+		updateActions();
+	}
+
+	/** The oldest steps go first: too many, or holding too many different images */
+	private void trimHistory() {
+		while (undo.size() > MAX_STEPS) {
+			undo.removeFirst();
+		}
+		java.util.Set<BufferedImage> images = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<BufferedImage, Boolean>());
+		for (java.util.Iterator<Step> newest = undo.descendingIterator(); newest.hasNext();) {
+			Step step = newest.next();
+			if (step.image != base) {
+				images.add(step.image);
+			}
+			if (images.size() > MAX_UNDO) {
+				newest.remove();
+			}
+		}
+	}
+
+	private void resetHistory() {
+		historyTimer.stop();
+		undo.clear();
+		redo.clear();
+		committed = base == null ? null : new Step(base, settings);
+		updateActions();
 	}
 
 	public void undoLast() {
+		commit(); // a change still waiting is the one to undo
 		if (undo.isEmpty()) {
 			return;
 		}
-		settings.resetEdits();
-		settingsPanel.syncFromSettings();
-		setBaseImage(undo.removeLast(), false);
+		redo.addLast(committed);
+		show(undo.removeLast());
+	}
+
+	public void redoLast() {
+		commit();
+		if (redo.isEmpty()) {
+			return;
+		}
+		undo.addLast(committed);
+		show(redo.removeLast());
+	}
+
+	/** Brings back a step: the controls and, if it changes, the image */
+	private void show(Step step) {
+		committed = step;
+		restoring = true;
+		try {
+			ImageSettings restored = step.settings.copy();
+			restored.format = settings.format;
+			restored.quality = settings.quality;
+			restored.progressive = settings.progressive;
+			restored.background = settings.background;
+			settings.set(restored);
+			settingsPanel.syncFromSettings();
+			if (base != step.image) {
+				setBaseImage(step.image, false);
+			}
+			previewTimer.stop();
+			renderPreview();
+			scheduleEstimate();
+				fireChanged();
+				committed = new Step(base, settings); // what the controls really hold now
+			} finally {
+				restoring = false;
+		}
 	}
 
 	public void revertToOriginal() {
 		if (original == null) {
 			return;
 		}
-		undo.clear();
 		settings.resetEdits();
 		settingsPanel.syncFromSettings();
 		setBaseImage(original, false);
+		resetHistory();
+	}
+
+	@Override
+	public boolean supportsEditHistory() {
+		return !readOnly;
+	}
+
+	@Override
+	public void undo() {
+		undoLast();
+	}
+
+	@Override
+	public void redo() {
+		redoLast();
 	}
 
 	// ------------------------------------------------------------------ clipboard, files
@@ -708,10 +860,10 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 				pasted = true;
 				title = "Clipboard image";
 				original = buffered;
-				undo.clear();
 				settings.resetEdits();
 				settingsPanel.syncFromSettings();
 				setBaseImage(buffered, true);
+				resetHistory();
 			} else {
 				lblStatus.setText(I18n.t("gui.no_image_in_the_clipboard"));
 			}
@@ -994,7 +1146,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 
 	@Override
 	public boolean isModified() {
-		return !readOnly && (!undo.isEmpty() || !settings.isIdentity() || pasted);
+		return !readOnly && (base != original || !settings.isIdentity() || pasted);
 	}
 
 	/** Saves the result over the original file, in its own format (after asking); a pasted image goes to Export */
@@ -1016,11 +1168,11 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 			ImageEdit.write(currentResult(), file, out);
 			// the file now holds the edits: they become the new original
 			BufferedImage saved = currentResult();
-			undo.clear();
 			settings.resetEdits();
 			settingsPanel.syncFromSettings();
 			original = saved;
 			setBaseImage(saved, false);
+			resetHistory();
 			lblStatus.setText("Saved: " + file.getAbsolutePath());
 			return true;
 		} catch (IOException e) {
@@ -1062,9 +1214,12 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		}
 		previewTimer.stop();
 		estimateTimer.stop();
+		historyTimer.stop();
 		previewSequence++;
 		estimateSequence++;
 		undo.clear();
+		redo.clear();
+		committed = null;
 		base = null;
 		preview = null;
 		original = null;

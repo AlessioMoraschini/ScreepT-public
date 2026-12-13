@@ -39,7 +39,7 @@ import resources.GeneralConfig;
 import resources.IconsPathConfigurator;
 import resources.ImagesPathConfigurator;
 import net.miginfocom.swing.MigLayout;
-import net.sourceforge.tess4j.TesseractException;
+
 
 import java.awt.Color;
 import java.awt.Cursor;
@@ -219,22 +219,24 @@ public class ImageSelector2TextFrame extends JFrame{
 				txtAreaParsedText.setCursor(GuiUtilsExtended.CURSOR_WAIT);
 				btnParseImage.setEnabled(false);
 				
-				SwingWorker<Boolean, Void> worker = new SwingWorker<Boolean, Void>() {
+				SwingWorker<String, Void> worker = new SwingWorker<String, Void>() {
 					@Override
-				    public Boolean doInBackground() {
-						boolean result = true;
+					protected String doInBackground() throws Exception {
+						return imageExtractor.readTextFromImage(selectedImageSource);
+					}
+
+					@Override
+					protected void done() {
 						try {
-							txtAreaParsedText.setText(imageExtractor.readTextFromImage(selectedImageSource));
-						} catch (TesseractException e1) {
-							logger.error(e1);
-							result = false;
-							dialogHelper.error("An error occurred parsing the image :(","Parse Error");
-						} 
+							txtAreaParsedText.setText(get());
+						} catch (Exception e1) {
+							logger.error("Cannot extract the text", e1);
+							dialogHelper.error("An error occurred parsing the image :(", "Parse Error");
+						}
 						imageContainerPanel.setCursor(GuiUtilsExtended.CURSOR_DEFAULT);
 						txtAreaParsedText.setCursor(GuiUtilsExtended.CURSOR_TEXT);
 						btnParseImage.setEnabled(true);
-						return result;
-				    }
+					}
 				};
 				worker.execute();
 			}

@@ -478,12 +478,13 @@ public final class ImageEdit {
 
 	private static int[] pixels(BufferedImage img) {
 		BufferedImage a = argb(img);
-		return a.getRGB(0, 0, a.getWidth(), a.getHeight(), null, 0, a.getWidth());
+		// the raster gives the packed pixels as they are: getRGB converts them one by one and took most of the time of a filter
+		return (int[]) a.getRaster().getDataElements(0, 0, a.getWidth(), a.getHeight(), new int[a.getWidth() * a.getHeight()]);
 	}
 
 	private static BufferedImage fromPixels(int[] px, int w, int h) {
 		BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-		out.setRGB(0, 0, w, h, px, 0, w);
+		out.getRaster().setDataElements(0, 0, w, h, px);
 		return out;
 	}
 
@@ -821,8 +822,27 @@ public final class ImageEdit {
 	}
 
 	private static BufferedImage convolve(BufferedImage src, float[] kernel, int size) {
-		BufferedImage in = argb(src);
-		return new ConvolveOp(new Kernel(size, size, kernel), ConvolveOp.EDGE_NO_OP, null).filter(in, null);
+		final BufferedImage in = argb(src);
+		final ConvolveOp op = new ConvolveOp(new Kernel(size, size, kernel), ConvolveOp.EDGE_NO_OP, null);
+		final int w = in.getWidth();
+		final int h = in.getHeight();
+		final int margin = size / 2;
+		final int bands = Math.min(Runtime.getRuntime().availableProcessors(), Math.max(1, h / 64));
+		if (bands < 2) {
+			return op.filter(in, null);
+		}
+		// one band per processor; each one is read with the rows around it, so the result is the same of a single pass
+		final BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+		IntStream.range(0, bands).parallel().forEach(band -> {
+			int from = h * band / bands;
+			int to = h * (band + 1) / bands;
+			int top = Math.max(0, from - margin);
+			int bottom = Math.min(h, to + margin);
+			BufferedImage done = op.filter(in.getSubimage(0, top, w, bottom - top), null);
+			Object rows = done.getRaster().getDataElements(0, from - top, w, to - from, null);
+			out.getRaster().setDataElements(0, from, w, to - from, rows);
+		});
+		return out;
 	}
 
 	private static BufferedImage pixelate(BufferedImage src, int block) {

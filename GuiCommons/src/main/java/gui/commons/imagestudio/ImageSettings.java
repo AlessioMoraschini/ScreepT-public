@@ -246,49 +246,70 @@ public class ImageSettings {
 
 	public ImageSettings copy() {
 		ImageSettings c = new ImageSettings();
-		c.brightness = brightness;
-		c.contrast = contrast;
-		c.saturation = saturation;
-		c.gamma = gamma;
-		c.temperature = temperature;
-		c.hue = hue;
-		c.exposure = exposure;
-		c.shadows = shadows;
-		c.highlights = highlights;
-		c.vibrance = vibrance;
-		c.tint = tint;
-		c.sharpness = sharpness;
-		c.blur = blur;
-		c.vignette = vignette;
-		c.grain = grain;
-		c.filters.addAll(filters);
-		c.filterStrength = filterStrength;
-		c.cropRatio = cropRatio;
-		c.cropLeft = cropLeft;
-		c.cropTop = cropTop;
-		c.cropRight = cropRight;
-		c.cropBottom = cropBottom;
-		c.straighten = straighten;
-		c.rotation = rotation;
-		c.flipH = flipH;
-		c.flipV = flipV;
-		c.resizeMode = resizeMode;
-		c.percent = percent;
-		c.width = width;
-		c.height = height;
-		c.resampling = resampling;
-		c.borderWidth = borderWidth;
-		c.borderColor = borderColor;
-		c.corners = corners;
-		c.watermark = watermark;
-		c.watermarkPosition = watermarkPosition;
-		c.watermarkSize = watermarkSize;
-		c.watermarkOpacity = watermarkOpacity;
-		c.watermarkColor = watermarkColor;
-		c.format = format;
-		c.quality = quality;
-		c.progressive = progressive;
-		c.background = background;
+		c.set(this);
 		return c;
+	}
+
+	/** The edits alone, without the output choices: what the history compares */
+	ImageSettings edits() {
+		ImageSettings c = copy();
+		ImageSettings none = new ImageSettings();
+		c.format = none.format;
+		c.quality = none.quality;
+		c.progressive = none.progressive;
+		c.background = none.background;
+		return c;
+	}
+
+	/** Takes every value of another instance (the object is shared with the controls, it cannot be replaced) */
+	public void set(ImageSettings other) {
+		ImageSettings c = this;
+		if (other == this) {
+			return;
+		}
+		c.brightness = other.brightness;
+		c.contrast = other.contrast;
+		c.saturation = other.saturation;
+		c.gamma = other.gamma;
+		c.temperature = other.temperature;
+		c.hue = other.hue;
+		c.exposure = other.exposure;
+		c.shadows = other.shadows;
+		c.highlights = other.highlights;
+		c.vibrance = other.vibrance;
+		c.tint = other.tint;
+		c.sharpness = other.sharpness;
+		c.blur = other.blur;
+		c.vignette = other.vignette;
+		c.grain = other.grain;
+		c.filters.clear();
+		c.filters.addAll(other.filters);
+		c.filterStrength = other.filterStrength;
+		c.cropRatio = other.cropRatio;
+		c.cropLeft = other.cropLeft;
+		c.cropTop = other.cropTop;
+		c.cropRight = other.cropRight;
+		c.cropBottom = other.cropBottom;
+		c.straighten = other.straighten;
+		c.rotation = other.rotation;
+		c.flipH = other.flipH;
+		c.flipV = other.flipV;
+		c.resizeMode = other.resizeMode;
+		c.percent = other.percent;
+		c.width = other.width;
+		c.height = other.height;
+		c.resampling = other.resampling;
+		c.borderWidth = other.borderWidth;
+		c.borderColor = other.borderColor;
+		c.corners = other.corners;
+		c.watermark = other.watermark;
+		c.watermarkPosition = other.watermarkPosition;
+		c.watermarkSize = other.watermarkSize;
+		c.watermarkOpacity = other.watermarkOpacity;
+		c.watermarkColor = other.watermarkColor;
+		c.format = other.format;
+		c.quality = other.quality;
+		c.progressive = other.progressive;
+		c.background = other.background;
 	}
 }

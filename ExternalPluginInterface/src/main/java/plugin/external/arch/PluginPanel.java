@@ -82,4 +82,13 @@ public interface PluginPanel {
 
 	default void redo() {
 	}
+
+	/** True if the panel has numbered lines of its own: the "go to line" function of the editor applies to it */
+	default boolean supportsLineNumbers() {
+		return false;
+	}
+
+	/** Asks for a line number and goes there; only called when {@link #supportsLineNumbers()} */
+	default void goToLine() {
+	}
 }

@@ -82,7 +82,19 @@ public interface TabContent {
 	default void redo() {
 	}
 
-	/** Gives the content a way to ask the host to close its tab (for contents that hand the work over to a window) */
+	/**
+ * True if the content has numbered lines of its own: "go to line" applies to it. The editor's line number strip belongs
+ * to its text area and is never shown on a viewer tab.
+ */
+default boolean supportsLineNumbers() {
+	return false;
+}
+
+/** Asks for a line number and goes there; only called when {@link #supportsLineNumbers()} */
+default void goToLine() {
+}
+
+/** Gives the content a way to ask the host to close its tab (for contents that hand the work over to a window) */
 	default void setCloseHandler(Runnable closeTab) {
 	}
 }
