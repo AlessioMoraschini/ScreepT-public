@@ -70,6 +70,7 @@ public class ImageSettingsPanel extends JPanel {
 	private static final String SEC_DECORATE = "Border & text";
 	private static final String SEC_ADJUST = "Adjustments";
 	private static final String SEC_FILTERS = "Filters";
+	private static final String SEC_PSY = "Psychedelia";
 	private static final String SEC_TRANSFORM = "Rotate & flip";
 	private static final String SEC_PRESETS = "Presets";
 	/** Longest side of the small image the filter cards are drawn from */
@@ -134,6 +135,7 @@ public class ImageSettingsPanel extends JPanel {
 		accordion.addSection(SEC_ADJUST, buildAdjustments(), StudioMode.CLASSIC, false);
 		accordion.addSection(SEC_EFFECTS, buildEffects(), StudioMode.CLASSIC, false);
 		accordion.addSection(SEC_FILTERS, buildFilters(), StudioMode.CLASSIC, false);
+		accordion.addSection(SEC_PSY, buildPsychedelia(), StudioMode.CLASSIC, false);
 		accordion.addSection(SEC_TRANSFORM, buildTransform(), StudioMode.CLASSIC, false);
 		accordion.addSection(SEC_DECORATE, buildDecorate(), StudioMode.NERD, false);
 		accordion.addSection(SEC_PRESETS, buildPresets(), StudioMode.BASIC, false);
@@ -676,6 +678,88 @@ public class ImageSettingsPanel extends JPanel {
 		});
 		syncers.add(() -> button.setBackground(getter.get()));
 		return button;
+	}
+
+	private JPanel buildPsychedelia() {
+		final JPanel p = new JPanel(new MigLayout("insets 0, wrap 3, gapy 2, hidemode 3", "[96!][grow,fill][30!,right]", ""));
+		p.setOpaque(false);
+		p.add(ToolStyle.mutedLabel("Shape"), "wmin 0");
+		final JComboBox<ImageSettings.PsyMode> mode = new JComboBox<ImageSettings.PsyMode>(ImageSettings.PsyMode.values());
+		ToolStyle.hand(mode);
+		mode.addActionListener(e -> {
+			if (!updating) {
+				settings.psyMode = (ImageSettings.PsyMode) mode.getSelectedItem();
+				changed();
+			}
+		});
+		syncers.add(() -> mode.setSelectedItem(settings.psyMode));
+		p.add(mode, "span 2, growx, wmin 0");
+		bind(p, "Strength", 0, 100, 100, () -> settings.psyAmount, v -> settings.psyAmount = v);
+		bind(p, "Slices", 2, 24, 6, () -> settings.psySegments, v -> settings.psySegments = v);
+		bind(p, "Curvature", -100, 100, 0, () -> settings.psyCurve, v -> settings.psyCurve = v);
+		bind(p, "Twist", -100, 100, 0, () -> settings.psyTwist, v -> settings.psyTwist = v);
+		bind(p, "Waves", 0, 100, 0, () -> settings.psyWave, v -> settings.psyWave = v);
+		bind(p, "Frequency", 1, 40, 8, () -> settings.psyFrequency, v -> settings.psyFrequency = v);
+		bind(p, "Zoom (%)", 25, 400, 100, () -> settings.psyZoom, v -> settings.psyZoom = v);
+		final JSlider phase = bind(p, "Phase", 0, 359, 0, () -> settings.psyPhase, v -> settings.psyPhase = v);
+		bind(p, "Rainbow", 0, 100, 0, () -> settings.psyColor, v -> settings.psyColor = v);
+		bind(p, "RGB split", 0, 40, 0, () -> settings.psySplit, v -> settings.psySplit = v);
+		bind(p, "Centre X", -50, 50, 0, () -> settings.psyX, v -> settings.psyX = v);
+		bind(p, "Centre Y", -50, 50, 0, () -> settings.psyY, v -> settings.psyY = v);
+
+		final javax.swing.JToggleButton animate = new javax.swing.JToggleButton("Animate");
+		animate.setToolTipText("Turns the phase on and on, on a light preview; switch it off to keep the picture you like");
+		animate.setFocusPainted(false);
+		ToolStyle.hand(animate);
+		final javax.swing.Timer motion = new javax.swing.Timer(50, null);
+		motion.addActionListener(e -> {
+			if (!animate.isShowing()) {
+				animate.setSelected(false); // section closed, mode changed or studio gone
+				motion.stop();
+				return;
+			}
+			phase.setValue((phase.getValue() + 3) % 360);
+		});
+		animate.addItemListener(e -> {
+			if (animate.isSelected()) {
+				motion.start();
+			} else {
+				motion.stop();
+			}
+		});
+		JButton random = ToolStyle.button("Surprise me", null, "A random shape with random values");
+		random.addActionListener(e -> {
+			java.util.Random dice = new java.util.Random();
+			ImageSettings.PsyMode[] modes = ImageSettings.PsyMode.values();
+			settings.resetPsychedelia();
+			settings.psyMode = modes[1 + dice.nextInt(modes.length - 1)];
+			settings.psySegments = 3 + dice.nextInt(10);
+			settings.psyCurve = dice.nextInt(121) - 60;
+			settings.psyTwist = dice.nextInt(121) - 60;
+			settings.psyWave = dice.nextInt(50);
+			settings.psyFrequency = 3 + dice.nextInt(16);
+			settings.psyZoom = 60 + dice.nextInt(120);
+			settings.psyPhase = dice.nextInt(360);
+			settings.psyColor = dice.nextBoolean() ? dice.nextInt(100) : 0;
+			settings.psySplit = dice.nextInt(20);
+			syncFromSettings();
+			changed();
+		});
+		JButton reset = ToolStyle.button(I18n.t("gui.reset"), null, "Turns the psychedelia off");
+		reset.addActionListener(e -> {
+			animate.setSelected(false);
+			settings.resetPsychedelia();
+			syncFromSettings();
+			changed();
+		});
+		JPanel buttons = new JPanel(new MigLayout("insets 0, gap 4", "[grow,fill,sg a][grow,fill,sg a][grow,fill,sg a]", ""));
+		buttons.setOpaque(false);
+		for (javax.swing.AbstractButton button : new javax.swing.AbstractButton[] { random, animate, reset }) {
+			button.setMargin(new java.awt.Insets(2, 2, 2, 2));
+			buttons.add(button, "wmin 0");
+		}
+		p.add(buttons, "span 3, growx, gaptop 4");
+		return p;
 	}
 
 	private JPanel buildCrop() {

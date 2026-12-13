@@ -183,6 +183,9 @@ public final class ImageEdit {
 				current = mix(before, current, s.filterStrength / 100.0);
 			}
 		}
+		if (s.hasPsychedelia()) {
+			current = PsychedelicEffects.apply(current, s);
+		}
 		if (s.vignette > 0) {
 			current = vignette(current, s.vignette / 100.0 * 0.9);
 		}

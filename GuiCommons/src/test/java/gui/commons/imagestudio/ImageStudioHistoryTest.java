@@ -43,6 +43,66 @@ public class ImageStudioHistoryTest {
 		method.invoke(panel);
 	}
 
+	/** While a control keeps moving (Animate) the preview must follow even on a small picture */
+	@Test
+	public void psychedeliaIsShownWhileTheControlsKeepMoving() throws Exception {
+		File file = tmp.newFile("b.png");
+		ImageIO.write(new BufferedImage(60, 40, BufferedImage.TYPE_INT_RGB), "png", file);
+		SwingUtilities.invokeAndWait(() -> panel = new ImageStudioPanel(file));
+		for (int i = 0; i < 250 && get("committed") == null; i++) {
+			Thread.sleep(20);
+		}
+		ImageCanvas canvas = (ImageCanvas) get("canvas");
+		Field draft = ImageCanvas.class.getDeclaredField("draft");
+		draft.setAccessible(true);
+		boolean shown = false;
+		for (int tick = 0; tick < 100 && !shown; tick++) {
+			final int phase = tick;
+			SwingUtilities.invokeAndWait(() -> {
+				try {
+					ImageSettings settings = (ImageSettings) get("settings");
+					settings.psyMode = ImageSettings.PsyMode.VORTEX;
+					settings.psyPhase = phase;
+					call("onSettingsChanged");
+				} catch (Exception e) {
+					throw new AssertionError(e);
+				}
+			});
+			Thread.sleep(30);
+			shown = draft.get(canvas) != null;
+		}
+		assertTrue(shown);
+		SwingUtilities.invokeAndWait(() -> panel.dispose());
+	}
+
+	/** Applied psychedelia is part of the picture: the controls go back to zero, and undo brings both back */
+	@Test
+	public void appliedPsychedeliaIsNotAppliedTwice() throws Exception {
+		File file = tmp.newFile("c.png");
+		ImageIO.write(new BufferedImage(60, 40, BufferedImage.TYPE_INT_RGB), "png", file);
+		SwingUtilities.invokeAndWait(() -> panel = new ImageStudioPanel(file));
+		for (int i = 0; i < 250 && get("committed") == null; i++) {
+			Thread.sleep(20);
+		}
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				ImageSettings settings = (ImageSettings) get("settings");
+				settings.psyMode = ImageSettings.PsyMode.TUNNEL;
+				settings.psySegments = 9;
+				call("onSettingsChanged");
+				panel.applyEdits();
+				assertFalse(settings.hasPsychedelia());
+				panel.undoLast();
+				assertEquals(ImageSettings.PsyMode.TUNNEL, settings.psyMode);
+				assertEquals(9, settings.psySegments);
+			} catch (Exception e) {
+				throw new AssertionError(e);
+			} finally {
+				panel.dispose();
+			}
+		});
+	}
+
 	@Test
 	public void undoAndRedoFollowControlsAndAppliedEdits() throws Exception {
 		File file = tmp.newFile("a.png");

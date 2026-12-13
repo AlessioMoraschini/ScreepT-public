@@ -19,7 +19,7 @@ import javax.swing.Icon;
 final class ToolIcons implements Icon {
 
 	enum Kind {
-		OPEN, SAVE, SAVE_AS, EXPORT, EDITOR, SPLIT, PREVIEW, REFRESH, COPY, BROWSER,
+		OPEN, SAVE, SAVE_AS, EXPORT, PDF, EDITOR, SPLIT, PREVIEW, REFRESH, COPY, BROWSER,
 		CODE_BLOCK, LINK, IMAGE, LIST, NUMBERED, TASK, QUOTE, TABLE, RULE,
 		OUTLINE, WRAP, SYNC, INVERT, ZOOM_IN, ZOOM_OUT, FULLSCREEN
 	}
@@ -87,6 +87,19 @@ final class ToolIcons implements Icon {
 			g.setColor(accent);
 			g.drawLine(13, 11, 13, 16);
 			g.drawLine(10, 14, 16, 14);
+			break;
+		}
+		case PDF: {
+			Path2D p = new Path2D.Float();
+			p.moveTo(3.5, 2); p.lineTo(10.5, 2); p.lineTo(14.5, 6); p.lineTo(14.5, 16); p.lineTo(3.5, 16); p.closePath();
+			g.draw(p);
+			g.drawLine(10, 2, 10, 6);
+			g.drawLine(10, 6, 14, 6);
+			g.setColor(accent);
+			g.fillRect(1, 9, 16, 6);
+			g.setColor(Color.WHITE);
+			g.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.BOLD, 6));
+			g.drawString("PDF", 3, 14);
 			break;
 		}
 		case EXPORT: {

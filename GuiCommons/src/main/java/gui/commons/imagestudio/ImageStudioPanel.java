@@ -138,6 +138,12 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 	/** One render at a time: the changes made while it runs are taken together by the next one */
 	private boolean rendering;
 	private boolean renderAgain;
+	/** Psychedelia is moved live: meanwhile a small copy of the picture is rendered, the full size one when the controls stop */
+	private static final int DRAFT_SIDE = 1000;
+	private BufferedImage draftSource;
+	private BufferedImage draftOf;
+	private boolean drafting;
+	private boolean draftAgain;
 	private int estimateSequence;
 	private JButton btnUndo;
 
@@ -574,11 +580,64 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 			return;
 		}
 		previewTimer.restart();
+		renderDraft();
 		scheduleEstimate();
 		fireChanged();
-	}
+		}
 
-	private void renderPreview() {
+		private void renderDraft() {
+			// small pictures too: while animating the controls never stop, so the full render does not start
+			if (base == null || cropEditing || comparing || !settings.hasPsychedelia()) {
+				return;
+			}
+			if (drafting) {
+				draftAgain = true;
+				return;
+			}
+			drafting = true;
+			final BufferedImage source = base;
+			final double ratio = Math.min(1.0, DRAFT_SIDE / (double) Math.max(source.getWidth(), source.getHeight()));
+			final ImageSettings snapshot = settings.copy();
+			// sizes in pixels follow the smaller picture; resizing is left to the full render
+			snapshot.resizeMode = ImageSettings.ResizeMode.NONE;
+			snapshot.blur = (int) Math.round(snapshot.blur * ratio);
+			snapshot.borderWidth = (int) Math.round(snapshot.borderWidth * ratio);
+			new SwingWorker<BufferedImage, Void>() {
+				@Override
+				protected BufferedImage doInBackground() {
+					if (draftOf != source) {
+						BufferedImage small = new BufferedImage(Math.max(1, (int) Math.round(source.getWidth() * ratio)),
+								Math.max(1, (int) Math.round(source.getHeight() * ratio)), BufferedImage.TYPE_INT_ARGB);
+						Graphics2D g = small.createGraphics();
+						g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+						g.drawImage(source, 0, 0, small.getWidth(), small.getHeight(), null);
+						g.dispose();
+						draftSource = small;
+						draftOf = source;
+					}
+					return ImageEdit.apply(draftSource, snapshot);
+				}
+
+				@Override
+				protected void done() {
+					drafting = false;
+					try {
+						// only while the full picture is behind the controls
+						if (base == source && (previewTimer.isRunning() || rendering)) {
+							canvas.setDraft(get());
+						}
+					} catch (Exception e) {
+						logger.error("Live preview failed", e);
+					}
+					if (draftAgain) {
+						draftAgain = false;
+						renderDraft();
+					}
+				}
+			}.execute();
+		}
+
+		private void renderPreview() {
 		if (base == null) {
 			return;
 		}
@@ -1220,6 +1279,8 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		undo.clear();
 		redo.clear();
 		committed = null;
+		draftSource = null;
+		draftOf = null;
 		base = null;
 		preview = null;
 		original = null;

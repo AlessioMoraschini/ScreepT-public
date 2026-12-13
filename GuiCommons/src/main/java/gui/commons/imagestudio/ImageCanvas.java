@@ -42,6 +42,7 @@ public class ImageCanvas extends JComponent {
 
 	private BufferedImage shown;
 	private double scale = 1.0;
+	private BufferedImage draft;
 	private double offsetX;
 	private double offsetY;
 	private boolean fitMode = true;
@@ -199,6 +200,12 @@ public class ImageCanvas extends JComponent {
 		repaint();
 	}
 
+	/** A lighter picture drawn in place of the current one, at its size: live effects. Null to go back to the real one */
+	public void setDraft(BufferedImage draft) {
+		this.draft = draft;
+		repaint();
+	}
+
 	public BufferedImage getImage() {
 		return shown;
 	}
@@ -215,6 +222,7 @@ public class ImageCanvas extends JComponent {
 	public void setImage(BufferedImage img, boolean refit) {
 		boolean sameSize = shown != null && img != null && shown.getWidth() == img.getWidth() && shown.getHeight() == img.getHeight();
 		this.shown = img;
+		this.draft = null;
 		if (refit || fitMode || !sameSize) {
 			if (refit || fitMode) {
 				fit();
@@ -318,10 +326,11 @@ public class ImageCanvas extends JComponent {
 		g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
 		int dw = (int) Math.round(img.getWidth() * scale);
 		int dh = (int) Math.round(img.getHeight() * scale);
-		BufferedImage source = img;
-		if (scale < 0.5 && interpolation != 2) {
+		BufferedImage source = draft != null ? draft : img;
+		double reduction = dw / (double) source.getWidth();
+		if (reduction < 0.5 && interpolation != 2) {
 			// big reductions: halve first, otherwise the picture aliases
-			double s = scale;
+			double s = reduction;
 			while (s < 0.5 && source.getWidth() > 4 && source.getHeight() > 4) {
 				BufferedImage half = new BufferedImage(Math.max(1, source.getWidth() / 2), Math.max(1, source.getHeight() / 2), BufferedImage.TYPE_INT_ARGB);
 				Graphics2D hg = half.createGraphics();

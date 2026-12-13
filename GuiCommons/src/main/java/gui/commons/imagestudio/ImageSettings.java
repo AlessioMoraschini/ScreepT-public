@@ -79,6 +79,23 @@ public class ImageSettings {
 		}
 	}
 
+	/** Shape of the psychedelic warp */
+	public enum PsyMode {
+		NONE("Off"), KALEIDOSCOPE("Kaleidoscope"), MANDALA("Endless mandala"), TUNNEL("Tunnel"), VORTEX("Vortex"), LIQUID("Liquid"),
+		BUBBLES("Glass bubbles"), FRACTAL("Fractal folds");
+
+		private final String label;
+
+		PsyMode(String label) {
+			this.label = label;
+		}
+
+		@Override
+		public String toString() {
+			return label;
+		}
+	}
+
 	public enum TextPosition {
 		BOTTOM_RIGHT("Bottom right"), BOTTOM_LEFT("Bottom left"), TOP_RIGHT("Top right"), TOP_LEFT("Top left"), CENTER("Center"),
 		BOTTOM_CENTER("Bottom center"), TOP_CENTER("Top center");
@@ -125,6 +142,32 @@ public class ImageSettings {
 	public int vignette;
 	/** 0..100 */
 	public int grain;
+
+	// psychedelia, after the filters
+	public PsyMode psyMode = PsyMode.NONE;
+	/** 0..100: how much of the warp shows */
+	public int psyAmount = 100;
+	/** 2..24 mirrored slices, repetitions or bubbles */
+	public int psySegments = 6;
+	/** -100..100: spiral, growing with the distance from the centre */
+	public int psyTwist;
+	/** -100..100: lens curvature */
+	public int psyCurve;
+	/** 0..100: height of the waves */
+	public int psyWave;
+	/** 1..40 */
+	public int psyFrequency = 8;
+	/** 25..400 percent */
+	public int psyZoom = 100;
+	/** 0..359 degrees: turns the effect, the slider the animation moves */
+	public int psyPhase;
+	/** 0..100: rainbow rotation of the colors, by angle and distance */
+	public int psyColor;
+	/** 0..40: red and blue pulled apart */
+	public int psySplit;
+	/** -50..50 percent of the side: the centre of the effect */
+	public int psyX;
+	public int psyY;
 
 	// filters, applied in order after the color adjustments
 	public final List<ImageEdit.Filter> filters = new ArrayList<ImageEdit.Filter>();
@@ -181,6 +224,11 @@ public class ImageSettings {
 		return sharpness != 0 || blur != 0 || vignette != 0 || grain != 0;
 	}
 
+	public boolean hasPsychedelia() {
+		return psyAmount > 0 && (psyMode != PsyMode.NONE || psyTwist != 0 || psyCurve != 0 || psyWave != 0 || psyColor != 0 || psySplit != 0
+				|| psyZoom != 100);
+	}
+
 	public boolean hasCrop() {
 		return cropRatio != CropRatio.FREE || cropLeft != 0 || cropTop != 0 || cropRight != 0 || cropBottom != 0;
 	}
@@ -194,7 +242,7 @@ public class ImageSettings {
 	}
 
 	public boolean isIdentity() {
-		return !hasColorChanges() && !hasEffects() && !hasCrop() && !hasDecoration() && filters.isEmpty() && straighten == 0
+		return !hasColorChanges() && !hasEffects() && !hasPsychedelia() && !hasCrop() && !hasDecoration() && filters.isEmpty() && straighten == 0
 				&& rotation == 0 && !flipH && !flipV && resizeMode == ResizeMode.NONE;
 	}
 
@@ -202,6 +250,7 @@ public class ImageSettings {
 	public void resetEdits() {
 		resetColor();
 		resetEffects();
+		resetPsychedelia();
 		filters.clear();
 		filterStrength = 100;
 		resetCrop();
@@ -234,6 +283,23 @@ public class ImageSettings {
 		blur = 0;
 		vignette = 0;
 		grain = 0;
+	}
+
+	public void resetPsychedelia() {
+		ImageSettings none = new ImageSettings();
+		psyMode = none.psyMode;
+		psyAmount = none.psyAmount;
+		psySegments = none.psySegments;
+		psyTwist = none.psyTwist;
+		psyCurve = none.psyCurve;
+		psyWave = none.psyWave;
+		psyFrequency = none.psyFrequency;
+		psyZoom = none.psyZoom;
+		psyPhase = none.psyPhase;
+		psyColor = none.psyColor;
+		psySplit = none.psySplit;
+		psyX = none.psyX;
+		psyY = none.psyY;
 	}
 
 	public void resetCrop() {
@@ -282,6 +348,19 @@ public class ImageSettings {
 		c.blur = other.blur;
 		c.vignette = other.vignette;
 		c.grain = other.grain;
+		c.psyMode = other.psyMode;
+		c.psyAmount = other.psyAmount;
+		c.psySegments = other.psySegments;
+		c.psyTwist = other.psyTwist;
+		c.psyCurve = other.psyCurve;
+		c.psyWave = other.psyWave;
+		c.psyFrequency = other.psyFrequency;
+		c.psyZoom = other.psyZoom;
+		c.psyPhase = other.psyPhase;
+		c.psyColor = other.psyColor;
+		c.psySplit = other.psySplit;
+		c.psyX = other.psyX;
+		c.psyY = other.psyY;
 		c.filters.clear();
 		c.filters.addAll(other.filters);
 		c.filterStrength = other.filterStrength;

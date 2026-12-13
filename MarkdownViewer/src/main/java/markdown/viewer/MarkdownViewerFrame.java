@@ -536,6 +536,7 @@ public class MarkdownViewerFrame extends ParentFrame {
 		main.add(iconButton(ToolIcons.Kind.SAVE, "Save the markdown file (" + KEY + "+S)", () -> saveMarkdown(true)));
 		main.add(iconButton(ToolIcons.Kind.SAVE_AS, "Save the markdown to another file (" + KEY + "+Shift+S)", () -> saveMarkdownAs()));
 		main.add(iconButton(ToolIcons.Kind.EXPORT, "Export the rendered document as a standalone html page (" + KEY + "+E)", () -> exportHtml()));
+		main.add(iconButton(ToolIcons.Kind.PDF, "Export the rendered document as a PDF (" + KEY + "+Shift+P)", () -> exportPdf()));
 		addGap(main);
 
 		ButtonGroup modes = new ButtonGroup();
@@ -934,6 +935,7 @@ public class MarkdownViewerFrame extends ParentFrame {
 		bind(KeyEvent.VK_S, InputEvent.SHIFT_MASK, "mdv-saveas", () -> saveMarkdownAs());
 		bind(KeyEvent.VK_O, 0, "mdv-open", () -> openFile());
 		bind(KeyEvent.VK_E, 0, "mdv-export", () -> exportHtml());
+		bind(KeyEvent.VK_P, InputEvent.SHIFT_MASK, "mdv-export-pdf", () -> exportPdf());
 		bind(KeyEvent.VK_ENTER, 0, "mdv-refresh", () -> renderNow());
 		bind(KeyEvent.VK_B, 0, "mdv-bold", () -> smartEditor.toggleWrap("**"));
 		bind(KeyEvent.VK_I, 0, "mdv-italic", () -> smartEditor.toggleWrap("*"));
@@ -1573,6 +1575,36 @@ public class MarkdownViewerFrame extends ParentFrame {
 		saveHtml(true);
 	}
 
+	private void exportPdf() {
+		final File chosen = chooseWriteFile((markdownFile != null ? baseName(markdownFile) : "Notes") + ".pdf",
+				markdownFile != null ? markdownFile.getParentFile() : null, "pdf");
+		if(chosen == null)
+			return;
+		final String body = source == Source.MARKDOWN ? markdownToHtml(textAreaMarkDown.getText()) : textAreaHtml.getText();
+		final String title = markdownFile != null ? baseName(markdownFile) : "Markdown";
+		final File base = markdownFile != null ? markdownFile.getAbsoluteFile().getParentFile() : null;
+		setStatus("Exporting the PDF...");
+		new javax.swing.SwingWorker<Void, Void>() {
+			@Override
+			protected Void doInBackground() throws Exception {
+				Files.write(chosen.toPath(), MarkdownPdf.render(body, title, base));
+				return null;
+			}
+
+			@Override
+			protected void done() {
+				try {
+					get();
+					setStatus("PDF saved: " + chosen.getAbsolutePath());
+				} catch (Exception e) {
+					logger.error("Can't export the PDF", e);
+					setStatus("PDF not saved");
+					dialogHelper.error("Cannot write the PDF file :(");
+				}
+			}
+		}.execute();
+	}
+
 	private File chooseWriteFile(String presetName, File dir, String... extensions) {
 		File chosen = fileChooser.fileWrite(this, presetName, dir, new ExtensionFileFilter[] {new ExtensionFileFilter(extensions, extensions[0])});
 		if(chosen == null)
@@ -1770,6 +1802,7 @@ public class MarkdownViewerFrame extends ParentFrame {
 			{"](#   and   ](", "Suggests the headings of the document, then files and folders next to it (file.md# for its headings)"},
 			{k + "+V on a selection", "Pasting a url makes the link [selection](url)"},
 			{k + "+E", "Exports a standalone html page: images embedded, links fixed, formulas with KaTeX"},
+			{k + "+Shift+P", "Exports a PDF: A4 pages, bookmarks and links, local images (web images are left as their description)"},
 			{k + "+F / " + k + "+Alt+F / F3", "Find (case, whole word, regular expression; works in the preview too) / find and replace / next match"},
 			{k + "+Shift+K", "Checks the document: broken links, images and #anchors, undefined references, heading levels, code fences, tables"},
 			{"Alt+Shift+Up / Down", "Sorts the table at the caret by the column of the caret (numbers by value)"},
