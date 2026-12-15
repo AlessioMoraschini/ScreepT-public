@@ -201,10 +201,7 @@ public class MainStandAloneUpdater {
 				// Current files backup - ask to user
 				boolean proceed = false;
 				do {
-					Integer choice = dialogHelper.yesNoOrCanc(
-							"ScreepT will be updated, do you want to backup current installation before to update?" +
-						    " (update process will not touch your personal files, but if you prefer you can backup all ScreepT folder before to update)",
-						    "Backup current Version files?");
+					Integer choice = dialogHelper.yesNoOrCanc(backupQuestionHtml(), "Backup current Version files?");
 
 					if (JOptionHelper.OK == choice) {
 						boolean validDirectory = true;
@@ -310,6 +307,15 @@ public class MainStandAloneUpdater {
 			logger.info("Exiting updater. Bie bie ;)");
 			System.exit(0);
 		}
+	}
+
+	/** The question before the update: a narrow, wrapped text (as one line it filled the whole screen) */
+	static String backupQuestionHtml() {
+		return "<html><body style='width:320px'>"
+				+ "<b>ScreepT will be updated.</b><br>"
+				+ "Do you want to back up the current installation first?<br><br>"
+				+ "The update does not touch your personal files, but you can back up the whole ScreepT folder before updating."
+				+ "</body></html>";
 	}
 
 	private static ArrayList<File> mainGenerateUpdatesHashed(String[] args) {
