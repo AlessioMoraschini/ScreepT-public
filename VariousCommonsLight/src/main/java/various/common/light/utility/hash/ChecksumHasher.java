@@ -19,9 +19,7 @@
 package various.common.light.utility.hash;
 
 import java.io.File;
-import java.nio.channels.FileChannel;
 import java.nio.file.Files;
-import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
@@ -105,10 +103,13 @@ public class ChecksumHasher {
 	        throw ex;
 	    }
 	    
-	    try(FileChannel fileChannel = FileChannel.open(file.toPath(), StandardOpenOption.READ)) {
-	        for(long pos = 0, rem = fileChannel.size(), chunk; rem > pos; pos += chunk) {
-	            chunk = Math.min(Integer.MAX_VALUE, rem-pos);
-	            messageDigest.update(fileChannel.map(FileChannel.MapMode.READ_ONLY, pos, chunk));
+	    // plain reads: a memory mapped file stays locked on Windows until the garbage collector runs, and a plugin zip just checked
+	    // could not be overwritten or deleted ("user-mapped section open")
+	    try(java.io.InputStream in = Files.newInputStream(file.toPath())) {
+	        byte[] buffer = new byte[1 << 16];
+	        int read;
+	        while((read = in.read(buffer)) != -1) {
+	            messageDigest.update(buffer, 0, read);
 	        }
 	    } catch(Exception e){
 	        logger.error("Something has gone wrong while hashing file: " + file, e);

@@ -59,57 +59,100 @@ public class DownloadUtils {
 		return output;
 	}
 
+	/**
+	 * Downloads the url into localPath. The bar of the progress window follows the bytes really received and never shows the end
+	 * before the file is complete.
+	 * @throws Exception when the download fails (a partial file is deleted) or ProgressBarInterruptedException when the user stops it
+	 */
 	public static File downloadFile(boolean silent, URL url, String localPath, UpdateProgressPanel progressUpdater) throws Exception, ProgressBarInterruptedException{
-		int fileSize = HttpHelper.getFileSize(url);
-		logger.info("Opening url stream...");
 		BufferedInputStream in = null;
 		FileOutputStream fileOutputStream = null;
+		boolean completed = false;
+		// a window received from the caller stays open between one file and the next (the caller closes it when everything is done)
+		final boolean ownWindow = progressUpdater == null && !silent;
 
 		try {
 			if(!silent) {
 				String title = "Downloading update file: " + new File(url.getFile()).getName();
 				progressUpdater = UpdateProgressPanel.fastCheckedInstance(progressUpdater, title, new Dimension(650, 120));
 			}
+			if(progressUpdater != null) {
+				// the server has not answered yet (slow on a VPN): animated bar and text of the download, not the end of the previous file
+				progressUpdater.getPb().setIndeterminate(true);
+				progressUpdater.updateText("Downloading " + new File(url.getFile()).getName() + " (waiting for the server...)");
+			}
 
+			int fileSize = HttpHelper.getFileSize(url);
+			logger.info("Opening url stream...");
 			in = new BufferedInputStream(HttpHelper.urlProxyStream(url));
 			fileOutputStream = new FileOutputStream(localPath);
-			int bufferSIze = 1024;
-			byte dataBuffer[] = new byte[bufferSIze];
+			ifStoppedByUserThrowException(progressUpdater);
+			if(progressUpdater != null && fileSize > 0) {
+				progressUpdater.getPb().setIndeterminate(false);
+			}
+
+			String fileName = new File(url.getFile()).getName();
+			byte dataBuffer[] = new byte[1024];
 			int bytesRead;
-			int cycles = 1;
+			long totalRead = 0;
+			long lastUpdate = 0;
 
-			while ((bytesRead = in.read(dataBuffer, 0, bufferSIze)) != -1) {
-			    fileOutputStream.write(dataBuffer, 0, bytesRead);
-			    int percDownloaded = getPerc(bufferSIze*cycles, fileSize);
-			    percDownloaded = (percDownloaded>99) ? 99 : percDownloaded;
-			    ifStoppedByUserThrowException(progressUpdater);
-			    String msg = "Downloading " + new File(url.getFile()).getName() + " ("+getPercSizesString(bufferSIze*cycles, fileSize)+")";
-				UpdateProgressPanel.updateProgress(msg, percDownloaded, progressUpdater, false);
-			    cycles ++;
-			}
+			while ((bytesRead = in.read(dataBuffer, 0, dataBuffer.length)) != -1) {
+				fileOutputStream.write(dataBuffer, 0, bytesRead);
+				totalRead += bytesRead;
+				ifStoppedByUserThrowException(progressUpdater);
 
-		} catch (Exception e) {
-			if (e instanceof ProgressBarInterruptedException) {
-				throw e;
+				long now = System.nanoTime();
+				if(now - lastUpdate < 50_000_000L) {
+					continue;
+				}
+				lastUpdate = now;
+				if(fileSize > 0) {
+					int percDownloaded = Math.min(99, getPerc(totalRead, fileSize));
+					UpdateProgressPanel.updateProgress("Downloading " + fileName + " ("+getPercSizesString(totalRead, fileSize)+")", percDownloaded, progressUpdater, false);
+				} else {
+					// size unknown: no percentage
+					UpdateProgressPanel.updateProgress("Downloading " + fileName + " ("+ConversionUtils.coolFileSize(totalRead)+")", 0, progressUpdater, false);
+				}
 			}
+			if(fileSize > 0 && totalRead != fileSize) {
+				// connection dropped in the middle (VPN, proxy): a half file must not look like a good one
+				throw new java.io.IOException("Incomplete download of " + fileName + ": " + totalRead + " bytes of " + fileSize);
+			}
+			completed = true;
+
 		} finally {
+			logger.info("Closing url stream...");
+			closeQuietly(in);
+			closeQuietly(fileOutputStream);
 
-			try {
-				logger.info("Closing url stream...");
-				in.close();
-				fileOutputStream.close();
-				UpdateProgressPanel.updateProgress("Download Completed!", 100, progressUpdater, false);
-				logger.info("Streams closed!");
-			} catch (Exception e) {
-				logger.error("An error occurred while closing streams after download" + Arrays.deepToString(e.getStackTrace()));
+			if(completed) {
+				try {
+					UpdateProgressPanel.updateProgress("Download Completed!", 100, progressUpdater, false);
+				} catch (Exception e) {
+					logger.error("An error occurred while closing streams after download" + Arrays.deepToString(e.getStackTrace()));
+				}
+			} else {
+				// never leave half a file around: it would look like a good one
+				new File(localPath).delete();
 			}
 
-			if (progressUpdater != null) {
+			if (progressUpdater != null && ownWindow) {
 				progressUpdater.forceClose();
 			}
 		}
 
 		return new File(localPath);
+	}
+
+	private static void closeQuietly(java.io.Closeable closeable) {
+		try {
+			if(closeable != null) {
+				closeable.close();
+			}
+		} catch (Exception e) {
+			logger.error("An error occurred while closing streams after download" + Arrays.deepToString(e.getStackTrace()));
+		}
 	}
 
 	/**
@@ -164,7 +207,7 @@ public class DownloadUtils {
 		return (int)perc;
 	}
 
-	public static String getPercSizesString(int val, long tot) {
+	public static String getPercSizesString(long val, long tot) {
 		float perc = ((float)val / (float)tot) * 100;
 
 		String totalStr = ConversionUtils.coolFileSize(tot);

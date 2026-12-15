@@ -75,6 +75,9 @@ public class UpdateProgressPanel {
 
     public volatile boolean skipAskOnClose = false;
 
+    /** The window was closed by the code: the keep-alive loop must not show it again (a failed check left a window nobody could close) */
+    private volatile boolean closedByCode = false;
+
     // ####################### START CONSTRUCTORS - USE THE ONE WITH TWO PARAMS #################### //
 
     public UpdateProgressPanel() {
@@ -310,7 +313,7 @@ public class UpdateProgressPanel {
     }
 
     protected void doInBackground(JProgressBar bar) throws Exception {
-        while(bar.getValue()<100 && !stopProcess.get()) {
+        while(bar.getValue()<100 && !stopProcess.get() && !closedByCode) {
 
         	if(!progBarEnabled.get()) {
             	dialog.setVisible(false);
@@ -442,6 +445,7 @@ public class UpdateProgressPanel {
 	}
 
 	private void disposeDialog() {
+		closedByCode = true;
 		if (SwingUtilities.isEventDispatchThread()) {
 			dialog.dispose();
 		} else {
@@ -600,6 +604,18 @@ public class UpdateProgressPanel {
 		}
 	}
 
+	/**
+	 * A modal dialog shown from a work thread stops it until somebody closes the window: the screen thread shows it instead.
+	 * On the screen thread it is shown at once, otherwise a dispose() made right after would be undone.
+	 */
+	private static void showWithoutWaiting(JDialog target) {
+		if (SwingUtilities.isEventDispatchThread()) {
+			target.setVisible(true);
+		} else {
+			SwingUtilities.invokeLater(() -> target.setVisible(true));
+		}
+	}
+
 	public static UpdateProgressPanel fastCheckedInstance(UpdateProgressPanel progressInstanceNullable, String title, Dimension size) {
 		if(progressInstanceNullable == null) {
 			progressInstanceNullable = new UpdateProgressPanel(true);
@@ -607,10 +623,14 @@ public class UpdateProgressPanel {
 		progressInstanceNullable.getDialog().setTitle(title);
 		progressInstanceNullable.getDialog().setMinimumSize(size);
 		progressInstanceNullable.getDialog().setPreferredSize(size);
+		// a new file starts from zero: the bar of the previous one was left full
 		progressInstanceNullable.getPb().setIndeterminate(false);
+		progressInstanceNullable.getPb().setValue(0);
+		progressInstanceNullable.getPb().setString("0%");
+		progressInstanceNullable.closedByCode = false;
 		progressInstanceNullable.setClosable(true);
 		GuiUtils.centerComponent(progressInstanceNullable.getDialog());
-		progressInstanceNullable.getDialog().setVisible(true);
+		showWithoutWaiting(progressInstanceNullable.getDialog());
 
 		return progressInstanceNullable;
 	}

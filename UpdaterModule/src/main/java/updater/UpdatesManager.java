@@ -219,7 +219,7 @@ public class UpdatesManager {
 			logger.info("Updater jar Downloaded!! Size of " + updaterJarUrl + " is: " + ConversionUtils.coolFileSize(downloadedUpdater.length()));
 
 			// Download zipped updates -> /UPDATES/updates.zip
-			updateProgressBar.update(70, "Downloading "+updaterJarUrl, true);
+			updateProgressBar.update(70, "Downloading "+updatesZippedUrl, true);
 			File downloadedUpdatesZip = DownloadUtils.downloadFile(false, updatesZippedUrl, localTempZippedUpdates, updateProgressBar);
 			logger.info("Updates ZIP Downloaded!! Size of " + updatesZippedUrl + " is: " + ConversionUtils.coolFileSize(downloadedUpdatesZip.length()));
 			

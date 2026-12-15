@@ -184,6 +184,21 @@ public class PluginManagerScenario {
 		}
 		check(refused && !new File("EXTERNAL_PLUGINS/alpha.txt").exists(), "nothing installed when the hash does not match");
 		check(pm.installPlugin(null, false) == null, "null plugin");
+
+		// asked to "install anyway": No stops, Yes installs
+		DialogAutoAnswer.configure("File integrity cannot be verified=No", null);
+		DialogAutoAnswer.start();
+		refused = false;
+		try {
+			pm.installPlugin(alpha, true);
+		} catch (Throwable t) {
+			refused = true;
+		}
+		check(refused && !new File("EXTERNAL_PLUGINS/alpha.txt").exists(), "nothing installed when the user answers No");
+		DialogAutoAnswer.configure("File integrity cannot be verified=Yes", null);
+		pm.installPlugin(alpha, true);
+		check(new File("EXTERNAL_PLUGINS/alpha.txt").isFile(), "installed when the user answers Yes");
+
 		alpha.setCheckSum(alphaHash);
 		check(pm.checkPluginHash(alpha) && !pm.checkPluginHash(null), "the right hash is accepted");
 

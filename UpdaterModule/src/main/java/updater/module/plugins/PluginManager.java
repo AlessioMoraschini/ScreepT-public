@@ -138,23 +138,14 @@ public class PluginManager {
 		// Verify checksum asking user what to do in case of problems
 		boolean hashOk = checkPluginHash(plugin);
 		if(!hashOk) {
-			boolean throwHashException = false;
-			if(askUserIfUnverifiedChecksum) {
-				String askMessage = plugin.getName() + " -> File integrity cannot be verified, install anyway?";
-				if(PluginManagerGUI.dialogHelper.yesOrNo(askMessage, I18n.t("msg.file_verification_failed"))) {
-					String message = "Hash [" + plugin.getCheckSum() + "] not verified for file: " + plugin.localFile;
-					logger.error(message);
-					throw new Exception(message);
-				}
-			} else {
-				throwHashException = true;
-			}
-
-			if (throwHashException) {
-				String message = "User has chosen to exit plugin installation: Hash [" + plugin.getCheckSum() + "] not verified for file: " + plugin.localFile;
+			String unverified = "Hash [" + plugin.getCheckSum() + "] not verified for file: " + plugin.localFile;
+			String askMessage = plugin.getName() + " -> File integrity cannot be verified, install anyway?";
+			if(!askUserIfUnverifiedChecksum || !PluginManagerGUI.dialogHelper.yesOrNo(askMessage, I18n.t("msg.file_verification_failed"))) {
+				String message = "Plugin installation stopped. " + unverified;
 				logger.warn(message);
 				throw new ProgressBarInterruptedException(message);
 			}
+			logger.warn("Installing anyway as chosen by the user. " + unverified);
 		}
 
 		// Clear destination plugin folder if extraction dir is already present
@@ -326,7 +317,7 @@ public class PluginManager {
 				logger.info("Downloading plugin: " + currentRemote);
 
 				try {
-					int perc = (int)((float)(i*100)/(float)downloadFilesNumber);
+					int perc = overallPercentBefore(i, downloadFilesNumber);
 					pluginManagerProgbar.update(perc, "Downloading "+currentRemote.completeURL, true);
 					String localOut = LOCAL_PLUGINS_DIR + currentRemote.name;
 					currentRemote.setLocalFile(DownloadUtils.downloadFile(false, new URL(currentRemote.completeURL), localOut, pluginManagerProgbar));
@@ -354,6 +345,14 @@ public class PluginManager {
 
 		logger.info("Plugin download completed!");
 		return downloadedList;
+	}
+
+	/**
+	 * Percentage of the general bar while the plugin number {@code position} (from 1) is downloading: the plugins already completed,
+	 * never the whole job (a full bar while still downloading is misleading, and the window closes itself at 100).
+	 */
+	static int overallPercentBefore(int position, int total) {
+		return Math.max(0, (position - 1) * 100 / total);
 	}
 
 	/**
@@ -414,6 +413,10 @@ public class PluginManager {
 		} catch (Throwable e){
 			logger.error("Download procedure interrupted by an exception", e);
 			throw e;
+		} finally {
+			if (pluginManagerProgbar != null) {
+				pluginManagerProgbar.forceClose();
+			}
 		}
 
 		updateAlreadyInstalledIntoList(plugins);

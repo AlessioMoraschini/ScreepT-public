@@ -79,6 +79,8 @@ public class HttpHelper {
 
 			httpsUrlConnection.setRequestMethod(method.name());
 			httpsUrlConnection.setUseCaches(false);
+			httpsUrlConnection.setConnectTimeout(timeout);
+			httpsUrlConnection.setReadTimeout(timeout);
 			httpsUrlConnection.connect();
 			responseCode = httpsUrlConnection.getResponseCode();
 
@@ -168,6 +170,7 @@ public class HttpHelper {
 	        try {
 				conn = url.openConnection(getProxy());
 				conn.setConnectTimeout(timeout);
+				conn.setReadTimeout(timeout);
 				conn.setUseCaches(false);
 				if(conn instanceof HttpURLConnection) {
 				    ((HttpURLConnection)conn).setRequestMethod(HttpRequestMetod.GET.name());
@@ -176,7 +179,7 @@ public class HttpHelper {
 				}
 				conn.getInputStream();
 			} catch (Exception e) {
-				if (e instanceof TimeoutException) {
+				if (e instanceof TimeoutException || e instanceof java.net.SocketTimeoutException) {
 					throw new TimeoutException("Server unreachable!");
 				} else throw e;
 			}
@@ -252,6 +255,9 @@ public class HttpHelper {
 			conn.setRequestProperty("Proxy-Authorization", "Basic " + encodedUserPwd);
 		}
 		conn.setRequestProperty("Accept-Charset", "UTF-8");
+		// without them a stalled connection (VPN, proxy) kept the download waiting for ever
+		conn.setConnectTimeout(timeout);
+		conn.setReadTimeout(timeout);
 
 		return conn.getInputStream();
 	}
