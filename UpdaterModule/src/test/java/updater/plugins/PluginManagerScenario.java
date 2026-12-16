@@ -94,6 +94,22 @@ public class PluginManagerScenario {
 				+ "WARNING_MESSAGES_Alpha.zip=careful#_#really careful\n"
 				+ "MIN_SCREEPT_VERSION_Beta.zip=9.9.9\nMIN_SCREEPT_VERSION_Alpha.zip=0.9.1\n";
 		web.put("/Plugins/manifest.properties", m.getBytes(StandardCharsets.UTF_8));
+		try {
+			web.put("/Plugins/manifest.properties.sig", keys.sign(m.getBytes(StandardCharsets.UTF_8)));
+		} catch (Exception e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	static updater.signing.TestKeys keys;
+
+	static boolean refused(PluginManager pm) throws Throwable {
+		try {
+			pm.discoverLatestPlugins(false);
+			return false;
+		} catch (updater.signing.UpdateSignatureException expected) {
+			return true;
+		}
 	}
 
 	static File save(String name, byte[] bytes) throws IOException {
@@ -108,6 +124,8 @@ public class PluginManagerScenario {
 	}
 
 	static void run() throws Throwable {
+		keys = new updater.signing.TestKeys("plugins");
+		updater.signing.UpdateTrust.useKeysForTests(java.util.Collections.singletonList(keys.publicKey));
 		HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
 		server.createContext("/", new HttpHandler() {
 			@Override
@@ -292,6 +310,13 @@ public class PluginManagerScenario {
 			failed = true;
 		}
 		check(failed && pm.retrieveFromCache("Beta.zip") == null, "a missing file fails the download and leaves the cache");
+
+		// --- a manifest that the author did not sign offers nothing
+		byte[] goodSignature = web.remove("/Plugins/manifest.properties.sig");
+		check(refused(pm), "an unsigned manifest offers no plugins");
+		web.put("/Plugins/manifest.properties.sig", new updater.signing.TestKeys("stranger").sign(web.get("/Plugins/manifest.properties")));
+		check(refused(pm), "a manifest signed by somebody else offers no plugins");
+		web.put("/Plugins/manifest.properties.sig", goodSignature);
 
 		// --- the server stops publishing the manifest
 		web.remove("/Plugins/manifest.properties");

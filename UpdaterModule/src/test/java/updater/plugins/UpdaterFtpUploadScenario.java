@@ -86,6 +86,10 @@ public class UpdaterFtpUploadScenario {
 
 	static void run() throws Throwable {
 		new File("tls").mkdirs();
+		updater.signing.TestKeys keys = new updater.signing.TestKeys("upload");
+		System.setProperty("screept.signing.noPrompt", "true");
+		System.setProperty("screept.signing.dir", keys.dir.getAbsolutePath());
+		updater.signing.UpdateTrust.useKeysForTests(java.util.Collections.singletonList(keys.publicKey));
 		FakeFtpsServer server = new FakeFtpsServer(new File("tls"));
 		try {
 			ftpProperties(server, FakeFtpsServer.PASSWORD);
@@ -142,6 +146,21 @@ public class UpdaterFtpUploadScenario {
 			}
 			check(delete >= 0 && delete < firstStor, "the old manifest is deleted before the first upload: " + cmds);
 			check(cmds.get(lastStor).equals("STOR manifest.properties"), "the manifest goes last: " + cmds);
+			check(updater.signing.UpdateTrust.isSignedBy(remoteManifest, server.files.get(REMOTE + "/manifest.properties.sig"),
+					java.util.Collections.singletonList(keys.publicKey)), "the signature of the manifest is uploaded and valid");
+
+			// 4) the private key does not match what the users trust: the uploader stops before it even connects
+			System.setProperty("screept.signing.dir", new File("no-keys-here").getAbsolutePath());
+			server.commands.clear();
+			byte[] published = server.files.get(REMOTE + "/manifest.properties");
+			try {
+				uploadDirectly(new ArrayList<File>(java.util.Arrays.asList(new File("notes.txt").getAbsoluteFile(), new File("manifest.properties").getAbsoluteFile())));
+				check(false, "without a usable key the tool must end with exit 1");
+			} catch (SecurityException expected) {
+				check(expected.getMessage().contains("exit 1"), "exit code without key: " + expected.getMessage());
+			}
+			check(server.commands.isEmpty(), "without a usable key the server is not even contacted: " + server.commands);
+			check(server.files.get(REMOTE + "/manifest.properties") == published, "the published manifest is untouched");
 		} finally {
 			server.close();
 		}

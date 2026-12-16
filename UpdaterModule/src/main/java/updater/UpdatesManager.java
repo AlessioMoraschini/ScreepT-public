@@ -18,6 +18,11 @@
  */
 package updater;
 
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.util.Properties;
+import updater.signing.UpdateSignatureException;
+import updater.signing.UpdateTrust;
 import static java.lang.System.out;
 
 import java.awt.Dialog.ModalityType;
@@ -195,10 +200,15 @@ public class UpdatesManager {
 			File downloadedManifest = DownloadUtils.downloadFile(false, manifestRemoteUrl, localTempManifestPath, updateProgressBar);
 			logger.info("Manifest Downloaded!! Size of " + manifestRemoteUrl + " is: " + ConversionUtils.coolFileSize(downloadedManifest.length()));
 			
-			PropertiesManager propsManager = new PropertiesManager(downloadedManifest);
+			// nothing of what follows is believed unless the manifest is signed by the author
+			Properties propsManager = UpdateTrust.readVerified(downloadedManifest, manifestRemoteUrl);
 			
 			String version = propsManager.getProperty(WEB_UPDATER_VERSION_PROP);
 			logger.info("Version: " + version);
+			if (version == null || DownloadUtils.compareNewVersion(currentVersion, version)) {
+				throw new UpdateSignatureException("<html><b>Download refused:</b> the server offers version " + version
+						+ ", older than the installed " + currentVersion + ".</html>");
+			}
 			
 			// Calculate jar main application reference after extract -> /UPDATES/ScreepT_X.Y.Z.jar
 			lastUpdatesDownloaded[2] = new File("ScreepT_"+version+".jar");
@@ -214,17 +224,24 @@ public class UpdatesManager {
 			updateProgressBar.update(40, "Downloading "+updaterJarUrl, true);
 			logger.info(FileVarious.getHeaderString("#", 40, "PARSE AND DOWNLOAD PACKETS"));
 			
-			File downloadedUpdater = DownloadUtils.downloadFile(false, updaterJarUrl, WEB_UPDATER_JAR_NAME, updateProgressBar);
-			lastUpdatesDownloaded[0] = downloadedUpdater;
-			logger.info("Updater jar Downloaded!! Size of " + updaterJarUrl + " is: " + ConversionUtils.coolFileSize(downloadedUpdater.length()));
+			// downloaded aside: it replaces the updater of the application only once its hash is the signed one
+			File unverifiedUpdater = DownloadUtils.downloadFile(false, updaterJarUrl, UPDATES_DIR + new File(WEB_UPDATER_JAR_NAME).getName() + ".download", updateProgressBar);
+			requireSignedHash(unverifiedUpdater, propsManager, new File(WEB_UPDATER_JAR_NAME).getName());
+			logger.info("Updater jar Downloaded!! Size of " + updaterJarUrl + " is: " + ConversionUtils.coolFileSize(unverifiedUpdater.length()));
 
 			// Download zipped updates -> /UPDATES/updates.zip
 			updateProgressBar.update(70, "Downloading "+updatesZippedUrl, true);
 			File downloadedUpdatesZip = DownloadUtils.downloadFile(false, updatesZippedUrl, localTempZippedUpdates, updateProgressBar);
 			logger.info("Updates ZIP Downloaded!! Size of " + updatesZippedUrl + " is: " + ConversionUtils.coolFileSize(downloadedUpdatesZip.length()));
 			
+			requireSignedHash(downloadedUpdatesZip, propsManager, WEB_UPDATES_PACK_NAME);
+			
 			// Final check for remote changes
 			finalReCheckManifest(downloadedManifest);
+			
+			File downloadedUpdater = new File(WEB_UPDATER_JAR_NAME);
+			Files.move(unverifiedUpdater.toPath(), downloadedUpdater.toPath(), StandardCopyOption.REPLACE_EXISTING);
+			lastUpdatesDownloaded[0] = downloadedUpdater;
 			
 			updateProgressBar.forceClose();
 			
@@ -253,6 +270,20 @@ public class UpdatesManager {
 		
 		// Return the reference of updater application jar file
 		return lastUpdatesDownloaded;
+	}
+	
+	private static void requireSignedHash(File file, Properties signedManifest, String name) throws Exception {
+		String expected = signedManifest.getProperty(name, "").trim();
+		boolean ok = false;
+		try {
+			ok = !expected.isEmpty() && ChecksumHasher.checkFileHash(file, expected, HashingFunction.SHA512);
+		} catch (Throwable e) {
+			logger.error("Cannot hash " + file, e);
+		}
+		if (!ok) {
+			Files.deleteIfExists(file.toPath());
+			throw new UpdateSignatureException("<html><b>Download refused:</b> " + name + " is not the file signed by the author of ScreepT.<br>Nothing was installed.</html>");
+		}
 	}
 	
 	/**

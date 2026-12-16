@@ -18,6 +18,8 @@
  */
 package main;
 
+import updater.signing.UpdateTrust;
+import updater.signing.UploadSigner;
 import various.common.light.i18n.I18n;
 import java.io.File;
 import java.io.IOException;
@@ -155,6 +157,13 @@ public class MainStandAloneUpdater {
 				 * java -jar updater.jar -generateHashes-uploadFtpUpdates-mainRelease true manifest.properties
 				 ********************************************************************************************************/
 				mainUploadUpdatesViaFTP(toUpload);
+				if (!args[0].trim().contains(CMD_FLAG_MAIN_RELEASE)) {
+					try {
+						new UploadSigner().rememberPublishedKeys();
+					} catch (IOException e) {
+						logger.error("Cannot remember the published keys", e);
+					}
+				}
 			}
 
 			signalOKAndExit0();
@@ -342,7 +351,8 @@ public class MainStandAloneUpdater {
 				!curr.getName().endsWith(".bat") &&
 				!curr.getName().endsWith(".log") &&
 				!curr.getName().equals(UPDATES_PROPERTIES_FILE) &&
-				!curr.getName().equals(FTP_PROPERTIES_FILE)) {
+				!curr.getName().equals(FTP_PROPERTIES_FILE) &&
+				!curr.getName().endsWith(UpdateTrust.SIGNATURE_SUFFIX)) {
 
 				try {
 					String hash = ChecksumHasher.getFileHashBuffered(curr.getName(), downloadsHashFunc, true);
@@ -590,6 +600,8 @@ public class MainStandAloneUpdater {
 			logger.info("Files to upload:" + EOL.defaultEol.eol + StringWorker.concatFilePaths(toUploadList, EOL.defaultEol));
 		}
 
+		signManifestOrStop(toUploadList);
+
 		PropertiesManager ftpProperties;
 		try {
 			ftpProperties = new PropertiesManager(FTP_PROPERTIES_FILE);
@@ -692,6 +704,36 @@ public class MainStandAloneUpdater {
 				logger.error("Uploader closed with the Abort button");
 				System.exit(1); // non-zero exit code: the publish script stops here
 			}
+		}
+	}
+
+	/** Adds the signature of the manifest to the files to send. Without a key the users can verify, nothing is sent at all. */
+	private static void signManifestOrStop(List<File> toUploadList) {
+		File manifest = null;
+		for (File file : toUploadList) {
+			if (UPDATES_PROPERTIES_FILE.equals(file.getName())) {
+				manifest = file;
+			}
+		}
+		if (manifest == null) {
+			return;
+		}
+		UploadSigner signer = new UploadSigner();
+		java.security.PrivateKey key = signer.requireKey();
+		if (key == null) {
+			logger.error("Upload aborted: no private key matching the last release. Nothing was uploaded.");
+			System.exit(1);
+			throw new IllegalStateException("upload aborted");
+		}
+		try {
+			File signature = signer.sign(manifest, key);
+			toUploadList.remove(signature);
+			toUploadList.add(signature);
+			logger.info("Manifest signed: " + signature.getName());
+		} catch (IOException | java.security.GeneralSecurityException e) {
+			logger.error("Upload aborted: cannot sign the manifest. Nothing was uploaded.", e);
+			System.exit(1);
+			throw new IllegalStateException(e);
 		}
 	}
 

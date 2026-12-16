@@ -383,6 +383,8 @@ public class PluginManager {
 				File downloadedManifest = DownloadUtils.downloadFile(!showProgress, new URL(WEB_PLUGINS_MANIFEST_URL), LOCAL_PLUGINS_MANIFEST, pluginManagerProgbar);
 				logger.info("Manifest Downloaded!! Size of " + WEB_PLUGINS_MANIFEST_URL + " is: " + ConversionUtils.coolFileSize(downloadedManifest.length()));
 
+				// names, versions and hashes of the plugins are believed only if the manifest is signed by the author
+				updater.signing.UpdateTrust.readVerified(downloadedManifest, new URL(WEB_PLUGINS_MANIFEST_URL));
 				PropertiesManager propsManager = new PropertiesManager(downloadedManifest);
 
 				ArrayList<String> pluginNames = propsManager.getStringList(PLUGIN_LIST_MANIFEST_KEY, installedPluginPropsListSeparator);

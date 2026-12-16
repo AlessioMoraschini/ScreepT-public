@@ -62,6 +62,8 @@ public class UpdatesManagerTest {
 	@Before
 	public void startServerAndRedirectTheClientToTemporaryFolders() throws Exception {
 		PropertiesManager.setLoggerEnabled(false);
+		keys = new updater.signing.TestKeys("work");
+		updater.signing.UpdateTrust.useKeysForTests(java.util.Collections.singletonList(keys.publicKey));
 		web = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
 		web.createContext("/", new HttpHandler() {
 			@Override
@@ -107,16 +109,15 @@ public class UpdatesManagerTest {
 	@After
 	public void stopServerAndRestoreTheClient() {
 		web.stop(0);
+		updater.signing.UpdateTrust.useKeysForTests(null);
 		UpdatesManager.UPDATES_DIR = savedUpdatesDir;
 		UpdatesManager.TEMP_DIR = savedTempDir;
 		UpdatesManager.WEB_UPDATER_JAR_NAME = savedJarName;
 	}
 
+	private updater.signing.TestKeys keys;
+
 	private void publish(String version) throws Exception {
-		String manifest = UpdatesManager.WEB_UPDATER_VERSION_PROP + "=" + version + "\n"
-				+ UpdatesManager.WEB_UPDATER_JAR_PROP + "=" + base() + "/Updates/updater.jar\n"
-				+ UpdatesManager.WEB_UPDATES_PACK_PROP + "=" + base() + "/Updates/updates.zip\n";
-		files.put("/Updates/manifest.properties", manifest.getBytes(StandardCharsets.UTF_8));
 		files.put("/Updates/updater.jar", "pretend jar bytes".getBytes(StandardCharsets.UTF_8));
 		ByteArrayOutputStream zipBytes = new ByteArrayOutputStream();
 		try (ZipOutputStream zip = new ZipOutputStream(zipBytes)) {
@@ -128,6 +129,22 @@ public class UpdatesManagerTest {
 			zip.closeEntry();
 		}
 		files.put("/Updates/updates.zip", zipBytes.toByteArray());
+		String manifest = UpdatesManager.WEB_UPDATER_VERSION_PROP + "=" + version + "\n"
+				+ UpdatesManager.WEB_UPDATER_JAR_PROP + "=" + base() + "/Updates/updater.jar\n"
+				+ UpdatesManager.WEB_UPDATES_PACK_PROP + "=" + base() + "/Updates/updates.zip\n"
+				+ "updater.jar=" + sha512(files.get("/Updates/updater.jar")) + "\n"
+				+ "updates.zip=" + sha512(files.get("/Updates/updates.zip")) + "\n";
+		byte[] bytes = manifest.getBytes(StandardCharsets.UTF_8);
+		files.put("/Updates/manifest.properties", bytes);
+		files.put("/Updates/manifest.properties.sig", keys.sign(bytes));
+	}
+
+	private static String sha512(byte[] bytes) throws Exception {
+		StringBuilder hex = new StringBuilder();
+		for (byte b : java.security.MessageDigest.getInstance("SHA-512").digest(bytes)) {
+			hex.append(String.format("%02x", b));
+		}
+		return hex.toString();
 	}
 
 	private UpdatesManager manager(String currentVersion) throws Exception {
@@ -320,6 +337,86 @@ public class UpdatesManagerTest {
 		assertFalse(m.updatesReadyToInstall.get());
 		File[] left = new File(UpdatesManager.UPDATES_DIR).listFiles();
 		assertTrue("the updates folder was emptied", left == null || left.length == 0);
+	}
+
+	// ------------------------------------------------------------------ only what the author signed
+
+	/** The download must be refused, and the updater already installed must not have been replaced */
+	private void assertRefused(String why) throws Exception {
+		File installed = new File(UpdatesManager.WEB_UPDATER_JAR_NAME);
+		Files.write(installed.toPath(), "the updater I already have".getBytes(StandardCharsets.UTF_8));
+		UpdatesManager m = manager("0.9.91");
+		try {
+			download(m);
+			fail(why);
+		} catch (updater.signing.UpdateSignatureException expected) {
+			// ok
+		}
+		assertNull(why, m.getLatestUpdates());
+		assertFalse(why, m.updatesReadyToInstall.get());
+		assertEquals(why, "the updater I already have", new String(Files.readAllBytes(installed.toPath()), StandardCharsets.UTF_8));
+		File[] left = new File(UpdatesManager.UPDATES_DIR).listFiles();
+		assertTrue(why + ": nothing stays in the updates folder", left == null || left.length == 0);
+	}
+
+	@Test
+	public void anUnsignedManifestIsRefused() throws Exception {
+		publish("0.9.95");
+		files.remove("/Updates/manifest.properties.sig");
+		assertRefused("no signature");
+		assertFalse("nothing is downloaded on the word of an unsigned manifest", requests.contains("GET /Updates/updater.jar"));
+	}
+
+	@Test
+	public void aManifestAlteredAfterSigningIsRefused() throws Exception {
+		publish("0.9.95");
+		String altered = new String(files.get("/Updates/manifest.properties"), StandardCharsets.UTF_8) + "extra=1\n";
+		files.put("/Updates/manifest.properties", altered.getBytes(StandardCharsets.UTF_8));
+		assertRefused("altered manifest");
+	}
+
+	@Test
+	public void aManifestSignedBySomebodyElseIsRefused() throws Exception {
+		publish("0.9.95");
+		files.put("/Updates/manifest.properties.sig", new updater.signing.TestKeys("stranger").sign(files.get("/Updates/manifest.properties")));
+		assertRefused("stranger's key");
+	}
+
+	@Test
+	public void aReplacedUpdaterJarIsRefused() throws Exception {
+		publish("0.9.95");
+		files.put("/Updates/updater.jar", "evil jar bytes".getBytes(StandardCharsets.UTF_8));
+		assertRefused("replaced updater.jar");
+	}
+
+	@Test
+	public void aReplacedUpdatesZipIsRefused() throws Exception {
+		publish("0.9.95");
+		files.put("/Updates/updates.zip", "evil zip bytes".getBytes(StandardCharsets.UTF_8));
+		assertRefused("replaced updates.zip");
+	}
+
+	@Test
+	public void aManifestWithoutHashesIsRefused() throws Exception {
+		publish("0.9.95");
+		byte[] bare = (UpdatesManager.WEB_UPDATER_VERSION_PROP + "=0.9.95\n"
+				+ UpdatesManager.WEB_UPDATER_JAR_PROP + "=" + base() + "/Updates/updater.jar\n"
+				+ UpdatesManager.WEB_UPDATES_PACK_PROP + "=" + base() + "/Updates/updates.zip\n").getBytes(StandardCharsets.UTF_8);
+		files.put("/Updates/manifest.properties", bare);
+		files.put("/Updates/manifest.properties.sig", keys.sign(bare));
+		assertRefused("no hashes");
+	}
+
+	@Test
+	public void anOlderReleaseReplayedWithItsValidSignatureIsRefused() throws Exception {
+		publish("0.9.80");
+		assertRefused("downgrade");
+	}
+
+	@Test
+	public void theSameVersionCanBeReinstalled() throws Exception {
+		publish("0.9.91");
+		assertNotNull(download(manager("0.9.91")));
 	}
 
 	@Test
