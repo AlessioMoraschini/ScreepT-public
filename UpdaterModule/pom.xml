@@ -111,6 +111,40 @@
 							<exclude>/**/*humbs.db</exclude>
 						</configuration>
 					</execution>
+
+					<!-- the same jar next to the release script: it signs and uploads the main release -->
+					<execution>
+						<id>make-assembly-release</id>
+						<phase>package</phase>
+						<goals>
+							<goal>single</goal>
+						</goals>
+						<configuration>
+							<outputDirectory>${export.updates.root}/..</outputDirectory>
+							<finalName>updater</finalName>
+							<skipAssembly>false</skipAssembly>
+							<overwrite>true</overwrite>
+							<archive>
+								<manifest>
+									<mainClass>
+										main.MainStandAloneUpdater
+									</mainClass>
+								</manifest>
+								<manifestEntries>
+									<Created-by>${developer.name}</Created-by>
+									<Built-By>${developer.name}</Built-By>
+									<Build-number>${buildNumber}</Build-number>
+									<Build-git-hash>${git.commit.id}</Build-git-hash>
+								</manifestEntries>
+							</archive>
+							<descriptorRefs>
+								<descriptorRef>jar-with-dependencies</descriptorRef>
+							</descriptorRefs>
+							<appendAssemblyId>false</appendAssemblyId>
+
+							<exclude>/**/*humbs.db</exclude>
+						</configuration>
+					</execution>
 				</executions>
 			</plugin>
 

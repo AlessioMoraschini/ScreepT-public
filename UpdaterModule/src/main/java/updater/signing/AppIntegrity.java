@@ -75,7 +75,8 @@ public final class AppIntegrity {
 		File[] top = appDir.listFiles();
 		if (top != null) {
 			for (File file : top) {
-				if (file.isFile() && file.getName().toLowerCase(Locale.ROOT).endsWith(".jar")) {
+				// updater.jar is downloaded (and verified) at every update and stays here until the launcher removes it
+				if (file.isFile() && file.getName().toLowerCase(Locale.ROOT).endsWith(".jar") && !"updater.jar".equals(file.getName())) {
 					out.put(file.getName(), file);
 				}
 			}

@@ -120,10 +120,26 @@ public class UpdaterFtpUploadScenario {
 
 			// 3) full flow: hashes are generated, the old remote manifest is deleted first and the new one is uploaded last
 			write("manifest.properties", "");
-			write("updates/ScreepT.jar", "new jar bytes");
+			write("updates/ScreepT_1.0.jar", "new jar bytes");
 			write("updates/Resources/conf.txt", "conf");
 			write("notes.txt", "a file next to the zips");
 			server.files.put(REMOTE + "/manifest.properties", "old manifest".getBytes("UTF-8"));
+			// called directly: through runTool the failure would stay in updater_history.log and fail the good run below
+			try {
+				Method sign = MainStandAloneUpdater.class.getDeclaredMethod("signAppOrStop", String[].class);
+				sign.setAccessible(true);
+				try {
+					sign.invoke(null, (Object) new String[] { "-generateHashes-uploadFtpUpdates", "true", "manifest.properties" });
+				} catch (InvocationTargetException e) {
+					throw e.getCause();
+				}
+				check(false, "updates whose program files are not signed must end with exit 1");
+			} catch (SecurityException expected) {
+				check(expected.getMessage().contains("exit 1"), "exit code for unsigned updates: " + expected.getMessage());
+			}
+			check(server.commands.isEmpty(), "unsigned updates: the server is not even contacted: " + server.commands);
+			write("release/Application/ScreepT_1.0.jar", "new jar bytes");
+			updater.signing.ReleaseSigner.signRelease(new File("release"), new File("updates"), new updater.signing.UploadSigner().requireKey());
 			runTool("-generateHashes-uploadFtpUpdates", "true", "manifest.properties");
 
 			check(Files.readAllBytes(new File("manifest.properties").toPath()).length > 0, "manifest generated");

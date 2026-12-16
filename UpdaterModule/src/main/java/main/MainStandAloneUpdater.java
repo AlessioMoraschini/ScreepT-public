@@ -19,6 +19,7 @@
 package main;
 
 import updater.signing.UpdateTrust;
+import updater.signing.ReleaseSigner;
 import updater.signing.UploadSigner;
 import various.common.light.i18n.I18n;
 import java.io.File;
@@ -126,6 +127,10 @@ public class MainStandAloneUpdater {
 		if (args[0].trim().contains(CMD_FLAG_GENERATE_HASHES)) {
 
 			List<File> toUpload = new ArrayList<>();
+
+			if (args[0].trim().contains(CMD_FLAG_UPLOAD_FTP)) {
+				signAppOrStop(args);
+			}
 
 			if (args[0].trim().contains(CMD_FLAG_MAIN_RELEASE)) {
 				logger.info("\n\n\n******************************************************"
@@ -707,6 +712,35 @@ public class MainStandAloneUpdater {
 		}
 	}
 
+	/** The key asked for while signing the program files, reused for the manifest: one passphrase per run */
+	private static java.security.PrivateKey uploadKey;
+
+	/**
+	 * Before anything is zipped or sent. A release gets its program files signed, and the same files and signature go
+	 * into the updates folder; the updates are only sent if they still match that signature.
+	 */
+	private static void signAppOrStop(String[] args) {
+		boolean mainRelease = args[0].contains(CMD_FLAG_MAIN_RELEASE);
+		File updatesDir = new File(CURRENT_DIR, mainRelease ? "LATEST_UPDATES_DATA/updates" : "updates");
+		try {
+			if (mainRelease) {
+				uploadKey = new UploadSigner().requireKey();
+				if (uploadKey == null) {
+					throw new IOException("No private key matching the last release");
+				}
+				String release = new PropertiesManager(FTP_PROPERTIES_FILE).getProperty(KEY_FOLDER_ZIP_TO_ELABORATE);
+				ReleaseSigner.signRelease(new File(release), updatesDir, uploadKey);
+				logger.info("Program files signed, in the release and in the updates folder");
+			} else if (updatesDir.isDirectory() || Boolean.parseBoolean(args[1])) {
+				ReleaseSigner.requireSigned(updatesDir);
+			}
+		} catch (IOException | java.security.GeneralSecurityException e) {
+			logger.error("Upload aborted, nothing was uploaded: " + e.getMessage(), e);
+			System.exit(1);
+			throw new IllegalStateException(e);
+		}
+	}
+
 	/** Adds the signature of the manifest to the files to send. Without a key the users can verify, nothing is sent at all. */
 	private static void signManifestOrStop(List<File> toUploadList) {
 		File manifest = null;
@@ -719,7 +753,7 @@ public class MainStandAloneUpdater {
 			return;
 		}
 		UploadSigner signer = new UploadSigner();
-		java.security.PrivateKey key = signer.requireKey();
+		java.security.PrivateKey key = uploadKey != null ? uploadKey : signer.requireKey();
 		if (key == null) {
 			logger.error("Upload aborted: no private key matching the last release. Nothing was uploaded.");
 			System.exit(1);
