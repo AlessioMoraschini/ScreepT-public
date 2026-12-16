@@ -75,6 +75,7 @@ public class ProxySettingsGUI extends JDialog {
 
 		mainPane = new JPanel();
 		key.setEchoChar(DEFAULT_PSW_CHAR);
+		various.common.light.gui.PasswordPicker.install(key);
 
 		GuiUtils.centerComponent(this, DEFAULT_SIZE);
 

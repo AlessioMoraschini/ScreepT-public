@@ -18,6 +18,13 @@
  */
 package gui.commons.frameutils.frame;
 
+import java.awt.BorderLayout;
+import java.awt.Dialog;
+import java.awt.Window;
+import java.util.function.Consumer;
+import javax.swing.JDialog;
+import javax.swing.WindowConstants;
+
 import gui.commons.help.GuideAnchors;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -76,6 +83,7 @@ import various.common.light.i18n.I18n;
  * Same look of the other tool windows (hash checker, color picker): colors and fonts come from the look and feel.
  */
 public class GeneratePasswordFrame extends ParentFrame {
+
 	private static final long serialVersionUID = 7066597918430250412L;
 
 	private static final byte[] fixedSalt = new byte[] {'F','0','Z','$','U','_','4','v','p','X','*','h','8','3','X','S'};
@@ -146,6 +154,56 @@ public class GeneratePasswordFrame extends ParentFrame {
 			}
 		});
 
+	}
+
+	/**
+	 * The same generator as a dialog over {@code owner}, with an Insert button that hands the password to {@code target}.
+	 * It is independent from the window opened by the Tools menu, which has no such button.
+	 *
+	 * @param forcedLength fixed length of the password, null to let the user choose
+	 */
+	public static void openForInsert(Window owner, Integer forcedLength, Consumer<String> target) {
+		insertDialog(owner, forcedLength, target).setVisible(true);
+	}
+
+	static JDialog insertDialog(Window owner, Integer forcedLength, Consumer<String> target) {
+		GeneratePasswordFrame previous = singletonInstance;
+		final GeneratePasswordFrame source = new GeneratePasswordFrame((JFrame) null);
+		singletonInstance = previous;
+		if (forcedLength != null) {
+			source.forceLentgh(forcedLength);
+		}
+		final JDialog dialog = new JDialog(owner, source.getTitle(), Dialog.ModalityType.DOCUMENT_MODAL);
+		dialog.setName("GeneratePasswordFrame");
+		dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+		JButton insert = ToolStyle.accent(ToolStyle.button(I18n.t("password.insert"), ToolIcons.Kind.PASTE, null), ToolStyle.GREEN);
+		insert.setName("password.insert");
+		insert.addActionListener(e -> {
+			char[] chosen = source.textField.getPassword();
+			target.accept(new String(chosen));
+			Arrays.fill(chosen, '\0');
+			dialog.dispose();
+		});
+		JButton cancel = ToolStyle.hand(new JButton(I18n.t("common.cancel")));
+		cancel.addActionListener(e -> dialog.dispose());
+		JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 10));
+		buttons.add(cancel);
+		buttons.add(insert);
+		JPanel root = new JPanel(new BorderLayout());
+		root.add(source.getContentPane(), BorderLayout.CENTER);
+		root.add(buttons, BorderLayout.SOUTH);
+		dialog.setContentPane(root);
+		dialog.getRootPane().setDefaultButton(insert);
+		dialog.addWindowListener(new WindowAdapter() {
+			@Override
+			public void windowClosed(WindowEvent e) {
+				source.textField.setText("");
+				source.dispose();
+			}
+		});
+		source.generate();
+		DialogFit.apply(dialog, owner, 0, 0);
+		return dialog;
 	}
 
 	private void buildGui() {
@@ -226,6 +284,7 @@ public class GeneratePasswordFrame extends ParentFrame {
 		JPanel check = ToolStyle.card(new MigLayout("insets 0, fillx, gap 8 6", "[grow,fill][]", "[][][][][]"));
 
 		checkField = new JPasswordField();
+		various.common.light.gui.PasswordPicker.install(checkField);
 		checkField.setColumns(22);
 		checkField.putClientProperty("JTextField.placeholderText", "Type any password to check it");
 		checkField.putClientProperty("JPasswordField.cutCopyAllowed", true);

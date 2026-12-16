@@ -392,6 +392,7 @@ public class JOptionHelper {
 	public Choice<char[]> askForPasswordNullable(String msg, String title, int maxLength, Object[] options) {
 		JPanel panel = new JPanel();
 		final JPasswordField password = new JPasswordField(10);
+		various.common.light.gui.PasswordPicker.install(password);
 		panel.add(new JLabel(msg));
 		panel.add(password);
 		password.addAncestorListener(new AncestorListener() {

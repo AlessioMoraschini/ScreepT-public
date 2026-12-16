@@ -19,8 +19,13 @@
 package gui.commons.office;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.io.File;
@@ -32,6 +37,7 @@ import java.util.concurrent.ExecutionException;
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JEditorPane;
 import javax.swing.JLabel;
@@ -40,12 +46,19 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
+import javax.swing.JViewport;
 import javax.swing.KeyStroke;
+import javax.swing.Scrollable;
+import javax.swing.SwingConstants;
 import javax.swing.SwingWorker;
 import javax.swing.table.AbstractTableModel;
+import javax.swing.table.TableCellRenderer;
 import javax.swing.table.TableModel;
+import javax.swing.text.html.HTMLEditorKit;
+import javax.swing.text.html.StyleSheet;
 
 import various.common.light.gui.ShortcutKeys;
+import gui.commons.frameutils.frame.arch.ToolStyle;
 import various.common.light.i18n.I18n;
 
 /** One office file on screen: documents and spreadsheets to read, csv and tsv also to edit */
@@ -120,11 +133,130 @@ final class OfficePanel extends JPanel {
 			List<OfficeReader.Sheet> sheets = (List<OfficeReader.Sheet>) content;
 			return workbook(sheets);
 		}
-		JEditorPane page = new JEditorPane("text/html", (String) content);
-		page.setEditable(false);
-		page.setCaretPosition(0);
-		page.setBorder(BorderFactory.createEmptyBorder(16, 26, 16, 26));
-		return withNote(new JScrollPane(page), I18n.t("office.read_only"));
+		return document((String) content);
+	}
+
+	/** A text document as a sheet of paper on a desk, with or without automatic line breaks */
+	private JComponent document(String html) {
+		Desk desk = new Desk(html);
+		JScrollPane scroll = new JScrollPane(desk);
+		scroll.setBorder(null);
+		scroll.getVerticalScrollBar().setUnitIncrement(18);
+		scroll.getHorizontalScrollBar().setUnitIncrement(18);
+		JCheckBox wrap = new JCheckBox(I18n.t("office.wrap"), wrapDocuments);
+		wrap.addActionListener(e -> {
+			wrapDocuments = wrap.isSelected();
+			desk.setWrap(wrapDocuments);
+		});
+		JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 5));
+		bar.add(wrap);
+		JPanel panel = new JPanel(new BorderLayout());
+		panel.add(bar, BorderLayout.NORTH);
+		panel.add(withNote(scroll, I18n.t("office.read_only")), BorderLayout.CENTER);
+		return panel;
+	}
+
+	/** Remembered while the application runs */
+	static boolean wrapDocuments = true;
+
+	static final class Desk extends JPanel implements Scrollable {
+		private static final long serialVersionUID = 1L;
+		static final int GAP = 18;
+		static final int MAX_PAGE_WIDTH = 920;
+
+		final JEditorPane page;
+		private boolean wrap;
+
+		Desk(String html) {
+			super(null);
+			setBackground(ToolStyle.isDark() ? new Color(30, 31, 34) : new Color(222, 225, 230));
+			page = new JEditorPane();
+			HTMLEditorKit kit = new HTMLEditorKit();
+			StyleSheet css = new StyleSheet();
+			css.addStyleSheet(kit.getStyleSheet());
+			css.addRule("body { font-family: Segoe UI; font-size: 12pt; color: #23272e; }");
+			css.addRule("p { margin-top: 3px; margin-bottom: 7px; }");
+			css.addRule("h1 { font-size: 20pt; color: #1f4e79; }");
+			css.addRule("h2 { font-size: 16pt; color: #1f4e79; }");
+			css.addRule("h3 { font-size: 14pt; color: #2e6da4; }");
+			css.addRule("td { padding: 4px; }");
+			HTMLEditorKit styled = new HTMLEditorKit() {
+				private static final long serialVersionUID = 1L;
+
+				@Override
+				public StyleSheet getStyleSheet() {
+					return css;
+				}
+			};
+			page.setEditorKit(styled);
+			page.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.FALSE);
+			page.setText(html);
+			page.setEditable(false);
+			page.setCaretPosition(0);
+			page.setBackground(Color.WHITE);
+			page.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(0, 0, 0, 40)),
+					BorderFactory.createEmptyBorder(30, 46, 40, 46)));
+			add(page);
+			wrap = wrapDocuments;
+		}
+
+		void setWrap(boolean value) {
+			wrap = value;
+			revalidate();
+			repaint();
+		}
+
+		private int viewportWidth() {
+			return getParent() instanceof JViewport ? getParent().getWidth() : MAX_PAGE_WIDTH + 2 * GAP;
+		}
+
+		private Dimension pageSize() {
+			int room = Math.min(MAX_PAGE_WIDTH, Math.max(240, viewportWidth() - 2 * GAP));
+			if (!wrap) {
+				page.setSize(Short.MAX_VALUE, Short.MAX_VALUE);
+				Dimension free = page.getPreferredSize();
+				return new Dimension(Math.max(room, free.width), free.height);
+			}
+			page.setSize(room, Short.MAX_VALUE);
+			return new Dimension(room, page.getPreferredSize().height);
+		}
+
+		@Override
+		public void doLayout() {
+			Dimension size = pageSize();
+			page.setBounds(Math.max(GAP, (getWidth() - size.width) / 2), GAP, size.width, size.height);
+		}
+
+		@Override
+		public Dimension getPreferredSize() {
+			Dimension size = pageSize();
+			return new Dimension(size.width + 2 * GAP, size.height + 2 * GAP);
+		}
+
+		@Override
+		public Dimension getPreferredScrollableViewportSize() {
+			return new Dimension(MAX_PAGE_WIDTH + 2 * GAP, 640);
+		}
+
+		@Override
+		public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) {
+			return 18;
+		}
+
+		@Override
+		public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {
+			return orientation == SwingConstants.VERTICAL ? visible.height : visible.width;
+		}
+
+		@Override
+		public boolean getScrollableTracksViewportWidth() {
+			return wrap || getPreferredSize().width <= viewportWidth();
+		}
+
+		@Override
+		public boolean getScrollableTracksViewportHeight() {
+			return getParent() instanceof JViewport && getPreferredSize().height < getParent().getHeight();
+		}
 	}
 
 	private static JComponent withNote(JComponent main, String note) {
@@ -147,7 +279,21 @@ final class OfficePanel extends JPanel {
 	}
 
 	private static JTable grid(TableModel model) {
-		JTable grid = new JTable(model);
+		JTable grid = new JTable(model) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public Component prepareRenderer(TableCellRenderer renderer, int row, int column) {
+				Component cell = super.prepareRenderer(renderer, row, column);
+				if (!isCellSelected(row, column)) {
+					Color base = getBackground();
+					cell.setBackground(row % 2 == 0 ? base : blend(base, getForeground(), 0.05f));
+				}
+				return cell;
+			}
+		};
+		grid.setShowGrid(true);
+		grid.setGridColor(blend(grid.getBackground(), grid.getForeground(), 0.14f));
 		grid.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
 		grid.setCellSelectionEnabled(true);
 		grid.getTableHeader().setReorderingAllowed(false);
@@ -156,6 +302,44 @@ final class OfficePanel extends JPanel {
 			grid.getColumnModel().getColumn(i).setPreferredWidth(120);
 		}
 		return grid;
+	}
+
+	static Color blend(Color a, Color b, float amount) {
+		return new Color(Math.round(a.getRed() + (b.getRed() - a.getRed()) * amount), Math.round(a.getGreen() + (b.getGreen() - a.getGreen()) * amount),
+				Math.round(a.getBlue() + (b.getBlue() - a.getBlue()) * amount));
+	}
+
+	/** The table in a scroll pane, with the row numbers of a spreadsheet on the left */
+	private static JScrollPane numbered(JTable grid) {
+		JScrollPane scroll = new JScrollPane(grid);
+		JComponent numbers = new JComponent() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public Dimension getPreferredSize() {
+				int digits = String.valueOf(Math.max(1, grid.getRowCount())).length();
+				return new Dimension(18 + digits * grid.getFontMetrics(grid.getFont()).charWidth('0'), grid.getPreferredSize().height);
+			}
+
+			@Override
+			protected void paintComponent(Graphics g) {
+				Rectangle clip = g.getClipBounds();
+				int height = grid.getRowHeight();
+				FontMetrics fm = g.getFontMetrics(grid.getFont());
+				g.setFont(grid.getFont());
+				g.setColor(blend(grid.getBackground(), grid.getForeground(), 0.45f));
+				for (int row = Math.max(0, clip.y / height); row < grid.getRowCount() && row * height < clip.y + clip.height; row++) {
+					String label = String.valueOf(row + 1);
+					g.drawString(label, getWidth() - 9 - fm.stringWidth(label), row * height + (height + fm.getAscent() - fm.getDescent()) / 2);
+				}
+			}
+		};
+		grid.getModel().addTableModelListener(e -> {
+			numbers.revalidate();
+			numbers.repaint();
+		});
+		scroll.setRowHeaderView(numbers);
+		return scroll;
 	}
 
 	private JComponent workbook(List<OfficeReader.Sheet> sheets) {
@@ -168,7 +352,7 @@ final class OfficePanel extends JPanel {
 				width = Math.max(width, row.size());
 			}
 			final int columns = width;
-			tabs.addTab(sheet.name, new JScrollPane(grid(new AbstractTableModel() {
+			tabs.addTab(sheet.name, numbered(grid(new AbstractTableModel() {
 				private static final long serialVersionUID = 1L;
 
 				@Override
@@ -214,7 +398,7 @@ final class OfficePanel extends JPanel {
 			model.deleteColumns(table.getSelectedColumns());
 			resetWidths();
 		}));
-		JScrollPane scroll = new JScrollPane(table);
+		JScrollPane scroll = numbered(table);
 		JPanel panel = new JPanel(new BorderLayout());
 		panel.add(bar, BorderLayout.NORTH);
 		panel.add(scroll, BorderLayout.CENTER);

@@ -230,6 +230,8 @@ public class MediaPlayerPanel extends JPanel implements PluginPanel {
 			applyVolume();
 		});
 		right.add(volume);
+		wheelSetsVolume(volume);
+		wheelSetsVolume(muteButton);
 		playlistButton = new PlayerButton(Glyph.PLAYLIST, "media.playlist", BUTTON, () -> setPlaylistVisible(!playlistView.isVisible()));
 		right.add(playlistButton);
 		right.add(new PlayerButton(Glyph.FULLSCREEN, "media.fullscreen", BUTTON, this::toggleFullScreen));
@@ -262,6 +264,22 @@ public class MediaPlayerPanel extends JPanel implements PluginPanel {
 		JPanel panel = new JPanel(new FlowLayout(align, 4, 2));
 		panel.setOpaque(false);
 		return panel;
+	}
+
+	/** The mouse wheel over the component moves the volume, one notch = 5% */
+	private void wheelSetsVolume(Component component) {
+		component.addMouseWheelListener(e -> {
+			double notches = e.getPreciseWheelRotation();
+			int step = (int) Math.round(-notches * 5);
+			if (step == 0 && notches != 0) {
+				step = notches < 0 ? 1 : -1; // touchpads scroll by fractions
+			}
+			volume.setValue(volume.getValue() + step);
+			if (muted && step > 0) {
+				setMuted(false);
+			}
+			e.consume();
+		});
 	}
 
 	private void applyVolume() {
