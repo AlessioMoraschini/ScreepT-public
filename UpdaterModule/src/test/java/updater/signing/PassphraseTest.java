@@ -52,7 +52,7 @@ public class PassphraseTest {
 		}
 
 		@Override
-		public char[] choose() {
+		public char[] choose(File keyFile) {
 			String next = answers.poll();
 			return next == null ? null : next.toCharArray();
 		}
@@ -160,13 +160,17 @@ public class PassphraseTest {
 		SigningKeys.generate(reserve, false);
 		System.setProperty("screept.signing.noPrompt", "true");
 		try {
-			SigningKeyTool.setPassphrase(dir, new Typed(GOOD));
+			SigningKeyTool.setPassphrase(dir, new Typed(GOOD, "la riserva ha la sua"));
 		} finally {
 			System.clearProperty("screept.signing.noPrompt");
 		}
-		for (File key : new File[] { work, reserve }) {
-			assertTrue(new String(Files.readAllBytes(key.toPath()), StandardCharsets.UTF_8).contains("-passphrase"));
-			assertNotNull(SigningKeys.load(key, new Typed(GOOD)));
+		assertNotNull(SigningKeys.load(work, new Typed(GOOD)));
+		assertNotNull(SigningKeys.load(reserve, new Typed("la riserva ha la sua")));
+		try {
+			SigningKeys.load(reserve, new Typed(GOOD));
+			fail("each key has its own passphrase");
+		} catch (GeneralSecurityException expected) {
+			// as it should
 		}
 		assertFalse(new File(work.getPath() + ".new").exists());
 	}

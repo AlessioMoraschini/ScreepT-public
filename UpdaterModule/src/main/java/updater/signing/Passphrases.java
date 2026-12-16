@@ -34,8 +34,8 @@ public interface Passphrases {
 	/** @return the passphrase of this key file, null if the author gave up */
 	char[] ask(File keyFile, boolean wrongBefore);
 
-	/** @return the passphrase to protect the keys with from now on, null if the author gave up */
-	char[] choose();
+	/** @return the passphrase to protect this key with from now on, null if the author gave up */
+	char[] choose(File keyFile);
 
 	Passphrases DIALOGS = new Passphrases() {
 		private boolean unavailable() {
@@ -55,7 +55,7 @@ public interface Passphrases {
 		}
 
 		@Override
-		public char[] choose() {
+		public char[] choose(File keyFile) {
 			if (unavailable()) {
 				return null;
 			}
@@ -63,7 +63,8 @@ public interface Passphrases {
 			JPasswordField second = new JPasswordField(24);
 			String problem = " ";
 			while (true) {
-				Object[] form = { "Nuova passphrase (almeno " + MIN_LENGTH + " caratteri):", first, "Ripetila:", second,
+				Object[] form = { "Chiave: " + keyFile.getName(), "Usane una diversa per la chiave di lavoro e per la riserva.",
+						"Nuova passphrase (almeno " + MIN_LENGTH + " caratteri):", first, "Ripetila:", second,
 						"Se la dimentichi le chiavi non si recuperano.", problem };
 				if (JOptionPane.showConfirmDialog(null, form, "Passphrase delle chiavi di firma", JOptionPane.OK_CANCEL_OPTION,
 						JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) {
