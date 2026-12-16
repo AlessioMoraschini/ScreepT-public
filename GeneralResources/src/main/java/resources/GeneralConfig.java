@@ -101,8 +101,18 @@ public class GeneralConfig {
 			public static String USER_PERSONAL_DIR_SCREEPT_FOLDER_VERSION = USER_PERSONAL_DIR_SCREEPT_ROOT_FOLDER + "/" + APP_VERSION + "/";
 			public static File F_USER_PERSONAL_DIR_SCREEPT_FOLDER_VERSION = new File(USER_PERSONAL_DIR_SCREEPT_FOLDER_VERSION);
 			public static String USER_PERSONAL_DIR_SCREEPT_FILE_COMMON_DATA_FOLDER = USER_PERSONAL_DIR_SCREEPT_ROOT_FOLDER + "COMMON_DATA/";
-			public static String TEMP_DECRIPTED_ROOT_PATH = USER_DESKTOP + "ScreepT_decrypted_tempFiles";
+			/** Personal data of ScreepT: outside of its folder (that can travel on a USB stick) and outside of what OneDrive syncs */
+			public static String USER_PRIVATE_DATA_DIR = privateDataDir(System.getenv("LOCALAPPDATA"), USER_PERSONAL_DIR);
+			public static String TEMP_DECRIPTED_ROOT_PATH = USER_PRIVATE_DATA_DIR + "decrypted_tempFiles";
 			public static File TEMP_DECRIPTED_ROOT = new File(TEMP_DECRIPTED_ROOT_PATH);
+			/** Where the decrypted temporary files were up to 0.9.115: still cleaned when closing */
+			public static File LEGACY_TEMP_DECRIPTED_ROOT = new File(USER_DESKTOP + "ScreepT_decrypted_tempFiles");
+
+			public static String privateDataDir(String localAppData, String userHome) {
+				File dir = localAppData != null && !localAppData.trim().isEmpty() ? new File(localAppData, "ScreepT")
+						: new File(userHome, ".screept");
+				return dir.getAbsolutePath() + File.separator;
+			}
 
 			public static String RESOURCES_DIR = resourcesFilePathsMappings.getProperty("RESOURCES_DIR", "Resources_ScreepT/");
 			public static String PLUGINS_DIR = resourcesFilePathsMappings.getProperty("PLUGINS_DIR");
