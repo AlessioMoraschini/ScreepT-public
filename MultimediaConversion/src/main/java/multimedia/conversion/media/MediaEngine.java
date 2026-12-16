@@ -61,4 +61,21 @@ public interface MediaEngine {
 
 	/** Writes the converted file to target, which the caller owns (it may already exist, empty) */
 	void convert(File source, File target, OutputFormat format, ProgressSink sink) throws IOException;
+
+	/** True if {@link #convertSection} works with this engine */
+	default boolean supportsSections() {
+		return false;
+	}
+
+	/**
+	 * Like {@link #convert}, for the part of the file between two times.
+	 *
+	 * @param startMillis where the export begins
+	 * @param endMillis where it ends; negative = the end of the file
+	 * @param removeAudio true for a video without its sound
+	 */
+	default void convertSection(File source, File target, OutputFormat format, long startMillis, long endMillis, boolean removeAudio,
+			ProgressSink sink) throws IOException {
+		throw new IOException("This engine cannot export a section");
+	}
 }

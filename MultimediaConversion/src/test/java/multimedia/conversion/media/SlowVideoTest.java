@@ -71,6 +71,7 @@ public class SlowVideoTest {
 					// not expected
 				}
 			});
+			playback.setVolume(0f); // tests are silent
 			playback.play();
 			Thread.sleep(2000);
 			assertTrue("frames shown " + shown.get(), shown.get() >= 5);

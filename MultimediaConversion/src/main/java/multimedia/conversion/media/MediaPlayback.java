@@ -52,6 +52,11 @@ public interface MediaPlayback extends Closeable {
 	/** From 0 to 1 */
 	void setVolume(float volume);
 
+	/** 1 = normal speed. Players that cannot change it ignore the call. */
+	default void setSpeed(float speed) {
+		// optional
+	}
+
 	@Override
 	void close();
 }

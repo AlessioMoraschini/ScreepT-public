@@ -150,6 +150,7 @@ public class MediaCoreTest {
 			assertEquals(100, playback.positionMillis());
 			final CountDownLatch end = new CountDownLatch(1);
 			playback.setListener(listener(end, new CountDownLatch(1)));
+			playback.setVolume(0f); // tests are silent
 			playback.play();
 			assertTrue(end.await(10, TimeUnit.SECONDS));
 			assertEquals(300, playback.positionMillis());
@@ -168,6 +169,7 @@ public class MediaCoreTest {
 			playback.setListener(listener(end, picture));
 			playback.seek(150);
 			assertTrue(picture.await(10, TimeUnit.SECONDS));
+			playback.setVolume(0f); // tests are silent
 			playback.play();
 			assertTrue(end.await(10, TimeUnit.SECONDS));
 		}

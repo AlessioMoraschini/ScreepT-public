@@ -265,21 +265,49 @@ class FfmpegEngine implements InstallableEngine {
 	}
 
 	static List<String> arguments(File source, File target, OutputFormat format) throws IOException {
+		return arguments(source, target, format, 0, -1, false);
+	}
+
+	static List<String> arguments(File source, File target, OutputFormat format, long startMillis, long endMillis, boolean removeAudio)
+			throws IOException {
 		Preset preset = PRESETS.get(format.getExtension());
 		if (preset == null) {
 			throw new IOException("Unknown format ." + format.getExtension());
 		}
-		List<String> arguments = new ArrayList<String>(
-				Arrays.asList("-y", "-v", "error", "-i", source.getAbsolutePath()));
+		List<String> arguments = new ArrayList<String>(Arrays.asList("-y", "-v", "error"));
+		if (startMillis > 0) {
+			arguments.addAll(Arrays.asList("-ss", seconds(startMillis)));
+		}
+		arguments.addAll(Arrays.asList("-i", source.getAbsolutePath()));
+		if (endMillis >= 0) {
+			arguments.addAll(Arrays.asList("-t", seconds(endMillis - Math.max(0, startMillis))));
+		}
 		arguments.addAll(Arrays.asList(preset.arguments.split(" ")));
+		if (removeAudio) {
+			arguments.add("-an");
+		}
 		arguments.addAll(Arrays.asList("-progress", "pipe:1", "-nostats", target.getAbsolutePath()));
 		return arguments;
 	}
 
 	@Override
 	public void convert(File source, File target, OutputFormat format, ProgressSink sink) throws IOException {
-		long duration = probe(source).duration;
-		List<String> arguments = arguments(source, target, format);
+		run(arguments(source, target, format), probe(source).duration, sink);
+	}
+
+	@Override
+	public boolean supportsSections() {
+		return true;
+	}
+
+	@Override
+	public void convertSection(File source, File target, OutputFormat format, long startMillis, long endMillis, boolean removeAudio,
+			ProgressSink sink) throws IOException {
+		long until = endMillis >= 0 ? endMillis : probe(source).duration;
+		run(arguments(source, target, format, startMillis, endMillis, removeAudio), until - startMillis, sink);
+	}
+
+	private void run(List<String> arguments, long duration, ProgressSink sink) throws IOException {
 		try (FfmpegProcess process = FfmpegProcess.start("ffmpeg", arguments.toArray(new String[0]));
 				BufferedReader progress = process.reader()) {
 			String line;

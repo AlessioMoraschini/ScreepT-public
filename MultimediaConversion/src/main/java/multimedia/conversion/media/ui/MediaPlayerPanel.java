@@ -28,30 +28,38 @@ import java.awt.FontMetrics;
 import java.awt.Frame;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.event.ActionEvent;
-import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
 
 import javax.swing.AbstractAction;
 import javax.swing.ActionMap;
 import javax.swing.BorderFactory;
-import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.DefaultListCellRenderer;
 import javax.swing.InputMap;
-import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import javax.swing.JLayeredPane;
+import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JSlider;
+import javax.swing.JSplitPane;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
@@ -61,45 +69,73 @@ import gui.commons.imagestudio.DialogFit;
 import multimedia.conversion.media.MediaEngine;
 import multimedia.conversion.media.MediaEngines;
 import multimedia.conversion.media.MediaPlayback;
+import multimedia.conversion.media.ui.PlayerButton.Glyph;
 import plugin.external.arch.PluginPanel;
 import various.common.light.i18n.I18n;
 
-/** The player: it lives in a window of its own or in a tab of the file editor */
+/**
+ * The player, with its queue: it lives in a window of its own or in a tab of the file editor. In full screen the same
+ * controls float over the picture and get out of the way when the mouse rests.
+ */
 public class MediaPlayerPanel extends JPanel implements PluginPanel {
 
 	private static final long serialVersionUID = 1L;
 	private static final int SEEK_STEP = 5000;
 	private static final int SLIDER_MAX = 1000;
+	private static final int IDLE_MILLIS = 2500;
+	private static final int BUTTON = 36;
+	private static final Float[] SPEEDS = { 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f };
 
 	private final Screen screen = new Screen();
 	private final JPanel controls = new JPanel();
-	private final JButton playButton = new JButton();
 	private final JSlider position = new JSlider(0, SLIDER_MAX, 0);
 	private final JSlider volume = new JSlider(0, 100, 80);
+	private final JComboBox<Float> speed = new JComboBox<Float>(SPEEDS);
 	private final JLabel time = new JLabel();
+	private final transient Playlist playlist = new Playlist();
+	private final PlaylistView playlistView;
+	private final JSplitPane split;
 	private final Timer timer;
+	private final Timer idle;
 
+	private PlayerButton playButton;
+	private PlayerButton repeatButton;
+	private PlayerButton muteButton;
+	private PlayerButton previousButton;
+	private PlayerButton nextButton;
+	private PlayerButton playlistButton;
+	private PlayerButton exportButton;
 	private transient MediaPlayback playback;
 	private File file;
 	private transient Runnable changeListener;
 	private JFrame fullScreen;
+	private PlayerButton closeFullScreen;
 	private boolean followingClock;
+	private boolean muted;
+	private int playlistWidth = 260;
 
 	public MediaPlayerPanel(File initial) {
 		super(new BorderLayout());
+		playlistView = new PlaylistView(playlist, this::playEntry, this::addFiles, this::chooseToAdd);
 		buildControls();
-		add(screen, BorderLayout.CENTER);
+		split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, true, screen, playlistView);
+		split.setResizeWeight(1);
+		split.setBorder(null);
+		screen.setMinimumSize(new Dimension(160, 90));
+		add(split, BorderLayout.CENTER);
 		add(controls, BorderLayout.SOUTH);
+		setPlaylistVisible(false);
 		bindKeys(this);
-		setTransferHandler(new FileDrop(files -> load(files.get(0))));
-		timer = new Timer(200, new ActionListener() {
-			@Override
-			public void actionPerformed(ActionEvent e) {
-				refreshControls();
-			}
-		});
+		setTransferHandler(new FileDrop(this::addFiles));
+		screen.setTransferHandler(new FileDrop(this::addFiles));
+		timer = new Timer(200, e -> refreshControls());
 		timer.start();
+		idle = new Timer(IDLE_MILLIS, e -> setOverlayVisible(false));
+		idle.setRepeats(false);
 		if (initial != null) {
+			playlist.add(Arrays.asList(initial));
+			playlist.select(0);
+			playlistView.reload();
 			load(initial);
 		}
 		refreshControls();
@@ -119,18 +155,13 @@ public class MediaPlayerPanel extends JPanel implements PluginPanel {
 			}
 		};
 		frame.setName("MediaPlayerFrame");
-		panel.setChangeListener(new Runnable() {
-			@Override
-			public void run() {
-				frame.setTitle(panel.getFile() == null ? I18n.t("media.player")
-						: panel.getTitle() + " - " + I18n.t("media.player"));
-			}
-		});
+		panel.setChangeListener(() -> frame.setTitle(panel.getFile() == null ? I18n.t("media.player")
+				: panel.getTitle() + " - " + I18n.t("media.player")));
 		frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 		frame.setContentPane(panel);
 		Window ownerWindow = owner == null ? null
 				: owner instanceof Window ? (Window) owner : SwingUtilities.getWindowAncestor(owner);
-		DialogFit.apply(frame, ownerWindow, 960, 600);
+		DialogFit.apply(frame, ownerWindow, 1040, 640);
 		frame.setVisible(true);
 		panel.changed();
 		return panel;
@@ -138,55 +169,72 @@ public class MediaPlayerPanel extends JPanel implements PluginPanel {
 
 	private void buildControls() {
 		controls.setLayout(new BoxLayout(controls, BoxLayout.Y_AXIS));
-		controls.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
-		JPanel seekRow = new JPanel(new BorderLayout(8, 0));
+		controls.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
+		controls.setBackground(new Color(30, 31, 35));
+		JPanel seekRow = new JPanel(new BorderLayout(10, 0));
+		seekRow.setOpaque(false);
 		seekRow.add(position, BorderLayout.CENTER);
+		time.setForeground(new Color(190, 193, 198));
 		seekRow.add(time, BorderLayout.EAST);
+		position.setOpaque(false);
 		controls.add(seekRow);
 
-		JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 6, 2));
-		buttons.add(button("media.open", new Runnable() {
+		JPanel row = new JPanel(new BorderLayout());
+		row.setOpaque(false);
+		JPanel left = group(FlowLayout.LEFT);
+		left.add(new PlayerButton(Glyph.OPEN, "media.open", BUTTON, this::choose));
+		left.add(new PlayerButton(Glyph.CONVERT, "media.convert", BUTTON, () -> MediaConverterFrame.open(this, file)));
+		exportButton = new PlayerButton(Glyph.EXPORT, "media.export_section", BUTTON, this::exportSection);
+		left.add(exportButton);
+		row.add(left, BorderLayout.WEST);
+
+		JPanel center = group(FlowLayout.CENTER);
+		repeatButton = new PlayerButton(Glyph.REPEAT, "media.repeat_off", BUTTON, this::cycleRepeat);
+		previousButton = new PlayerButton(Glyph.PREVIOUS, "media.previous", BUTTON, () -> playEntry(playlist.previous()));
+		playButton = new PlayerButton(Glyph.PLAY, "media.play", BUTTON + 8, this::toggle);
+		nextButton = new PlayerButton(Glyph.NEXT, "media.next", BUTTON, () -> playEntry(playlist.next()));
+		center.add(repeatButton);
+		center.add(previousButton);
+		center.add(playButton);
+		center.add(nextButton);
+		center.add(new PlayerButton(Glyph.STOP, "media.stop", BUTTON, this::stop));
+		row.add(center, BorderLayout.CENTER);
+
+		JPanel right = group(FlowLayout.RIGHT);
+		speed.setSelectedItem(1f);
+		speed.setFocusable(false);
+		speed.setToolTipText(I18n.t("media.speed"));
+		speed.setRenderer(new DefaultListCellRenderer() {
+			private static final long serialVersionUID = 1L;
+
 			@Override
-			public void run() {
-				choose();
-			}
-		}));
-		setUp(playButton, new Runnable() {
-			@Override
-			public void run() {
-				toggle();
+			public Component getListCellRendererComponent(JList<?> l, Object value, int index, boolean sel, boolean focus) {
+				String text = value == null ? "" : value.toString().replaceAll("\\.0$", "") + "×";
+				return super.getListCellRendererComponent(l, text, index, sel, focus);
 			}
 		});
-		buttons.add(playButton);
-		buttons.add(button("media.stop", new Runnable() {
-			@Override
-			public void run() {
-				stop();
-			}
-		}));
-		buttons.add(button("media.fullscreen", new Runnable() {
-			@Override
-			public void run() {
-				toggleFullScreen();
-			}
-		}));
-		buttons.add(button("media.convert", new Runnable() {
-			@Override
-			public void run() {
-				MediaConverterFrame.open(MediaPlayerPanel.this, file);
-			}
-		}));
-		buttons.add(Box.createHorizontalStrut(12));
-		buttons.add(new JLabel(I18n.t("media.volume")));
-		volume.setPreferredSize(new Dimension(110, volume.getPreferredSize().height));
-		volume.setFocusable(false);
-		volume.addChangeListener(e -> {
+		speed.addActionListener(e -> {
 			if (playback != null) {
-				playback.setVolume(volume.getValue() / 100f);
+				playback.setSpeed((Float) speed.getSelectedItem());
 			}
 		});
-		buttons.add(volume);
-		controls.add(buttons);
+		right.add(speed);
+		muteButton = new PlayerButton(Glyph.VOLUME, "media.mute", BUTTON, () -> setMuted(!muted));
+		right.add(muteButton);
+		volume.setPreferredSize(new Dimension(96, volume.getPreferredSize().height));
+		volume.setFocusable(false);
+		volume.setOpaque(false);
+		volume.setToolTipText(I18n.t("media.volume"));
+		volume.addChangeListener(e -> {
+			muted = false;
+			applyVolume();
+		});
+		right.add(volume);
+		playlistButton = new PlayerButton(Glyph.PLAYLIST, "media.playlist", BUTTON, () -> setPlaylistVisible(!playlistView.isVisible()));
+		right.add(playlistButton);
+		right.add(new PlayerButton(Glyph.FULLSCREEN, "media.fullscreen", BUTTON, this::toggleFullScreen));
+		row.add(right, BorderLayout.EAST);
+		controls.add(row);
 
 		position.setFocusable(false);
 		position.addChangeListener(e -> {
@@ -197,35 +245,79 @@ public class MediaPlayerPanel extends JPanel implements PluginPanel {
 		});
 	}
 
-	private JButton button(String id, Runnable action) {
-		JButton button = new JButton(I18n.t(id));
-		setUp(button, action);
-		return button;
+	private void exportSection() {
+		if (file == null || playback == null || playback.durationMillis() <= 0) {
+			return;
+		}
+		if (playback.isPlaying()) {
+			playback.pause();
+		}
+		if (fullScreen != null) {
+			toggleFullScreen();
+		}
+		SectionExportDialog.open(this, file, playback.durationMillis(), playback.positionMillis());
 	}
 
-	private void setUp(JButton button, final Runnable action) {
-		button.setFocusable(false);
-		button.addActionListener(e -> action.run());
+	private static JPanel group(int align) {
+		JPanel panel = new JPanel(new FlowLayout(align, 4, 2));
+		panel.setOpaque(false);
+		return panel;
+	}
+
+	private void applyVolume() {
+		if (playback != null) {
+			playback.setVolume(muted ? 0f : volume.getValue() / 100f);
+		}
+		if (muteButton != null) {
+			muteButton.show(muted || volume.getValue() == 0 ? Glyph.MUTED : Glyph.VOLUME, "media.mute");
+		}
+	}
+
+	void setMuted(boolean value) {
+		muted = value;
+		applyVolume();
+	}
+
+	private void cycleRepeat() {
+		playlist.setRepeat(playlist.repeat().following());
+		refreshControls();
+	}
+
+	void setPlaylistVisible(boolean visible) {
+		if (!visible && playlistView.isVisible() && split.getWidth() > 0) {
+			playlistWidth = Math.max(160, split.getWidth() - split.getDividerLocation());
+		}
+		playlistView.setVisible(visible);
+		split.setDividerSize(visible ? 6 : 0);
+		split.resetToPreferredSizes();
+		if (visible && split.getWidth() > 0) {
+			split.setDividerLocation(Math.max(160, split.getWidth() - playlistWidth));
+		}
+		playlistButton.setHighlighted(visible);
+		revalidate();
 	}
 
 	private void bindKeys(JComponent component) {
-		bind(component, KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0), "toggle", this::toggle);
-		bind(component, KeyStroke.getKeyStroke(KeyEvent.VK_LEFT, 0), "back", () -> skip(-SEEK_STEP));
-		bind(component, KeyStroke.getKeyStroke(KeyEvent.VK_RIGHT, 0), "forward", () -> skip(SEEK_STEP));
-		bind(component, KeyStroke.getKeyStroke(KeyEvent.VK_UP, 0), "louder", () -> volume.setValue(volume.getValue() + 5));
-		bind(component, KeyStroke.getKeyStroke(KeyEvent.VK_DOWN, 0), "quieter", () -> volume.setValue(volume.getValue() - 5));
-		bind(component, KeyStroke.getKeyStroke(KeyEvent.VK_F, 0), "full", this::toggleFullScreen);
-		bind(component, KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "leave", () -> {
+		bind(component, KeyEvent.VK_SPACE, "toggle", this::toggle);
+		bind(component, KeyEvent.VK_LEFT, "back", () -> skip(-SEEK_STEP));
+		bind(component, KeyEvent.VK_RIGHT, "forward", () -> skip(SEEK_STEP));
+		bind(component, KeyEvent.VK_UP, "louder", () -> volume.setValue(volume.getValue() + 5));
+		bind(component, KeyEvent.VK_DOWN, "quieter", () -> volume.setValue(volume.getValue() - 5));
+		bind(component, KeyEvent.VK_F, "full", this::toggleFullScreen);
+		bind(component, KeyEvent.VK_M, "mute", () -> setMuted(!muted));
+		bind(component, KeyEvent.VK_N, "next", () -> playEntry(playlist.next()));
+		bind(component, KeyEvent.VK_P, "previous", () -> playEntry(playlist.previous()));
+		bind(component, KeyEvent.VK_ESCAPE, "leave", () -> {
 			if (fullScreen != null) {
 				toggleFullScreen();
 			}
 		});
 	}
 
-	private static void bind(JComponent component, KeyStroke stroke, String name, final Runnable action) {
+	private static void bind(JComponent component, int key, String name, final Runnable action) {
 		InputMap inputs = component.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
 		ActionMap actions = component.getActionMap();
-		inputs.put(stroke, "media." + name);
+		inputs.put(KeyStroke.getKeyStroke(key, 0), "media." + name);
 		actions.put("media." + name, new AbstractAction() {
 			private static final long serialVersionUID = 1L;
 
@@ -236,19 +328,79 @@ public class MediaPlayerPanel extends JPanel implements PluginPanel {
 		});
 	}
 
-	private void choose() {
+	private List<File> pick() {
 		NativeFileChooser chooser = new NativeFileChooser();
 		chooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
+		chooser.setMultiSelectionEnabled(true);
 		if (file != null) {
 			chooser.setCurrentDirectory(file.getParentFile());
 		}
-		if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-			load(chooser.getSelectedFile());
-			if (playback != null) {
-				playback.play();
-			}
-			refreshControls();
+		if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) {
+			return new ArrayList<File>(); // cancelled by user
 		}
+		File[] chosen = chooser.getSelectedFiles();
+		return chosen != null && chosen.length > 0 ? Arrays.asList(chosen) : Arrays.asList(chooser.getSelectedFile());
+	}
+
+	private void choose() {
+		List<File> files = pick();
+		if (!files.isEmpty()) {
+			int first = playlist.add(files);
+			playlistView.reload();
+			playEntry(first);
+		}
+	}
+
+	private void chooseToAdd() {
+		addFiles(pick());
+	}
+
+	/** Dropped or chosen files join the queue; if nothing is on, the first one starts. A folder gives its media files. */
+	void addFiles(List<File> dropped) {
+		List<File> files = expand(dropped);
+		if (files.isEmpty()) {
+			return;
+		}
+		int first = playlist.add(files);
+		playlistView.reload();
+		if (playlist.size() > 1) {
+			setPlaylistVisible(true);
+		}
+		if (playback == null || (!playback.isPlaying() && playlist.current() == null)) {
+			playEntry(first);
+		}
+	}
+
+	static List<File> expand(List<File> dropped) {
+		List<File> files = new ArrayList<File>();
+		for (File f : dropped) {
+			if (f.isDirectory()) {
+				File[] children = f.listFiles();
+				if (children != null) {
+					Arrays.sort(children);
+					for (File child : children) {
+						if (child.isFile() && MediaEngines.forFile(child) != null) {
+							files.add(child);
+						}
+					}
+				}
+			} else {
+				files.add(f);
+			}
+		}
+		return files;
+	}
+
+	private void playEntry(int index) {
+		if (index < 0 || index >= playlist.size()) {
+			return;
+		}
+		load(playlist.select(index));
+		playlistView.list.repaint();
+		if (playback != null) {
+			playback.play();
+		}
+		refreshControls();
 	}
 
 	/** Opens the file, paused on its first picture. A file nobody can read leaves a message on the screen. */
@@ -264,7 +416,8 @@ public class MediaPlayerPanel extends JPanel implements PluginPanel {
 			try {
 				playback = engine.open(target);
 				playback.setListener(screen);
-				playback.setVolume(volume.getValue() / 100f);
+				applyVolume();
+				playback.setSpeed((Float) speed.getSelectedItem());
 				playback.seek(0);
 				if (!playback.hasVideo()) {
 					screen.message = "♫ " + target.getName();
@@ -279,6 +432,7 @@ public class MediaPlayerPanel extends JPanel implements PluginPanel {
 
 	private void toggle() {
 		if (playback == null) {
+			playEntry(playlist.next());
 			return;
 		}
 		if (playback.isPlaying()) {
@@ -304,12 +458,40 @@ public class MediaPlayerPanel extends JPanel implements PluginPanel {
 		}
 	}
 
+	/** The file reached its end by itself */
+	void onEnded(MediaPlayback finished) {
+		if (finished == null || finished != playback) {
+			return; // another file was opened meanwhile
+		}
+		int following = playlist.afterEnd();
+		if (following < 0) {
+			refreshControls();
+		} else if (following == playlist.currentIndex()) {
+			playback.seek(0);
+			playback.play();
+		} else {
+			playEntry(following);
+		}
+	}
+
 	private void refreshControls() {
 		boolean ready = playback != null;
 		long duration = ready ? playback.durationMillis() : -1;
 		long now = ready ? playback.positionMillis() : 0;
-		playButton.setText(I18n.t(ready && playback.isPlaying() ? "media.pause" : "media.play"));
-		playButton.setEnabled(ready);
+		if (ready && playback.isPlaying()) {
+			playButton.show(Glyph.PAUSE, "media.pause");
+		} else {
+			playButton.show(Glyph.PLAY, "media.play");
+		}
+		playButton.setEnabled(ready || playlist.size() > 0);
+		exportButton.setEnabled(duration > 0);
+		previousButton.setEnabled(playlist.previous() >= 0);
+		nextButton.setEnabled(playlist.next() >= 0);
+		Playlist.Repeat repeat = playlist.repeat();
+		String repeatId = "media.repeat_" + repeat.name().toLowerCase(Locale.ROOT);
+		repeatButton.show(repeat == Playlist.Repeat.ONE ? Glyph.REPEAT_ONE : Glyph.REPEAT, repeatId);
+		repeatButton.setToolTipText(I18n.t(repeatId));
+		repeatButton.setHighlighted(repeat != Playlist.Repeat.OFF);
 		position.setEnabled(duration > 0);
 		if (!position.getValueIsAdjusting()) {
 			followingClock = true;
@@ -330,25 +512,89 @@ public class MediaPlayerPanel extends JPanel implements PluginPanel {
 		if (fullScreen == null) {
 			Window window = SwingUtilities.getWindowAncestor(this);
 			Rectangle bounds = window != null ? window.getGraphicsConfiguration().getBounds() : new Rectangle(0, 0, 800, 600);
-			fullScreen = new JFrame(getTitle());
+			fullScreen = new JFrame(getTitle()) {
+				private static final long serialVersionUID = 1L;
+
+				@Override
+				public void dispose() {
+					// closed by the system (Alt+F4): the picture and the controls go back first
+					if (fullScreen == this) {
+						toggleFullScreen();
+					} else {
+						super.dispose();
+					}
+				}
+			};
 			fullScreen.setName("MediaPlayerFrame");
 			fullScreen.setUndecorated(true);
-			remove(screen);
-			fullScreen.getContentPane().add(screen);
-			bindKeys((JComponent) fullScreen.getContentPane());
+			fullScreen.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+			fullScreen.setContentPane(buildFullScreenContent());
 			fullScreen.setBounds(bounds);
 			fullScreen.setVisible(true);
 			fullScreen.setExtendedState(Frame.MAXIMIZED_BOTH);
 			screen.requestFocusInWindow();
+			setOverlayVisible(true);
 		} else {
-			fullScreen.getContentPane().remove(screen);
-			fullScreen.dispose();
+			JFrame closing = fullScreen;
 			fullScreen = null;
-			add(screen, BorderLayout.CENTER);
+			idle.stop();
+			closing.setContentPane(new JPanel());
+			closing.dispose();
+			closeFullScreen = null;
+			screen.setCursor(null);
+			controls.setVisible(true);
+			split.setLeftComponent(screen);
+			add(controls, BorderLayout.SOUTH);
+			setPlaylistVisible(playlistView.isVisible());
 			requestFocusInWindow();
 		}
 		revalidate();
 		repaint();
+	}
+
+	/** The picture on the whole screen, with the controls floating at the bottom and a close button at the top right */
+	JLayeredPane buildFullScreenContent() {
+		split.remove(screen);
+		remove(controls);
+		closeFullScreen = new PlayerButton(Glyph.CLOSE, "media.close", 48, this::toggleFullScreen);
+		JLayeredPane layers = new JLayeredPane() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void doLayout() {
+				int w = getWidth(), h = getHeight();
+				screen.setBounds(0, 0, w, h);
+				int barW = Math.min(w - 32, 980);
+				int barH = controls.getPreferredSize().height;
+				controls.setBounds((w - barW) / 2, h - barH - 24, barW, barH);
+				if (closeFullScreen != null) {
+					closeFullScreen.setBounds(w - 64, 16, 48, 48);
+				}
+			}
+		};
+		layers.add(screen, JLayeredPane.DEFAULT_LAYER);
+		layers.add(controls, JLayeredPane.PALETTE_LAYER);
+		layers.add(closeFullScreen, JLayeredPane.PALETTE_LAYER);
+		bindKeys(layers);
+		return layers;
+	}
+
+	void setOverlayVisible(boolean visible) {
+		if (fullScreen == null) {
+			return;
+		}
+		Point pointer = controls.isShowing() ? controls.getMousePosition(true) : null;
+		if (!visible && (pointer != null || speed.isPopupVisible() || position.getValueIsAdjusting())) {
+			idle.restart(); // somebody is using the controls
+			return;
+		}
+		controls.setVisible(visible);
+		closeFullScreen.setVisible(visible);
+		screen.setCursor(visible ? null : Toolkit.getDefaultToolkit()
+				.createCustomCursor(new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB), new Point(), "hidden"));
+		if (visible) {
+			idle.restart();
+		}
 	}
 
 	private void release() {
@@ -410,6 +656,7 @@ public class MediaPlayerPanel extends JPanel implements PluginPanel {
 			toggleFullScreen();
 		}
 		timer.stop();
+		idle.stop();
 		release();
 	}
 
@@ -424,7 +671,7 @@ public class MediaPlayerPanel extends JPanel implements PluginPanel {
 		Screen() {
 			setPreferredSize(new Dimension(640, 360));
 			setFocusable(true);
-			addMouseListener(new MouseAdapter() {
+			MouseAdapter mouse = new MouseAdapter() {
 				@Override
 				public void mouseClicked(MouseEvent e) {
 					requestFocusInWindow();
@@ -432,7 +679,14 @@ public class MediaPlayerPanel extends JPanel implements PluginPanel {
 						toggleFullScreen();
 					}
 				}
-			});
+
+				@Override
+				public void mouseMoved(MouseEvent e) {
+					setOverlayVisible(true);
+				}
+			};
+			addMouseListener(mouse);
+			addMouseMotionListener(mouse);
 		}
 
 		@Override
@@ -443,7 +697,8 @@ public class MediaPlayerPanel extends JPanel implements PluginPanel {
 
 		@Override
 		public void ended() {
-			// the timer refreshes the controls
+			final MediaPlayback finished = playback;
+			SwingUtilities.invokeLater(() -> onEnded(finished));
 		}
 
 		@Override

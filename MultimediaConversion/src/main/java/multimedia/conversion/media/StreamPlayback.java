@@ -39,6 +39,7 @@ public class StreamPlayback implements MediaPlayback {
 	private final MediaSource source;
 	private volatile Listener listener;
 	private volatile float volume = 1f;
+	private volatile float speed = 1f;
 	private volatile long position;
 	private Run run;
 
@@ -118,6 +119,21 @@ public class StreamPlayback implements MediaPlayback {
 	}
 
 	@Override
+	public synchronized void setSpeed(float newSpeed) {
+		float value = Math.max(0.25f, Math.min(4f, newSpeed));
+		if (value == speed) {
+			return;
+		}
+		// the clock of a run has one speed: a new run goes on from here
+		boolean playing = run != null;
+		pause();
+		speed = value;
+		if (playing) {
+			play();
+		}
+	}
+
+	@Override
 	public void close() {
 		pause();
 		listener = null;
@@ -162,6 +178,7 @@ public class StreamPlayback implements MediaPlayback {
 	private final class Run {
 
 		private final long from;
+		private final float rate = speed;
 		private volatile boolean stopped;
 		private volatile SourceDataLine line;
 		private volatile AudioInputStream audio;
@@ -179,9 +196,9 @@ public class StreamPlayback implements MediaPlayback {
 			SourceDataLine current = line;
 			long millis;
 			if (current != null && audioEnd < 0) {
-				millis = from + current.getMicrosecondPosition() / 1000;
+				millis = from + (long) (current.getMicrosecondPosition() / 1000 * rate);
 			} else {
-				millis = (audioEnd < 0 ? from : audioEnd) + (System.nanoTime() - wallStart) / 1_000_000;
+				millis = (audioEnd < 0 ? from : audioEnd) + (long) ((System.nanoTime() - wallStart) / 1_000_000 * rate);
 			}
 			long duration = source.durationMillis();
 			return duration > 0 ? Math.min(millis, duration) : millis;
@@ -201,7 +218,8 @@ public class StreamPlayback implements MediaPlayback {
 			try {
 				audio = source.openAudio(from);
 				frames = source.openVideo(from);
-				if (audio != null) {
+				// audio that cannot be stretched stays silent at other speeds, the picture follows the system clock
+				if (audio != null && (rate == 1f || TimeStretch.supports(audio.getFormat()))) {
 					line = openLine(audio.getFormat());
 				}
 			} catch (IOException e) {
@@ -264,11 +282,22 @@ public class StreamPlayback implements MediaPlayback {
 		private void playAudio() {
 			byte[] buffer = new byte[Math.max(1, audio.getFormat().getFrameSize()) * 2048];
 			try {
-				int read;
-				while (!stopped && (read = audio.read(buffer)) >= 0) {
-					SourceDataLine current = line;
-					if (current != null) {
-						current.write(buffer, 0, read);
+				if (rate != 1f && TimeStretch.supports(audio.getFormat())) {
+					TimeStretch stretch = new TimeStretch(audio, audio.getFormat(), rate);
+					byte[] piece;
+					while (!stopped && (piece = stretch.next()) != null) {
+						SourceDataLine current = line;
+						if (current != null) {
+							current.write(piece, 0, piece.length);
+						}
+					}
+				} else {
+					int read;
+					while (!stopped && (read = audio.read(buffer)) >= 0) {
+						SourceDataLine current = line;
+						if (current != null) {
+							current.write(buffer, 0, read);
+						}
 					}
 				}
 				SourceDataLine current = line;

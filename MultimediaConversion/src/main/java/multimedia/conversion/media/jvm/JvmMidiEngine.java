@@ -100,6 +100,15 @@ public class JvmMidiEngine implements MediaEngine {
 
 		private final Sequence sequence;
 		private Sequencer sequencer;
+		private float speed = 1f;
+
+		@Override
+		public synchronized void setSpeed(float newSpeed) {
+			speed = newSpeed;
+			if (sequencer != null) {
+				sequencer.setTempoFactor(speed);
+			}
+		}
 		private Synthesizer synthesizer;
 		private volatile Listener listener;
 		private long position;
@@ -169,6 +178,7 @@ public class JvmMidiEngine implements MediaEngine {
 				}
 				sequencer.setMicrosecondPosition(position * 1000);
 				sequencer.start();
+				sequencer.setTempoFactor(speed);
 				applyVolume();
 			}
 		}
