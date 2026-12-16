@@ -79,10 +79,31 @@ public class AppIntegrityTest {
 
 	@Test
 	public void aJarThatWasSlippedIn() throws Exception {
-		put("Resources_ScreepT/lib/evil.jar", "boo");
+		put("evil.jar", "boo");
 		Report report = AppIntegrity.verify(app);
 		assertEquals(Status.ALTERED, report.status);
-		assertEquals(Collections.singletonList("Resources_ScreepT/lib/evil.jar"), report.added);
+		assertEquals(Collections.singletonList("evil.jar"), report.added);
+	}
+
+	@Test
+	public void librariesOfPluginsDoNotMakeTheAppAltered() throws Exception {
+		put("Resources_ScreepT/lib/tess4j.jar", "plugin");
+		put("Resources_ScreepT/lib/tessdata/win32-x86-64/libtesseract.dll", "plugin");
+		Report report = AppIntegrity.verify(app);
+		assertEquals(Status.AUTHENTIC, report.status);
+		assertTrue(report.added.isEmpty());
+		assertEquals(2, report.unchecked.size());
+	}
+
+	@Test
+	public void aScriptSlippedIntoTheFoldersOfTheApp() throws Exception {
+		put("Resources_ScreepT/lib/batch/evil.bat", "boo");
+		put("Resources_ScreepT/lib/js/evil.js", "boo");
+		put("Resources_ScreepT/lib/evil.exe", "boo");
+		Report report = AppIntegrity.verify(app);
+		assertEquals(Status.ALTERED, report.status);
+		assertEquals(3, report.added.size());
+		assertTrue(report.unchecked.isEmpty());
 	}
 
 	@Test

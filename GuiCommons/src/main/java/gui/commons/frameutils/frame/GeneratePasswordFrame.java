@@ -284,7 +284,6 @@ public class GeneratePasswordFrame extends ParentFrame {
 		JPanel check = ToolStyle.card(new MigLayout("insets 0, fillx, gap 8 6", "[grow,fill][]", "[][][][][]"));
 
 		checkField = new JPasswordField();
-		various.common.light.gui.PasswordPicker.install(checkField);
 		checkField.setColumns(22);
 		checkField.putClientProperty("JTextField.placeholderText", "Type any password to check it");
 		checkField.putClientProperty("JPasswordField.cutCopyAllowed", true);

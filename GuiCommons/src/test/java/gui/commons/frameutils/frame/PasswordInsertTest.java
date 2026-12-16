@@ -48,6 +48,7 @@ public class PasswordInsertTest {
 			assertEquals("the window of the Tools menu is another one", before, GeneratePasswordFrame.singletonInstance);
 			AbstractButton insert = find(dialog.getRootPane(), "password.insert");
 			assertNotNull(insert);
+			assertNull("the vault button belongs next to the field, not in the generator", find(dialog.getRootPane(), "passwordPicker"));
 			insert.doClick();
 			assertFalse(dialog.isDisplayable());
 		});

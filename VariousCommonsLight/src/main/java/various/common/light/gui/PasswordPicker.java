@@ -65,6 +65,20 @@ public final class PasswordPicker {
 
 	/** @param insert receives the chosen password; the array is blanked right after */
 	public static JButton install(JPasswordField field, Consumer<char[]> insert) {
+		JButton button = button(field, insert);
+		field.setLayout(new TrailingLayout(button));
+		field.add(button);
+		Insets margin = field.getMargin();
+		int room = button.getPreferredSize().width + 4;
+		field.setMargin(margin == null ? new Insets(0, 0, 0, room) : new Insets(margin.top, margin.left, margin.bottom, margin.right + room));
+		return button;
+	}
+
+	/**
+	 * The same button on its own, for the caller to lay out next to {@code field} (beside a generator button, for instance).
+	 * @param insert receives the chosen password; the array is blanked right after
+	 */
+	public static JButton button(JPasswordField field, Consumer<char[]> insert) {
 		JButton button = new Chip(I18n.t("picker.label"));
 		button.setName("passwordPicker");
 		button.setToolTipText(I18n.t("picker.tooltip"));
@@ -89,11 +103,7 @@ public final class PasswordPicker {
 				field.requestFocusInWindow();
 			}
 		});
-		field.setLayout(new TrailingLayout(button));
-		field.add(button);
-		Insets margin = field.getMargin();
-		int room = button.getPreferredSize().width + 4;
-		field.setMargin(margin == null ? new Insets(0, 0, 0, room) : new Insets(margin.top, margin.left, margin.bottom, margin.right + room));
+		button.setEnabled(field.isEnabled());
 		field.addPropertyChangeListener("enabled", e -> button.setEnabled(field.isEnabled()));
 		return button;
 	}

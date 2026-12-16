@@ -65,8 +65,9 @@ public final class ReleaseSigner {
 	/** @throws IOException naming the problem, if the program files in {@code dir} are not exactly the signed ones */
 	public static void requireSigned(File dir) throws IOException {
 		AppIntegrity.Report report = AppIntegrity.verify(dir);
-		if (report.status != AppIntegrity.Status.AUTHENTIC) {
-			throw new IOException(dir + " is " + report.status + ", modified " + report.modified + ", missing " + report.missing + ", added " + report.added);
+		// stricter than the check of an installation: a release has no plugins, nothing unsigned may be published
+		if (report.status != AppIntegrity.Status.AUTHENTIC || !report.unchecked.isEmpty()) {
+			throw new IOException(dir + " is " + report.status + ", modified " + report.modified + ", missing " + report.missing + ", added " + report.added + ", not signed " + report.unchecked);
 		}
 	}
 

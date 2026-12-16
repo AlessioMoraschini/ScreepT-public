@@ -58,6 +58,8 @@ public final class AppIntegrity {
 		public final List<String> modified = new ArrayList<String>();
 		public final List<String> missing = new ArrayList<String>();
 		public final List<String> added = new ArrayList<String>();
+		/** Code under lib that is not in the signed list: plugins put their libraries there. Listed, not verified */
+		public final List<String> unchecked = new ArrayList<String>();
 
 		Report(Status status, String version, int files) {
 			this.status = status;
@@ -160,6 +162,7 @@ public final class AppIntegrity {
 		}
 		Map<String, File> present = covered(appDir);
 		List<String> modified = new ArrayList<String>(), missing = new ArrayList<String>(), added = new ArrayList<String>();
+		List<String> unchecked = new ArrayList<String>();
 		for (Map.Entry<String, String> entry : signed.entrySet()) {
 			File file = present.get(entry.getKey());
 			if (file == null) {
@@ -170,7 +173,7 @@ public final class AppIntegrity {
 		}
 		for (String name : present.keySet()) {
 			if (!signed.containsKey(name)) {
-				added.add(name);
+				(mayComeFromAPlugin(name) ? unchecked : added).add(name);
 			}
 		}
 		boolean clean = modified.isEmpty() && missing.isEmpty() && added.isEmpty();
@@ -179,6 +182,13 @@ public final class AppIntegrity {
 		report.missing.addAll(missing);
 		report.added.addAll(added);
 		Collections.sort(report.added);
+		report.unchecked.addAll(unchecked);
 		return report;
+	}
+
+	/** Plugins unpack libraries into lib. Its batch and js folders belong to the application alone */
+	private static boolean mayComeFromAPlugin(String path) {
+		return path.startsWith(LIB + "/") && !path.startsWith(LIB + "/batch/") && !path.startsWith(LIB + "/js/")
+				&& path.toLowerCase(Locale.ROOT).matches(".*\\.(jar|class|dll|so|dylib|jnilib)");
 	}
 }
