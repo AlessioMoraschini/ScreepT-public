@@ -19,9 +19,12 @@
 package updater.signing;
 
 import java.awt.GraphicsEnvironment;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.io.File;
 import java.util.Arrays;
 
+import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPasswordField;
@@ -49,9 +52,18 @@ public interface Passphrases {
 			}
 			JPasswordField field = new JPasswordField(24);
 			String text = (wrongBefore ? "Passphrase sbagliata. " : "") + "Passphrase della chiave " + keyFile.getName();
-			int answer = JOptionPane.showConfirmDialog(null, new Object[] { new JLabel(text), field }, "Firma degli aggiornamenti",
-					JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
-			return answer == JOptionPane.OK_OPTION ? field.getPassword() : null;
+			JOptionPane pane = new JOptionPane(new Object[] { new JLabel(text), field }, JOptionPane.QUESTION_MESSAGE, JOptionPane.OK_CANCEL_OPTION);
+			JDialog dialog = pane.createDialog("Firma ScreepT");
+			dialog.setAlwaysOnTop(true);
+			dialog.addWindowFocusListener(new WindowAdapter() {
+				@Override
+				public void windowGainedFocus(WindowEvent e) {
+					field.requestFocusInWindow();
+				}
+			});
+			dialog.setVisible(true);
+			dialog.dispose();
+			return Integer.valueOf(JOptionPane.OK_OPTION).equals(pane.getValue()) ? field.getPassword() : null;
 		}
 
 		@Override

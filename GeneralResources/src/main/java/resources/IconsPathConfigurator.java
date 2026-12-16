@@ -77,6 +77,7 @@ public class IconsPathConfigurator {
 	public static final String ICON_KEYGEN = GeneralConfig.RESOURCES_DIR + "Icons/Menu_Icons/imageWriter.png";
 	public static final String ICON_KEYGEN_PSW = GeneralConfig.RESOURCES_DIR + "Icons/Menu_Icons/keyGenPsw.png";
 	public static final String ICON_KEY_DICT = GeneralConfig.RESOURCES_DIR + "Icons/Menu_Icons/keyImageVault.png";
+	public static final String ICON_AUTHENTICITY = GeneralConfig.RESOURCES_DIR + "Icons/Menu_Icons/authenticity.png";
 	public static final String ICON_PASSWORD_VAULT = GeneralConfig.RESOURCES_DIR + "Icons/Menu_Icons/passwordVault.png";
 
 		// TEXT editor submenu

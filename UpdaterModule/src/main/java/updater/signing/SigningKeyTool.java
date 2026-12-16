@@ -49,6 +49,19 @@ public final class SigningKeyTool {
 			setPassphrase(dir, Passphrases.DIALOGS);
 			System.exit(0);
 		}
+		if (args.length == 3 && "app".equals(args[0])) {
+			// signs the program files of an Application folder: app <folder> <version>
+			UploadSigner signer = new UploadSigner();
+			java.security.PrivateKey key = signer.requireKey();
+			if (key == null) {
+				System.exit(1);
+			}
+			File appDir = new File(args[1]);
+			AppIntegrity.write(appDir, args[2], key);
+			AppIntegrity.Report report = AppIntegrity.verify(appDir);
+			System.out.println("signed " + report.files + " files, verification: " + report.status);
+			System.exit(report.status == AppIntegrity.Status.AUTHENTIC ? 0 : 1);
+		}
 		File work = new File(dir, WORK_FILE);
 		File reserve = new File(new File(dir, RESERVE_DIR), RESERVE_FILE);
 		if (work.exists() || reserve.exists()) {
