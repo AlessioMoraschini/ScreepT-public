@@ -56,8 +56,14 @@ public final class UploadSigner {
 	private final File dir;
 	private final List<String> buildKeys;
 	private final Prompt prompt;
+	private final Passphrases passphrases;
 
 	public UploadSigner(File dir, List<String> buildKeys, Prompt prompt) {
+		this(dir, buildKeys, prompt, Passphrases.DIALOGS);
+	}
+
+	UploadSigner(File dir, List<String> buildKeys, Prompt prompt, Passphrases passphrases) {
+		this.passphrases = passphrases;
 		this.dir = dir;
 		this.buildKeys = buildKeys;
 		this.prompt = prompt;
@@ -92,11 +98,11 @@ public final class UploadSigner {
 			String problem;
 			try {
 				List<String> released = keysOfLastRelease();
-				PrivateKey key = SigningKeys.findUsable(dir, released);
+				PrivateKey key = SigningKeys.findUsable(dir, released, passphrases);
 				if (key != null) {
 					return key;
 				}
-				problem = "Nessuna chiave privata in\n" + dir + "\ncorrisponde alla chiave pubblica dell'ultimo rilascio.";
+				problem = "Nessuna chiave privata in\n" + dir + "\ncorrisponde alla chiave pubblica dell'ultimo rilascio,\noppure la sua passphrase non e' stata inserita.";
 			} catch (IOException e) {
 				problem = "Non riesco a leggere le chiavi dell'ultimo rilascio:\n" + e;
 			}

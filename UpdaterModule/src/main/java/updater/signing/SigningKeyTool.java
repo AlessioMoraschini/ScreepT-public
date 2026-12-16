@@ -45,6 +45,10 @@ public final class SigningKeyTool {
 			System.out.println("signature: " + signer.sign(new File(args[1]), key));
 			return;
 		}
+		if (args.length == 1 && "passphrase".equals(args[0])) {
+			setPassphrase(dir, Passphrases.DIALOGS);
+			System.exit(0);
+		}
 		File work = new File(dir, WORK_FILE);
 		File reserve = new File(new File(dir, RESERVE_DIR), RESERVE_FILE);
 		if (work.exists() || reserve.exists()) {
@@ -56,5 +60,34 @@ public final class SigningKeyTool {
 		System.out.println("work public : " + workPublic);
 		System.out.println("reserve key : " + reserve);
 		System.out.println("reserve pub : " + reservePublic);
+	}
+
+	/** Puts one passphrase on the work key and on the reserve key, those of the two that are on this disk */
+	static void setPassphrase(File dir, Passphrases passphrases) {
+		StringBuilder report = new StringBuilder();
+		char[] chosen = passphrases.choose();
+		if (chosen == null) {
+			return; // cancelled by user
+		}
+		try {
+			for (File file : new File[] { new File(dir, WORK_FILE), new File(new File(dir, RESERVE_DIR), RESERVE_FILE) }) {
+				if (!file.isFile()) {
+					report.append(file.getName()).append(": non trovata, saltata\n");
+					continue;
+				}
+				try {
+					SigningKeys.protect(file, chosen, passphrases);
+					report.append(file.getName()).append(": protetta\n");
+				} catch (java.io.IOException | java.security.GeneralSecurityException e) {
+					report.append(file.getName()).append(": NON modificata (").append(e.getMessage()).append(")\n");
+				}
+			}
+		} finally {
+			java.util.Arrays.fill(chosen, '\0');
+		}
+		System.out.println(report);
+		if (!java.awt.GraphicsEnvironment.isHeadless() && System.getProperty("screept.signing.noPrompt") == null) {
+			javax.swing.JOptionPane.showMessageDialog(null, report.toString());
+		}
 	}
 }
