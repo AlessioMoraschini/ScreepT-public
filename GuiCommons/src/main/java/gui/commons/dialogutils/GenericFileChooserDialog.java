@@ -36,9 +36,7 @@ import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.LookAndFeel;
-import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
-import javax.swing.UnsupportedLookAndFeelException;
 import javax.swing.filechooser.FileFilter;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
@@ -610,6 +608,14 @@ public class GenericFileChooserDialog {
 	 * folder, if nothing is selected returns null
 	 */
 	public File directoWrite(JFrame parent) {
+		return directoWrite(parent, null, true);
+	}
+
+	/**
+	 * @param startDir folder the dialog opens in; null or missing: the last destination
+	 * @param remember false: the chosen folder does not become the last destination
+	 */
+	public File directoWrite(JFrame parent, File startDir, boolean remember) {
 
 		blockEventsModal.set(true);
 		LookAndFeel oldLaf = backupLafNDefaultSystem();
@@ -620,6 +626,9 @@ public class GenericFileChooserDialog {
 		fileChooser.setDialogTitle("Choose output Directory");
 		fileChooser.setCurrentDirectory(new File(currentConf.getFileOpt().getLastDstFolderPath()));
 		updateDefaultDir(defaultDirectory, fileChooser);
+		if (startDir != null && startDir.isDirectory()) {
+			fileChooser.setCurrentDirectory(startDir);
+		}
 		fileChooser.setFileView(fileView);
 		fileChooser.setPreferredSize(GeneralConfig.FILE_CHOOSER_SIZE);
 		File correctFile = null;
@@ -632,7 +641,9 @@ public class GenericFileChooserDialog {
         		dialogHelper.error(I18n.t("common.select_a_directory"), "Select a directory");
         	}else {
         		correctFile = selectedFile;
-        		currentConf.getFileOpt().setLastDstFolderPath(correctFile.getAbsolutePath());
+        		if (remember) {
+        			currentConf.getFileOpt().setLastDstFolderPath(correctFile.getAbsolutePath());
+        		}
         	}
         }
 
@@ -678,25 +689,16 @@ public class GenericFileChooserDialog {
 		}
 	}
 
+	/**
+	 * The chooser keeps the look and feel of the application: the native Windows dialog does not depend on it, and switching the
+	 * global look and feel back and forth left the dark theme half applied (some components kept the wrong style).
+	 */
 	private LookAndFeel backupLafNDefaultSystem() {
-		LookAndFeel oldUI = UIManager.getLookAndFeel();
-		try {
-			UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-		} catch (Exception e) {
-			e.printStackTrace();
-		}
-
-		return oldUI;
+		return UIManager.getLookAndFeel();
 	}
 
 	private void resetLaf(LookAndFeel oldLaf) {
-		SwingUtilities.invokeLater(() -> {
-			try {
-				UIManager.setLookAndFeel(oldLaf);
-			} catch (UnsupportedLookAndFeelException e) {
-				e.printStackTrace();
-			}
-		});
+		// nothing was changed
 	}
 
 	/**

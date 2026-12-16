@@ -71,9 +71,9 @@ public class UpdaterUpdateTest {
 		runs.put("ok", new Run("ok", "ok"));
 		runs.put("badhash", new Run("badhash", "badhash"));
 		runs.put("missing", new Run("missing", "missing"));
-		runs.put("destRefused", new Run("destRefused", "ok", "backup current=Yes;not valid=No", "cancel"));
-		runs.put("askAgain", new Run("askAgain", "ok", "backup current=Cancel;exit the update=No;backup current=No"));
-		runs.put("cancelConfirmed", new Run("cancelConfirmed", "ok", "backup current=Cancel;exit the update=Yes"));
+		runs.put("destRefused", new Run("destRefused", "ok", "back up the current=Yes;not valid=No", "cancel"));
+		runs.put("askAgain", new Run("askAgain", "ok", "back up the current=Cancel;exit the update=No;back up the current=No"));
+		runs.put("cancelConfirmed", new Run("cancelConfirmed", "ok", "back up the current=Cancel;exit the update=Yes"));
 		runs.put("noini", new Run("noini", "noini"));
 		runs.put("fail", new Run("fail", "fail"));
 		runs.put("noexitOk", new Run("noexitOk", "noexit:ok"));
@@ -112,7 +112,7 @@ public class UpdaterUpdateTest {
 		ChildJvm r = ended("ok", 0);
 		Run run = runs.get("ok");
 		assertFalse(r.output, r.output.contains("RETURNED"));
-		assertTrue(r.output, r.output.contains("backup current installation")); // asked, answered "No"
+		assertTrue(r.output, r.output.contains("back up the current installation")); // asked, answered "No"
 		assertEquals("new", text(new File(run.app, "ScreepT_new.jar")));
 		assertEquals("dep", text(new File(run.app, "lib/dep.jar")));
 		assertFalse("the old jar is deleted", new File(run.app, "ScreepT_old.jar").exists());
