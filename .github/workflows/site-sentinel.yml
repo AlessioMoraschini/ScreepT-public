@@ -2,6 +2,8 @@
 # It holds no secrets: only the public keys, the same ones embedded in the application (UpdateTrust).
 # It is a tripwire for the obvious ways of swapping a download, not a guarantee.
 # After changing custom-libs/js/downloads_1.js on the site on purpose, update DOWNLOADS_JS_SHA256 below.
+# When a check fails twice in a row, the "alert" job opens one issue in this repository (nothing is sent anywhere else);
+# GitHub then emails the repository owner, at the address set in GitHub > Settings > Notifications.
 name: Site sentinel
 
 on:
@@ -9,6 +11,15 @@ on:
     - cron: '17 * * * *'   # signatures, license, download page
     - cron: '43 4 * * *'   # the same plus the hashes of the downloadable files
   workflow_dispatch:
+    inputs:
+      base:
+        description: 'Test only: check another address (for example https://example.invalid/ScreepT) to see the alert issue open. Empty = the real website.'
+        required: false
+        default: ''
+      retry_wait:
+        description: 'Test only: seconds to wait before the second try (empty = 600)'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -20,6 +31,8 @@ jobs:
     steps:
       - name: Verify the published files
         env:
+          BASE: ${{ github.event_name == 'workflow_dispatch' && inputs.base || '' }}
+          RETRY_WAIT: ${{ github.event_name == 'workflow_dispatch' && inputs.retry_wait || '' }}
           FULL: ${{ (github.event_name == 'workflow_dispatch' || github.event.schedule == '43 4 * * *') && '1' || '0' }}
         run: |
           set -u
@@ -107,3 +120,26 @@ jobs:
           if check_all; then echo "All good on the second try."; exit 0; fi
           echo "::error::The ScreepT website is not serving what the author signed. See the lines above."
           exit 1
+
+  alert:
+    needs: check
+    if: ${{ failure() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open an issue, once
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          TITLE="Site sentinel: the website is not serving what the author signed"
+          # one open issue at a time: while it stays open, later failures add no new issue and no new email
+          if gh issue list --state open --search "in:title \"$TITLE\"" --json title --jq '.[].title' | grep -qxF "$TITLE"; then
+            echo "An issue is already open."; exit 0
+          fi
+          gh issue create --title "$TITLE" --body "The check failed twice in a row, ten minutes apart. The lines that say what did not match are in the log: $RUN_URL
+
+          Do not download ScreepT from the website until this is understood. Close this issue when the website is back to normal."
