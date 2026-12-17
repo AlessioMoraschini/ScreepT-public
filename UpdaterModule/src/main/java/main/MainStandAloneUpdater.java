@@ -19,6 +19,9 @@
 package main;
 
 import updater.signing.UpdateTrust;
+import updater.signing.AppIntegrity;
+import updater.signing.DownloadedUpdate;
+import updater.signing.SecurityPolicy;
 import updater.signing.ReleaseSigner;
 import updater.signing.UploadSigner;
 import various.common.light.i18n.I18n;
@@ -194,9 +197,6 @@ public class MainStandAloneUpdater {
 		final File updatesFolder = new File(args[1]).getAbsoluteFile();
 		final File newJar = new File(args[2]).getAbsoluteFile();
 
-		String manifestPath = updatesFolder.getAbsolutePath() + File.separator + UPDATES_PROPERTIES_FILE;
-		PropertiesManager manifestProps = new PropertiesManager(manifestPath);
-
 		// ScreepTVx.x/application/
 		File generalApplicationFolder = new File("").getAbsoluteFile();
 		// ScreepTVx.x/
@@ -204,7 +204,7 @@ public class MainStandAloneUpdater {
 
 		UpdateProgressPanel updateProgressMonitor = null;
 		try {
-			if(!validateUpdatesFolder(updaterJar, updatesFolder, manifestProps)) {
+			if(!validateUpdatesFolder(updaterJar, updatesFolder, newJar)) {
 				launchJar(MAIN_LAUNCHER_JAR);
 			}
 
@@ -278,7 +278,13 @@ public class MainStandAloneUpdater {
 				String msg = "Copying content of " + updatesFolder + " into " + generalApplicationFolder;
 				updateProgressMonitor.update(70, msg, true);
 				logger.info(msg);
+				java.util.Set<String> previousProgramFiles = AppIntegrity.listed(generalApplicationFolder);
 				FileWorker.copyDirectoryContents(updatesFolder, generalApplicationFolder);
+				try {
+					AppIntegrity.removeLeftovers(generalApplicationFolder, previousProgramFiles);
+				} catch (IOException e) {
+					logger.error("Cannot remove program files of the previous version", e);
+				}
 
 				logger.info("Updating configuration...");
 				updateProgressMonitor.update(85, 100, "Updating configuration...");
@@ -526,28 +532,24 @@ public class MainStandAloneUpdater {
 	/**
 	 * Updates Hashes vaildation
 	 */
-	private static boolean validateUpdatesFolder(File updaterJar, File updatesFolder, PropertiesManager manifestProps) {
-		// .... /UPDATES/updates.zip  ::  (updatesFolder = .... /UPDATES/updates/)
-		File zipUpdates = new File(updatesFolder.getParentFile() + File.separator + "updates.zip");
-		boolean proceed = true;
-		try {
-			proceed = (!ChecksumHasher.checkHashFromProperties(updaterJar, manifestProps, downloadsHashFunc)) ? false : proceed;
-			proceed = (!ChecksumHasher.checkHashFromProperties(zipUpdates, manifestProps, downloadsHashFunc)) ? false : proceed;
-		} catch (Throwable e) {
-			logger.error("Cannot proceed with update procedure, error while validating checksum!", e);
-			proceed = false;
+	private static boolean validateUpdatesFolder(File updaterJar, File updatesFolder, File newJar) {
+		if(!updaterJar.exists() || !updatesFolder.exists()) {
+			return true; // nothing to install: reported by the caller
+		}
+		String version = SecurityPolicy.stricter(MainStandAloneUpdater.class.getPackage().getImplementationVersion(), SecurityPolicy.versionOfJar(newJar.getName()));
+		String problem = DownloadedUpdate.problem(updaterJar, updatesFolder, SecurityPolicy.isOfficial(version));
+		if(problem == null) {
+			return true;
 		}
 
-		if(!proceed) {
-			if(dialogHelper.yesOrNo(I18n.t("updater.it_was_not_possible_to_verify"))) {
-				proceed = true;
-			} else {
-				proceed = false;
-			}
+		logger.error("The downloaded update failed the check: " + problem);
+		if(SecurityPolicy.mayContinueAnyway(version, new File("").getAbsoluteFile())) {
+			boolean proceed = dialogHelper.yesOrNo(I18n.t("updater.it_was_not_possible_to_verify") + " (" + problem + ")");
 			logger.info("User has chosen to continue: " + proceed);
+			return proceed;
 		}
-
-		return proceed;
+		dialogHelper.error(I18n.fmt("sec.update_refused", problem, SecurityPolicy.DOWNLOAD_PAGE), I18n.t("sec.title"));
+		return false;
 	}
 
 	// BACKUP-RESTORE PROPERTIES

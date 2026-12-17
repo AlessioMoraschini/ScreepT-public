@@ -121,12 +121,12 @@ public class PluginManager {
 	/**
 	 * Copies a downloaded plugin from current zipped folder into the correct folder of screept
 	 * (by design plugins zipped folders are supposed to be relative to main /application directory)
-	 * @param askUserIfCannotVerifyChecksum if this is true and hash cannot be verified, then user will be asked what to do.
-	 * 	if this is false installation will be automatically stopped if files are not (or cannot be) validated.
+	 * @throws PluginVerificationException if the hash of the file does not match or cannot be checked: nothing is installed,
+	 * 	and there is no way to go on
 	 * @throws Throwable if a generic error occur
 	 * @throws ProgressBarInterruptedException if user stopped the process
 	 */
-	public PluginDTO installPlugin(PluginDTO plugin, boolean askUserIfUnverifiedChecksum) throws Throwable, ProgressBarInterruptedException {
+	public PluginDTO installPlugin(PluginDTO plugin) throws Throwable, ProgressBarInterruptedException {
 
 		// Input validation
 		if(plugin == null || plugin.localFile == null || !plugin.localFile.exists()) {
@@ -135,17 +135,10 @@ public class PluginManager {
 
 		plugin.setInstallationCompleted(false);
 
-		// Verify checksum asking user what to do in case of problems
-		boolean hashOk = checkPluginHash(plugin);
-		if(!hashOk) {
-			String unverified = "Hash [" + plugin.getCheckSum() + "] not verified for file: " + plugin.localFile;
-			String askMessage = plugin.getName() + " -> File integrity cannot be verified, install anyway?";
-			if(!askUserIfUnverifiedChecksum || !PluginManagerGUI.dialogHelper.yesOrNo(askMessage, I18n.t("msg.file_verification_failed"))) {
-				String message = "Plugin installation stopped. " + unverified;
-				logger.warn(message);
-				throw new ProgressBarInterruptedException(message);
-			}
-			logger.warn("Installing anyway as chosen by the user. " + unverified);
+		if(!checkPluginHash(plugin)) {
+			logger.warn("Plugin installation stopped. Hash [" + plugin.getCheckSum() + "] not verified for file: " + plugin.localFile);
+			FileUtils.deleteQuietly(plugin.localFile);
+			throw new PluginVerificationException(displayName(plugin));
 		}
 
 		// Clear destination plugin folder if extraction dir is already present

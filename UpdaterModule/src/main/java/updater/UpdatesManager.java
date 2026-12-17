@@ -116,9 +116,10 @@ public class UpdatesManager {
 			File downloadedManifest = DownloadUtils.downloadFile(silent, manifestRemoteUrl, localTempManifestPath, updateManagerProgbar);
 			logger.info("Manifest Downloaded!! Size of " + manifestRemoteUrl + " is: " + ConversionUtils.coolFileSize(downloadedManifest.length()));
 			
-			PropertiesManager propsManager = new PropertiesManager(downloadedManifest);
+			// even "there is a new version" is believed only if the author signed it
+			verifiedManifest = UpdateTrust.readVerified(downloadedManifest, manifestRemoteUrl);
 			
-			String version = propsManager.getProperty(WEB_UPDATER_VERSION_PROP);
+			String version = verifiedManifest.getProperty(WEB_UPDATER_VERSION_PROP);
 			logger.info("Version: " + version);
 			
 			newVersionAvailable = (DownloadUtils.compareNewVersion(version, currentVersion)) ? version : null;
@@ -250,6 +251,11 @@ public class UpdatesManager {
 			logger.info("Unzipped updates: " + unzippedUpdates);
 			lastUpdatesDownloaded[1] = unzippedUpdates;
 			
+			// what the updater checks again before installing. Under its own name: later checks for updates overwrite the temporary manifest
+			for (String suffix : new String[] { "", UpdateTrust.SIGNATURE_SUFFIX }) {
+				Files.copy(new File(localTempManifestPath + suffix).toPath(), new File(UPDATES_DIR + "manifest.properties" + suffix).toPath(), StandardCopyOption.REPLACE_EXISTING);
+			}
+			
 		} catch (Exception e) {
 			logger.error("An error occurred!", e);
 			
@@ -270,6 +276,20 @@ public class UpdatesManager {
 		
 		// Return the reference of updater application jar file
 		return lastUpdatesDownloaded;
+	}
+	
+	/** Manifest of the last check for updates, verified */
+	private volatile Properties verifiedManifest;
+
+	/**
+	 * The license shown before an update comes from the server: it may be displayed only if it is the one listed in the
+	 * signed manifest. A file that is not is deleted.
+	 *
+	 * @throws UpdateSignatureException if it is not, or no manifest was verified
+	 */
+	public void requireSignedLicense(File license) throws Exception {
+		Properties manifest = verifiedManifest;
+		requireSignedHash(license, manifest == null ? new Properties() : manifest, "License_ScreepT.html");
 	}
 	
 	private static void requireSignedHash(File file, Properties signedManifest, String name) throws Exception {

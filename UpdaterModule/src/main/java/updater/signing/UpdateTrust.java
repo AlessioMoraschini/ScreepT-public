@@ -123,6 +123,7 @@ public final class UpdateTrust {
 		if (!isSignedBy(content, signature, trusted)) {
 			throw new UpdateSignatureException(refusal("the signature of " + manifestUrl + " is not valid"));
 		}
+		Files.write(signatureFile.toPath(), signature); // kept: the updater checks it again before installing
 		Properties props = new Properties();
 		props.load(new ByteArrayInputStream(content));
 		return props;

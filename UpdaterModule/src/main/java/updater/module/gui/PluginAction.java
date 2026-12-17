@@ -150,10 +150,13 @@ final class PluginAction implements Runnable {
 	private void install(PluginManager manager, PluginDTO plugin) {
 		try {
 			PluginDTO downloaded = manager.downloadPlugin(plugin);
-			manager.installPlugin(downloaded, true);
+			manager.installPlugin(downloaded);
 			String message = I18n.t("msg.plugin_installed_restart");
 			logger.info(message);
 			PluginManagerGUI.dialogHelper.info(message, I18n.t("msg.plugin_installed"));
+		} catch (updater.module.plugins.PluginVerificationException e) {
+			logger.warn(e.getMessage());
+			PluginManagerGUI.dialogHelper.error(e.getMessage(), I18n.t("msg.file_verification_failed"));
 		} catch (ProgressBarInterruptedException e) {
 			String message = I18n.t("msg.installation_interrupted");
 			logger.info(message);

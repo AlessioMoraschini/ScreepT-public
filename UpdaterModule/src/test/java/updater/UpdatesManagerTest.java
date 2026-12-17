@@ -276,6 +276,57 @@ public class UpdatesManagerTest {
 	}
 
 	@Test
+	public void aNewVersionAnnouncedWithoutASignatureIsNotBelieved() throws Exception {
+		publish("0.9.95");
+		files.remove("/Updates/manifest.properties.sig");
+		try {
+			manager("0.9.91").lookForUpdates(true);
+			fail();
+		} catch (updater.signing.UpdateSignatureException expected) {
+			// no "update available" on the word of the server alone
+		}
+	}
+
+	@Test
+	public void onlyTheLicenseListedInTheSignedManifestMayBeShown() throws Exception {
+		publish("0.9.95");
+		byte[] license = "the real terms".getBytes(StandardCharsets.UTF_8);
+		byte[] manifest = (new String(files.get("/Updates/manifest.properties"), StandardCharsets.UTF_8) + "License_ScreepT.html=" + sha512(license) + "\n").getBytes(StandardCharsets.UTF_8);
+		files.put("/Updates/manifest.properties", manifest);
+		files.put("/Updates/manifest.properties.sig", keys.sign(manifest));
+		UpdatesManager m = manager("0.9.91");
+		File shown = tmp.newFile("license.html");
+		Files.write(shown.toPath(), license);
+		try {
+			m.requireSignedLicense(shown);
+			fail("nothing was verified yet");
+		} catch (updater.signing.UpdateSignatureException expected) {
+			// no manifest yet
+		}
+		m.lookForUpdates(true);
+		Files.write(shown.toPath(), license);
+		m.requireSignedLicense(shown);
+		Files.write(shown.toPath(), "download the new ScreepT from evil.example".getBytes(StandardCharsets.UTF_8));
+		try {
+			m.requireSignedLicense(shown);
+			fail("a page written by whoever controls the site");
+		} catch (updater.signing.UpdateSignatureException expected) {
+			assertFalse(shown.exists());
+		}
+	}
+
+	@Test
+	public void theManifestForTheUpdaterSurvivesALaterCheck() throws Exception {
+		org.junit.Assume.assumeFalse("needs a display server", java.awt.GraphicsEnvironment.isHeadless());
+		publish("0.9.95");
+		UpdatesManager m = manager("0.9.91");
+		File[] got = m.downloadAndExtractUpdates();
+		publish("0.9.96");
+		assertEquals("0.9.96", m.lookForUpdates(true));
+		assertNull(updater.signing.DownloadedUpdate.problem(got[0], got[1], true));
+	}
+
+	@Test
 	public void unreachableUpdatesAreReportedAsSuchNotAsNoNews() throws Exception {
 		UpdatesManager m = manager("0.9.91");
 		assertFalse(m.udpdatesReachable());

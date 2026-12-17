@@ -194,34 +194,29 @@ public class PluginManagerScenario {
 		alpha.setLocalFile(alphaLocal);
 		alpha.setCheckSum("00");
 		check(!pm.checkPluginHash(alpha), "a wrong hash is detected");
-		boolean refused = false;
-		try {
-			pm.installPlugin(alpha, false);
-		} catch (Throwable t) {
-			refused = true;
+		// no question is asked: a wrong or missing hash stops the installation, and the file is thrown away
+		byte[] alphaBytes = Files.readAllBytes(alphaLocal.toPath());
+		for (String badHash : new String[] { "00", "", null }) {
+			Files.write(alphaLocal.toPath(), alphaBytes);
+			alpha.setCheckSum(badHash);
+			boolean refused = false;
+			try {
+				pm.installPlugin(alpha);
+			} catch (updater.module.plugins.PluginVerificationException e) {
+				refused = true;
+			}
+			check(refused && !new File("EXTERNAL_PLUGINS/alpha.txt").exists(), "nothing installed with hash " + badHash);
+			check(!alpha.isInstallationCompleted() && !pm.isInstalled(alpha), "not marked as installed with hash " + badHash);
+			check(!alphaLocal.exists(), "the refused file is deleted");
 		}
-		check(refused && !new File("EXTERNAL_PLUGINS/alpha.txt").exists(), "nothing installed when the hash does not match");
-		check(pm.installPlugin(null, false) == null, "null plugin");
-
-		// asked to "install anyway": No stops, Yes installs
-		DialogAutoAnswer.configure("File integrity cannot be verified=No", null);
-		DialogAutoAnswer.start();
-		refused = false;
-		try {
-			pm.installPlugin(alpha, true);
-		} catch (Throwable t) {
-			refused = true;
-		}
-		check(refused && !new File("EXTERNAL_PLUGINS/alpha.txt").exists(), "nothing installed when the user answers No");
-		DialogAutoAnswer.configure("File integrity cannot be verified=Yes", null);
-		pm.installPlugin(alpha, true);
-		check(new File("EXTERNAL_PLUGINS/alpha.txt").isFile(), "installed when the user answers Yes");
+		check(pm.installPlugin(null) == null, "null plugin");
+		Files.write(alphaLocal.toPath(), alphaBytes);
 
 		alpha.setCheckSum(alphaHash);
 		check(pm.checkPluginHash(alpha) && !pm.checkPluginHash(null), "the right hash is accepted");
 
 		// --- installation
-		pm.installPlugin(alpha, false);
+		pm.installPlugin(alpha);
 		check(alpha.isInstallationCompleted() && pm.isInstalled(alpha), "alpha installed");
 		check(new File("EXTERNAL_PLUGINS/alpha.txt").isFile() && new File("shared/common.txt").isFile(), "files copied into the application folder");
 		check(PluginManager.getInstalledPluginsList().contains("Alpha.zip"), "alpha in the installed list");
@@ -230,7 +225,7 @@ public class PluginManagerScenario {
 
 		beta.setLocalFile(betaLocal);
 		beta.setCheckSum(betaHash);
-		pm.installPlugin(beta, false);
+		pm.installPlugin(beta);
 		check(pm.getAllInstalledFiles().size() == 2, "two plugins installed");
 		List<File> others = pm.getAllInstalledFilesExceptPlugin(alpha);
 		check(others.size() == 2, "files of the others " + others);
@@ -267,7 +262,7 @@ public class PluginManagerScenario {
 
 		// --- install the new alpha again, then remove everything
 		alpha.setLocalFile(alphaLocal);
-		pm.installPlugin(alpha, false);
+		pm.installPlugin(alpha);
 		check(pm.isInstalled(alpha), "alpha installed again");
 		check(pm.removePlugin(alpha, false) && !new File("EXTERNAL_PLUGINS/alpha.txt").exists(), "alpha removed");
 		check(pm.removePlugin(beta, false) && !new File("shared/common.txt").exists(), "the last user of the shared file removes it");
@@ -298,7 +293,7 @@ public class PluginManagerScenario {
 		check(a2.getLocalFile().length() == alphaZip.length && pm.checkPluginHash(a2), "downloaded bytes match the manifest hash");
 		check(pm.retrieveFromCache("Alpha.zip") == a2 && pm.getValidFromCache("Alpha.zip") == a2, "downloaded plugin is cached and valid");
 		check(pm.downloadPlugins(new ArrayList<PluginDTO>(Arrays.asList(a2, b2))).size() == 2, "download of a list");
-		pm.installPlugin(a2, false);
+		pm.installPlugin(a2);
 		check(pm.isInstalled(a2) && new File("EXTERNAL_PLUGINS/alpha.txt").isFile(), "downloaded plugin installs");
 		check(pm.removePlugin(a2, true) && pm.getPendingPluginUpdates().contains("Alpha.zip"), "removal for an update is marked pending");
 		pm.removeAllFromPendingPluginUpdate();

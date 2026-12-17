@@ -101,6 +101,7 @@
 									<Built-By>${developer.name}</Built-By>
 									<Build-number>${buildNumber}</Build-number>
 									<Build-git-hash>${git.commit.id}</Build-git-hash>
+									<Implementation-Version>${screept.version}</Implementation-Version>
 								</manifestEntries>
 							</archive>
 							<descriptorRefs>
@@ -135,6 +136,7 @@
 									<Built-By>${developer.name}</Built-By>
 									<Build-number>${buildNumber}</Build-number>
 									<Build-git-hash>${git.commit.id}</Build-git-hash>
+									<Implementation-Version>${screept.version}</Implementation-Version>
 								</manifestEntries>
 							</archive>
 							<descriptorRefs>

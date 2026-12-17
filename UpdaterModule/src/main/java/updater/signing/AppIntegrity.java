@@ -29,9 +29,11 @@ import java.security.NoSuchAlgorithmException;
 import java.security.PrivateKey;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 /**
@@ -184,6 +186,44 @@ public final class AppIntegrity {
 		Collections.sort(report.added);
 		report.unchecked.addAll(unchecked);
 		return report;
+	}
+
+	/** Program files named by the list in {@code appDir}, whatever its signature: to be read before an update replaces it */
+	public static Set<String> listed(File appDir) {
+		Set<String> out = new HashSet<String>();
+		File list = new File(appDir, FILE_NAME);
+		if (!list.isFile()) {
+			return out;
+		}
+		try {
+			for (String line : new String(Files.readAllBytes(list.toPath()), StandardCharsets.UTF_8).split("\n")) {
+				if (line.indexOf("  ") == 64) {
+					out.add(line.substring(66));
+				}
+			}
+		} catch (IOException e) {
+			out.clear();
+		}
+		return out;
+	}
+
+	/**
+	 * To be called after an update was copied in: deletes the program files of the previous version that the new one no
+	 * longer has, which would otherwise look like files added by somebody. Does nothing unless the new list is signed.
+	 *
+	 * @param previous what {@link #listed} returned before the copy
+	 */
+	public static void removeLeftovers(File appDir, Set<String> previous) throws IOException {
+		Status status = verify(appDir).status;
+		if (status != Status.AUTHENTIC && status != Status.ALTERED) {
+			return;
+		}
+		Set<String> current = listed(appDir);
+		for (Map.Entry<String, File> entry : covered(appDir).entrySet()) {
+			if (previous.contains(entry.getKey()) && !current.contains(entry.getKey())) {
+				entry.getValue().delete();
+			}
+		}
 	}
 
 	/** Plugins unpack libraries into lib. Its batch and js folders belong to the application alone */

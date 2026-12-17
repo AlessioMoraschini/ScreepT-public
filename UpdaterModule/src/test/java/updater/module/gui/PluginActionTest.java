@@ -99,6 +99,7 @@ public class PluginActionTest {
 		final List<String> calls = new ArrayList<String>();
 		boolean removeResult = true;
 		Throwable downloadFails = null;
+		Throwable installFails = null;
 		PluginDTO known;
 
 		RecordingManager(PluginDTO known) {
@@ -125,8 +126,10 @@ public class PluginActionTest {
 		}
 
 		@Override
-		public PluginDTO installPlugin(PluginDTO plugin, boolean askUser) throws Throwable {
+		public PluginDTO installPlugin(PluginDTO plugin) throws Throwable {
 			calls.add("install:" + plugin.getName());
+			if (installFails != null)
+				throw installFails;
 			return plugin;
 		}
 	}
@@ -240,6 +243,18 @@ public class PluginActionTest {
 		assertFalse(gui.installing);
 		assertTrue(button.isEnabled());
 		assertEquals("no graphics reset when something was done", 0, resetClicks.get());
+	}
+
+	@Test
+	public void aFileThatFailsVerificationIsReportedAndNothingElseIsAsked() {
+		PluginDTO plugin = notInstalled();
+		RecordingManager tampered = new RecordingManager(plugin);
+		tampered.installFails = new updater.module.plugins.PluginVerificationException("PLUG");
+
+		new PluginAction(new FakeGui(tampered, plugin), button, "PLUG.zip").run();
+
+		assertEquals("[error:" + I18n.fmt("plug.hash_mismatch", "PLUG") + "]", dialogs.shown.toString());
+		assertEquals("only the usual \"install it?\"", 1, dialogs.questions.size());
 	}
 
 	@Test

@@ -1,0 +1,109 @@
+# Checks from outside that what the ScreepT website serves is still what the author signed.
+# It holds no secrets: only the public keys, the same ones embedded in the application (UpdateTrust).
+# It is a tripwire for the obvious ways of swapping a download, not a guarantee.
+# After changing custom-libs/js/downloads_1.js on the site on purpose, update DOWNLOADS_JS_SHA256 below.
+name: Site sentinel
+
+on:
+  schedule:
+    - cron: '17 * * * *'   # signatures, license, download page
+    - cron: '43 4 * * *'   # the same plus the hashes of the downloadable files
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Verify the published files
+        env:
+          FULL: ${{ (github.event_name == 'workflow_dispatch' || github.event.schedule == '43 4 * * *') && '1' || '0' }}
+        run: |
+          set -u
+          BASE="${BASE:-https://www.am-design-development.com/ScreepT}"
+          RETRY_WAIT="${RETRY_WAIT:-600}"
+          ALLOWED_HOSTS="${ALLOWED_HOSTS:-am-design-development.com www.am-design-development.com ajax.googleapis.com www.googletagmanager.com}"
+          KEYS="MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEeoNVrnBZXoKfQPiQxcVq8OKC5Sjz59yZN+4xiqzK6dVmxbepZ4UVQh22f5reE1wVHPDXiD5ew88IvnIMWQU0Sg==
+          MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEyZl5qTEd2NP4k8ZZ6ApuSfiXfBq6HG+wsHdXUMlIuk6XWzhv1nsXyH3VwyQ9QPu2NDQWDxKKJ2UpfuCucg58Pw=="
+          DOWNLOADS_JS_SHA256="f8cb31f7ad59c0e4f6be20cdb0ad8a14ed78d254aa777fac51fe01012ba8fd9a"
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+
+          fetch() { curl -fsSL --retry 3 --retry-delay 10 --max-time 900 -o "$2" "$BASE/$1"; }
+
+          signed() {
+            local out="$work/$1.manifest"
+            fetch "$1/manifest.properties" "$out" || { echo "cannot download $1/manifest.properties"; return 1; }
+            fetch "$1/manifest.properties.sig" "$out.sig" || { echo "cannot download $1/manifest.properties.sig"; return 1; }
+            tr -d '\r\n ' < "$out.sig" | openssl base64 -d -A > "$out.der"
+            local key
+            for key in $KEYS; do
+              printf -- '-----BEGIN PUBLIC KEY-----\n%s\n-----END PUBLIC KEY-----\n' "$(printf %s "$key" | fold -w 64)" > "$work/key.pem"
+              openssl dgst -sha256 -verify "$work/key.pem" -signature "$out.der" "$out" > /dev/null 2>&1 && return 0
+            done
+            echo "$1/manifest.properties is NOT signed by the author"
+            return 1
+          }
+
+          listed() {
+            local want got
+            want=$(tr -d '\r' < "$work/$1.manifest" | awk -F= -v n="$2" '$1 == n { v = $2 } END { print tolower(v) }')
+            [ -n "$want" ] || { echo "$1/manifest.properties has no hash for $2"; return 1; }
+            fetch "$1/$2" "$work/file" || { echo "cannot download $1/$2"; return 1; }
+            got=$(sha512sum "$work/file" | cut -d' ' -f1)
+            [ "$got" = "$want" ] || { echo "$1/$2 is NOT the signed file"; return 1; }
+          }
+
+          download_page() {
+            fetch "Release/ScreepT_Download.html" "$work/page" || { echo "cannot download the download page"; return 1; }
+            local host bad=0
+            for host in $(grep -oiE "(https?:|[\"'=])//[a-z0-9-]+(\.[a-z0-9-]+)+" "$work/page" | sed -E 's#.*//##' | tr 'A-Z' 'a-z' | sort -u); do
+              case " $ALLOWED_HOSTS " in
+                *" $host "*) ;;
+                *) echo "the download page points to an unexpected host: $host"; bad=1 ;;
+              esac
+            done
+            return $bad
+          }
+
+          # the page offers whatever zip is in the folder listing, using this script
+          offered() {
+            local bad=0 name oldest
+            fetch "../custom-libs/js/downloads_1.js" "$work/js" || { echo "cannot download downloads_1.js"; return 1; }
+            [ "$(sha256sum "$work/js" | cut -d' ' -f1)" = "$DOWNLOADS_JS_SHA256" ] || { echo "downloads_1.js, which builds the download links, has CHANGED"; bad=1; }
+            fetch "Release/" "$work/listing" || { echo "cannot read the Release folder"; return 1; }
+            oldest=$(grep -oE '^ScreepT_V[0-9.]+\.zip' "$work/Release.manifest" | sort -V | head -1)
+            for name in $(grep -oiE "href=[\"'][^\"']*\.zip[^\"']*" "$work/listing" | sed -E "s/^href=.//; s#.*/##" | sort -u); do
+              # releases older than the signed list are still in the folder, hidden by the page
+              [ "$name" != "$oldest" ] && [ "$(printf '%s\n%s\n' "$name" "$oldest" | sort -V | head -1)" = "$name" ] && continue
+              grep -qF "$name=" "$work/Release.manifest" || { echo "a zip is offered for download that is NOT in the signed manifest: $name"; bad=1; }
+            done
+            return $bad
+          }
+
+          check_all() {
+            local bad=0 d latest
+            for d in Updates Plugins Release; do signed "$d" || bad=1; done
+            [ $bad = 0 ] || return 1
+            listed Updates License_ScreepT.html || bad=1
+            download_page || bad=1
+            offered || bad=1
+            if [ "${FULL:-0}" = 1 ]; then
+              listed Updates updater.jar || bad=1
+              listed Updates updates.zip || bad=1
+              latest=$(grep -oE '^ScreepT_V[0-9.]+\.zip' "$work/Release.manifest" | sort -V | tail -1)
+              listed Release "$latest" || bad=1
+            fi
+            return $bad
+          }
+
+          if check_all; then echo "All good."; exit 0; fi
+          # a release being uploaded right now looks like tampering for a few minutes
+          echo "Checking again in ${RETRY_WAIT}s..."
+          sleep "$RETRY_WAIT"
+          if check_all; then echo "All good on the second try."; exit 0; fi
+          echo "::error::The ScreepT website is not serving what the author signed. See the lines above."
+          exit 1

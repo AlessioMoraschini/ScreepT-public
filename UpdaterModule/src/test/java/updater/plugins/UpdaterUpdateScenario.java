@@ -71,14 +71,33 @@ public class UpdaterUpdateScenario {
 		write("keep_me.txt", "personal file");
 		write("updater.jar", "updater");
 		if (!"missing".equals(mode)) {
-			write("UPDATES/updates.zip", "zipped updates");
-			// the manifest carries the hashes of updater.jar and updates.zip: the first one wrong on purpose in "badhash"
-			String jarHash = "badhash".equals(mode) ? "00" : PluginManagerScenario.sha512(new File("updater.jar"));
-			write("UPDATES/updates/manifest.properties", "updater.jar=" + jarHash + "\nupdates.zip=" + PluginManagerScenario.sha512(new File("UPDATES/updates.zip")) + "\n");
-			write("UPDATES/updates/ScreepT_new.jar", "new");
-			write("UPDATES/updates/resourcesFilePathsMappings.properties", PropertiesDTO.DEF_PROXY_CONFIG_KEY + "=\nOTHER=new\n");
-			write("UPDATES/updates/lib/dep.jar", "dep");
-			write("UPDATES/updates/ROOT_DIR_APP_FILES/license.txt", "license");
+			java.util.Map<String, String> files = new java.util.LinkedHashMap<String, String>();
+			files.put("ScreepT_new.jar", "new");
+			files.put("resourcesFilePathsMappings.properties", PropertiesDTO.DEF_PROXY_CONFIG_KEY + "=\nOTHER=new\n");
+			files.put("lib/dep.jar", "dep");
+			files.put("ROOT_DIR_APP_FILES/license.txt", "license");
+			new File("UPDATES").mkdirs();
+			try (java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(Files.newOutputStream(new File("UPDATES/updates.zip").toPath()))) {
+				for (java.util.Map.Entry<String, String> e : files.entrySet()) {
+					zip.putNextEntry(new java.util.zip.ZipEntry(e.getKey()));
+					zip.write(e.getValue().getBytes(StandardCharsets.UTF_8));
+					zip.closeEntry();
+					write("UPDATES/updates/" + e.getKey(), e.getValue());
+				}
+			}
+			// as the application leaves them: manifest and its signature next to the zip, above the extracted folder
+			String manifest = "updater.jar=" + PluginManagerScenario.sha512(new File("updater.jar")) + "\nupdates.zip=" + PluginManagerScenario.sha512(new File("UPDATES/updates.zip")) + "\n";
+			write("UPDATES/manifest.properties", manifest);
+			updater.signing.TestKeys keys = new updater.signing.TestKeys("work");
+			updater.signing.UpdateTrust.useKeysForTests(java.util.Collections.singletonList(keys.publicKey));
+			if (!"unsigned".equals(mode))
+				Files.write(new File("UPDATES/manifest.properties.sig").toPath(), keys.sign(manifest.getBytes(StandardCharsets.UTF_8)));
+			if ("badhash".equals(mode))
+				write("UPDATES/updates.zip", "not the signed zip");
+			if ("edited".equals(mode))
+				write("UPDATES/updates/lib/dep.jar", "changed while waiting on disk");
+			if ("added".equals(mode))
+				write("UPDATES/updates/lib/evil.jar", "slipped in");
 		}
 		try {
 			MainStandAloneUpdater.main(new String[] { "updater.jar", "UPDATES/updates", "ScreepT_new.jar" });

@@ -27,6 +27,7 @@ public final class GuideAnchors {
 	public static final String HOME = "funcHomeAssistant";
 	public static final String EDITOR = "funcEditorToolbar";
 	public static final String CRYPTER = "funcScreeptSubMenu";
+	public static final String CREEPT_RESEARCH = "funcCreeptResearch";
 	public static final String LOG_SEARCH = "funcLogSearch";
 	public static final String FILE_SEARCH = "funcFileSearch";
 	public static final String SHELL = "funcShellInteractive";

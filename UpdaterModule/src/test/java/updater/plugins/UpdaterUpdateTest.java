@@ -71,6 +71,9 @@ public class UpdaterUpdateTest {
 		runs.put("ok", new Run("ok", "ok"));
 		runs.put("badhash", new Run("badhash", "badhash"));
 		runs.put("missing", new Run("missing", "missing"));
+		runs.put("unsigned", new Run("unsigned", "unsigned"));
+		runs.put("edited", new Run("edited", "edited"));
+		runs.put("added", new Run("added", "added"));
 		runs.put("destRefused", new Run("destRefused", "ok", "back up the current=Yes;not valid=No", "cancel"));
 		runs.put("askAgain", new Run("askAgain", "ok", "back up the current=Cancel;exit the update=No;back up the current=No"));
 		runs.put("cancelConfirmed", new Run("cancelConfirmed", "ok", "back up the current=Cancel;exit the update=Yes"));
@@ -133,6 +136,30 @@ public class UpdaterUpdateTest {
 		assertTrue("nothing is touched", new File(run.app, "ScreepT_old.jar").exists());
 		assertFalse(new File(run.app, "ScreepT_new.jar").exists());
 		assertFalse(new File(run.app, "lib/dep.jar").exists());
+	}
+
+	private static void assertNotInstalled(String name, String reason) {
+		ChildJvm r = ended(name, 0);
+		Run run = runs.get(name);
+		assertTrue(r.output, r.output.contains(reason));
+		assertTrue("nothing is touched", new File(run.app, "ScreepT_old.jar").exists());
+		assertFalse(new File(run.app, "ScreepT_new.jar").exists());
+		assertFalse(new File(run.app, "lib/dep.jar").exists());
+	}
+
+	@Test
+	public void refusedWhenTheManifestIsNotSigned() {
+		assertNotInstalled("unsigned", "the signature of the manifest is missing");
+	}
+
+	@Test
+	public void refusedWhenAnExtractedFileWasChangedAfterTheDownload() {
+		assertNotInstalled("edited", "lib/dep.jar was changed after the download");
+	}
+
+	@Test
+	public void refusedWhenAFileWasAddedToTheExtractedUpdate() {
+		assertNotInstalled("added", "lib/evil.jar was added after the download");
 	}
 
 	@Test
