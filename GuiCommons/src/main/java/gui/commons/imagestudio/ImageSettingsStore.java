@@ -84,6 +84,7 @@ public final class ImageSettingsStore {
 		p.setProperty("grain", String.valueOf(s.grain));
 		p.setProperty("psyMode", s.psyMode.name());
 		p.setProperty("psyAmount", String.valueOf(s.psyAmount));
+		p.setProperty("psyDistortion", String.valueOf(s.psyDistortion));
 		p.setProperty("psySegments", String.valueOf(s.psySegments));
 		p.setProperty("psyTwist", String.valueOf(s.psyTwist));
 		p.setProperty("psyCurve", String.valueOf(s.psyCurve));
@@ -169,6 +170,7 @@ public final class ImageSettingsStore {
 		s.grain = number(p, "grain", s.grain, 0, 100);
 		s.psyMode = enumValue(p, "psyMode", s.psyMode, ImageSettings.PsyMode.class);
 		s.psyAmount = number(p, "psyAmount", s.psyAmount, 0, 100);
+		s.psyDistortion = number(p, "psyDistortion", s.psyDistortion, 0, 100);
 		s.psySegments = number(p, "psySegments", s.psySegments, 2, 24);
 		s.psyTwist = number(p, "psyTwist", s.psyTwist, -100, 100);
 		s.psyCurve = number(p, "psyCurve", s.psyCurve, -100, 100);

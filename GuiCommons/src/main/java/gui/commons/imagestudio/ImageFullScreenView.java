@@ -83,14 +83,20 @@ public final class ImageFullScreenView extends JDialog {
 	private final java.awt.event.AWTEventListener mouseWatcher;
 
 	/** Shows the image full screen, on the screen of the owner window; returns when it is shown (the view is not modal) */
-	public static void show(Window owner, BufferedImage image) {
+	public static ImageFullScreenView show(Window owner, BufferedImage image) {
 		if (image == null) {
-			return;
+			return null;
 		}
 		ImageFullScreenView view = new ImageFullScreenView(owner, image);
 		view.setVisible(true);
 		view.toFront();
 		view.requestFocus();
+		return view;
+	}
+
+	/** A frame of a running animation, drawn over the still picture; null goes back to the still picture */
+	public void showFrame(BufferedImage frame) {
+		canvas.setDraft(frame == null ? null : rotated(frame, quarterTurns));
 	}
 
 	private ImageFullScreenView(Window owner, BufferedImage image) {

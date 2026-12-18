@@ -47,7 +47,7 @@ public class HistogramView extends JComponent {
 		if (img != null) {
 			int w = img.getWidth();
 			int h = img.getHeight();
-			int step = Math.max(1, (int) Math.sqrt((w * (double) h) / 1_000_000d));
+			int step = Math.max(1, (int) Math.sqrt((w * (double) h) / 250_000d));
 			for (int y = 0; y < h; y += step) {
 				for (int x = 0; x < w; x += step) {
 					int p = img.getRGB(x, y);

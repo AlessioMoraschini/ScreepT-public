@@ -229,7 +229,7 @@ public class AnimationTest {
 	}
 
 	@Test
-	public void exportIsOnOnlyWhileSomethingIsAnimated() throws Exception {
+	public void switchesFollowWhatIsSetInTheSections() throws Exception {
 		File file = tmp.newFile("d.png");
 		ImageIO.write(picture(60, 40), "png", file);
 		SwingUtilities.invokeAndWait(() -> panel = new ImageStudioPanel(file));
@@ -239,10 +239,8 @@ public class AnimationTest {
 		SwingUtilities.invokeAndWait(() -> {
 			try {
 				ImageSettingsPanel side = (ImageSettingsPanel) get("settingsPanel");
-				AbstractButton export = buttons(panel, "exportAnimation").get(0);
 				AbstractButton effects = buttons(panel, "animate.EFFECTS").get(0);
 				AbstractButton adjust = buttons(panel, "animate.ADJUSTMENTS").get(0);
-				assertFalse(export.isEnabled());
 				assertFalse(effects.isEnabled());
 				side.getSettings().vignette = 30;
 				side.getSettings().brightness = 20;
@@ -252,13 +250,12 @@ public class AnimationTest {
 				adjust.doClick();
 				// both stay on, though only one section can be open
 				assertEquals(EnumSet.of(Animation.EFFECTS, Animation.ADJUSTMENTS), side.activeAnimations());
-				assertTrue(export.isEnabled());
 				// an emptied section stops moving
 				side.getSettings().resetEffects();
 				side.syncFromSettings();
 				assertEquals(EnumSet.of(Animation.ADJUSTMENTS), side.activeAnimations());
 				adjust.doClick();
-				assertFalse(export.isEnabled());
+				assertTrue(side.activeAnimations().isEmpty());
 			} catch (Exception e) {
 				throw new AssertionError(e);
 			} finally {

@@ -83,18 +83,32 @@ class AnimationExportDialog extends JDialog {
 	private AtomicBoolean estimating = new AtomicBoolean();
 	private AtomicBoolean exporting;
 
-	AnimationExportDialog(Window owner, BufferedImage source, ImageSettings settings, Set<Animation> active, File file) {
+	private final Map<Animation, AnimationStyle> styles;
+
+	/**
+	 * @param available the sections that can move in the mode of the studio
+	 * @param styles    shape and speed of each section
+	 */
+	AnimationExportDialog(Window owner, BufferedImage source, ImageSettings settings, Set<Animation> available,
+			Map<Animation, AnimationStyle> styles, File file) {
 		super(owner, I18n.t("anim.export"), ModalityType.APPLICATION_MODAL);
 		setName("AnimationExportDialog");
 		this.source = source;
 		this.settings = settings;
 		this.file = file;
+		this.styles = styles;
 		estimateTimer.setRepeats(false);
 
 		JPanel content = new JPanel(new MigLayout("insets 12, wrap 2, gapy 6, hidemode 3", "[][240:280:, grow, fill]", ""));
 		content.add(new JLabel(I18n.t("anim.include")), "span 2");
-		for (Animation animation : active) {
-			JCheckBox box = new JCheckBox(animation.title, true);
+		// the sections with something set start ticked; an empty one has nothing to show, so it stays off
+		for (Animation animation : available) {
+			boolean configured = animation.isConfigured(settings);
+			JCheckBox box = new JCheckBox(animation.title, configured);
+			box.setEnabled(configured);
+			if (!configured) {
+				box.setToolTipText(I18n.t("anim.nothing_set"));
+			}
 			box.addActionListener(e -> changed());
 			boxes.put(animation, box);
 			content.add(box, "span 2, gapleft 8");
@@ -200,8 +214,10 @@ class AnimationExportDialog extends JDialog {
 	private Frames frames() {
 		int rate = (Integer) fps.getValue();
 		int length = (Integer) seconds.getValue();
-		return new Frames(source, settings.copy(), selected(), (Integer) side.getSelectedItem(), rate, rate * length,
-				Math.max(1, (int) Math.round(length * 1000.0 / AnimationRenderer.CYCLE_MS)));
+		Set<Animation> chosen = selected();
+		long loop = (long) AnimationRenderer.CYCLE_MS * AnimationStyle.period(chosen, styles);
+		return new Frames(source, settings.copy(), chosen, (Integer) side.getSelectedItem(), rate, rate * length,
+				Math.max(1, (int) Math.round(length * 1000.0 / loop)), styles);
 	}
 
 	static final class Frames {
@@ -212,9 +228,16 @@ class AnimationExportDialog extends JDialog {
 		final int rate;
 		final int count;
 		private final int cycles;
+		private final Map<Animation, AnimationStyle> styles;
 		private AnimationRenderer renderer;
 
 		Frames(BufferedImage source, ImageSettings snapshot, Set<Animation> animations, int maxSide, int rate, int count, int cycles) {
+			this(source, snapshot, animations, maxSide, rate, count, cycles, null);
+		}
+
+		Frames(BufferedImage source, ImageSettings snapshot, Set<Animation> animations, int maxSide, int rate, int count, int cycles,
+				Map<Animation, AnimationStyle> styles) {
+			this.styles = styles;
 			this.source = source;
 			this.snapshot = snapshot;
 			this.animations = animations;
@@ -227,7 +250,7 @@ class AnimationExportDialog extends JDialog {
 		/** Built on the worker thread: the first use scales the picture */
 		synchronized AnimationRenderer renderer() {
 			if (renderer == null) {
-				renderer = new AnimationRenderer(source, snapshot, animations, maxSide, snapshot.background);
+				renderer = new AnimationRenderer(source, snapshot, animations, maxSide, snapshot.background, styles);
 			}
 			return renderer;
 		}

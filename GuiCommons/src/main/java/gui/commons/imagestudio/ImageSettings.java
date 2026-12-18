@@ -145,8 +145,10 @@ public class ImageSettings {
 
 	// psychedelia, after the filters
 	public PsyMode psyMode = PsyMode.NONE;
-	/** 0..100: how much of the warp shows */
+	/** 0..100: opacity, how much of the result shows over the picture */
 	public int psyAmount = 100;
+	/** 0..100: how much of every distortion (shape, curvature, twist, waves, zoom, RGB split) is left, from its maximum */
+	public int psyDistortion = 100;
 	/** 2..24 mirrored slices, repetitions or bubbles */
 	public int psySegments = 6;
 	/** -100..100: spiral, growing with the distance from the centre */
@@ -289,6 +291,7 @@ public class ImageSettings {
 		ImageSettings none = new ImageSettings();
 		psyMode = none.psyMode;
 		psyAmount = none.psyAmount;
+		psyDistortion = none.psyDistortion;
 		psySegments = none.psySegments;
 		psyTwist = none.psyTwist;
 		psyCurve = none.psyCurve;
@@ -350,6 +353,7 @@ public class ImageSettings {
 		c.grain = other.grain;
 		c.psyMode = other.psyMode;
 		c.psyAmount = other.psyAmount;
+		c.psyDistortion = other.psyDistortion;
 		c.psySegments = other.psySegments;
 		c.psyTwist = other.psyTwist;
 		c.psyCurve = other.psyCurve;

@@ -86,13 +86,21 @@ final class PsychedelicEffects {
 				v += amplitude * Math.sin(s.psyFrequency * u * Math.PI + phase);
 				u += du;
 			}
-			double zoom = 100.0 / Math.max(1, s.psyZoom);
+			// distortion: every deviation from the plain picture shrinks to this share of its full size
+			double distortion = s.psyDistortion / 100.0;
+			if (distortion < 1) {
+				double plainU = (x - cx) / unit;
+				double plainV = (y - cy) / unit;
+				u = plainU + (u - plainU) * distortion;
+				v = plainV + (v - plainV) * distortion;
+			}
+			double zoom = 100.0 / Math.max(1, 100 + (s.psyZoom - 100) * distortion);
 			double sx = cx + u * zoom * unit;
 			double sy = cy + v * zoom * unit;
 
 			int color = sample(sx, sy);
 			if (s.psySplit != 0) {
-				double shift = s.psySplit / 1000.0;
+				double shift = s.psySplit / 1000.0 * distortion;
 				int red = sample(cx + (sx - cx) * (1 + shift), cy + (sy - cy) * (1 + shift));
 				int blue = sample(cx + (sx - cx) * (1 - shift), cy + (sy - cy) * (1 - shift));
 				color = (color & 0xFF00FF00) | (red & 0x00FF0000) | (blue & 0x000000FF);

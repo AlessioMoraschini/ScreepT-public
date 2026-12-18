@@ -169,7 +169,108 @@ public class ImageSettingsPanel extends JPanel {
 	public void enableAnimations(Runnable listener, java.util.function.DoubleSupplier time) {
 		animationsListener = listener;
 		animationTime = time;
+		refreshStyleRows();
 		refreshBadges();
+	}
+
+	/** Shape and speed chosen for each section (kept while the window is open) */
+	private final Map<Animation, AnimationStyle> animationStyles = new EnumMap<Animation, AnimationStyle>(Animation.class);
+	private final Map<Animation, JPanel> styleRows = new EnumMap<Animation, JPanel>(Animation.class);
+	private final Map<Animation, CurvePreview> stylePreviews = new EnumMap<Animation, CurvePreview>(Animation.class);
+
+	public AnimationStyle animationStyle(Animation animation) {
+		AnimationStyle style = animationStyles.get(animation);
+		return style == null ? AnimationStyle.defaultFor(animation) : style;
+	}
+
+	/** A copy of the shapes and speeds chosen */
+	public Map<Animation, AnimationStyle> animationStyles() {
+		return new EnumMap<Animation, AnimationStyle>(animationStyles);
+	}
+
+	/** Cycles in the loop now (slow sections stretch it) */
+	public int animationPeriod() {
+		return AnimationStyle.period(activeAnimations(), animationStyles);
+	}
+
+	/** Shape and speed of one section, with the graph of the movement; shown only while the section is animated */
+	private JPanel styleRow(final Animation animation) {
+		JPanel row = styleRows.get(animation);
+		if (row != null) {
+			return row;
+		}
+		row = new JPanel(new MigLayout("insets 0, gap 4, hidemode 3", "[grow,fill][]", ""));
+		row.setOpaque(false);
+		boolean psychedelia = animation == Animation.PSYCHEDELIA;
+		// the constant speed only makes sense for what turns round
+		final javax.swing.JComboBox<AnimationCurve> shape = new javax.swing.JComboBox<AnimationCurve>(
+				psychedelia ? AnimationCurve.values() : java.util.Arrays.copyOf(AnimationCurve.values(), AnimationCurve.values().length - 1));
+		shape.setName("shape." + animation);
+		shape.setToolTipText(I18n.t("anim.shape_tip"));
+		ToolStyle.hand(shape);
+		final Double[] speeds = new Double[AnimationStyle.SPEEDS.length];
+		for (int i = 0; i < speeds.length; i++) {
+			speeds[i] = AnimationStyle.SPEEDS[i];
+		}
+		final javax.swing.JComboBox<Double> speed = new javax.swing.JComboBox<Double>(speeds);
+		speed.setName("speed." + animation);
+		speed.setToolTipText(I18n.t("anim.speed_tip"));
+		speed.setRenderer(new javax.swing.DefaultListCellRenderer() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public java.awt.Component getListCellRendererComponent(javax.swing.JList<?> list, Object value, int index, boolean selected, boolean focus) {
+				return super.getListCellRendererComponent(list, value == null ? "" : AnimationStyle.speedLabel((Double) value), index, selected, focus);
+			}
+		});
+		speed.setSelectedItem(Double.valueOf(1));
+		ToolStyle.hand(speed);
+		final CurvePreview graph = new CurvePreview();
+		graph.setPosition(() -> animationTime == null ? 0 : animationTime.getAsDouble());
+		if (psychedelia) {
+			shape.setSelectedItem(AnimationCurve.CONSTANT); // the shape is the speed of the turn
+			shape.setToolTipText(I18n.t("anim.shape_turn_tip"));
+		}
+		java.awt.event.ActionListener changed = e -> {
+			AnimationCurve curve = (AnimationCurve) shape.getSelectedItem();
+			double chosen = speed.getSelectedItem() == null ? 1 : (Double) speed.getSelectedItem();
+			animationStyles.put(animation, new AnimationStyle(curve, chosen));
+			refreshStyleGraphs();
+			if (animationsListener != null) {
+				animationsListener.run();
+			}
+		};
+		shape.addActionListener(changed);
+		speed.addActionListener(changed);
+		row.add(shape, "wmin 0");
+		row.add(speed);
+		row.add(graph, "span 2, growx, h 54!");
+		row.setVisible(false);
+		styleRows.put(animation, row);
+		stylePreviews.put(animation, graph);
+		animationStyles.put(animation, new AnimationStyle((AnimationCurve) shape.getSelectedItem(), 1));
+		return row;
+	}
+
+	/** Each graph repeats its shape as many times as the section does in the loop */
+	private void refreshStyleGraphs() {
+		int period = animationPeriod();
+		for (Map.Entry<Animation, CurvePreview> entry : stylePreviews.entrySet()) {
+			AnimationStyle style = animationStyle(entry.getKey());
+			entry.getValue().setCurve(style.curve, Math.max(1, style.speed * period));
+		}
+	}
+
+	private void refreshStyleRows() {
+		for (Map.Entry<Animation, JPanel> entry : styleRows.entrySet()) {
+			JToggleButton toggle = animateToggles.get(entry.getKey());
+			boolean visible = animationsListener != null && toggle != null && toggle.isSelected();
+			if (entry.getValue().isVisible() != visible) {
+				entry.getValue().setVisible(visible);
+				entry.getValue().revalidate();
+			}
+		}
+		refreshStyleGraphs();
 	}
 
 	public java.util.Set<Animation> activeAnimations() {
@@ -199,6 +300,7 @@ public class ImageSettingsPanel extends JPanel {
 			toggle.setVisible(false);
 			ToolStyle.hand(toggle);
 			toggle.addItemListener(e -> {
+				refreshStyleRows();
 				if (animationsListener != null) {
 					animationsListener.run();
 					refreshBadges();
@@ -214,6 +316,7 @@ public class ImageSettingsPanel extends JPanel {
 		p.setOpaque(false);
 		p.add(content, "growx, wmin 0");
 		p.add(animateToggle(animation), "growx");
+		p.add(styleRow(animation), "growx");
 		return p;
 	}
 
@@ -788,7 +891,8 @@ public class ImageSettingsPanel extends JPanel {
 		});
 		syncers.add(() -> mode.setSelectedItem(settings.psyMode));
 		p.add(mode, "span 2, growx, wmin 0");
-		bind(p, "Strength", 0, 100, 100, () -> settings.psyAmount, v -> settings.psyAmount = v);
+		bind(p, "Opacity", 0, 100, 100, () -> settings.psyAmount, v -> settings.psyAmount = v);
+		bind(p, "Distortion", 0, 100, 100, () -> settings.psyDistortion, v -> settings.psyDistortion = v);
 		bind(p, "Slices", 2, 24, 6, () -> settings.psySegments, v -> settings.psySegments = v);
 		bind(p, "Curvature", -100, 100, 0, () -> settings.psyCurve, v -> settings.psyCurve = v);
 		bind(p, "Twist", -100, 100, 0, () -> settings.psyTwist, v -> settings.psyTwist = v);
@@ -805,7 +909,9 @@ public class ImageSettingsPanel extends JPanel {
 		// switched off by hand: the picture stays as it is at that moment
 		animate.addActionListener(e -> {
 			if (!animate.isSelected() && animationTime != null) {
-				settings.psyPhase = (settings.psyPhase + (int) Math.round(360 * animationTime.getAsDouble())) % 360;
+				// the same turn the preview was at, whatever the speed
+				settings.psyPhase = (settings.psyPhase + (int) Math.round(360 * animationStyle(Animation.PSYCHEDELIA).turn(animationTime.getAsDouble(),
+						AnimationStyle.period(java.util.EnumSet.of(Animation.PSYCHEDELIA), animationStyles)))) % 360;
 				syncFromSettings();
 				changed();
 			}
@@ -842,6 +948,7 @@ public class ImageSettingsPanel extends JPanel {
 			buttons.add(button, "wmin 0");
 		}
 		p.add(buttons, "span 3, growx, gaptop 4");
+		p.add(styleRow(Animation.PSYCHEDELIA), "span 3, growx");
 		return p;
 	}
 

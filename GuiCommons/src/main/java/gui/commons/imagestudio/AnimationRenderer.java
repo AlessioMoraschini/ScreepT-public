@@ -23,7 +23,9 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
+import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -39,6 +41,8 @@ public final class AnimationRenderer {
 	private final ImageSettings base;
 	private final Set<Animation> animations;
 	private final Color background;
+	private final Map<Animation, AnimationStyle> styles = new EnumMap<Animation, AnimationStyle>(Animation.class);
+	private final int period;
 	private final int width;
 	private final int height;
 
@@ -47,8 +51,18 @@ public final class AnimationRenderer {
 	 * @param background fills what the frame does not cover; null keeps it transparent
 	 */
 	public AnimationRenderer(BufferedImage image, ImageSettings settings, Set<Animation> active, int maxSide, Color background) {
+		this(image, settings, active, maxSide, background, null);
+	}
+
+	/** @param shapes shape and speed of each section; the missing ones move as cosine at the base speed */
+	public AnimationRenderer(BufferedImage image, ImageSettings settings, Set<Animation> active, int maxSide, Color background,
+			Map<Animation, AnimationStyle> shapes) {
 		this.animations = active.isEmpty() ? EnumSet.noneOf(Animation.class) : EnumSet.copyOf(active);
 		this.background = background;
+		if (shapes != null) {
+			styles.putAll(shapes);
+		}
+		period = AnimationStyle.period(animations, styles);
 		base = settings.copy();
 		int[] full = outputSize(image.getWidth(), image.getHeight(), base);
 		double ratio = maxSide > 0 ? Math.min(1.0, maxSide / (double) Math.max(full[0], full[1])) : 1.0;
@@ -63,7 +77,7 @@ public final class AnimationRenderer {
 		} else {
 			source = image;
 		}
-		BufferedImage peak = render(0.5);
+		BufferedImage peak = render(0.5, true);
 		width = peak.getWidth();
 		height = peak.getHeight();
 	}
@@ -76,9 +90,29 @@ public final class AnimationRenderer {
 		return height;
 	}
 
+	/** Cycles of the base length in one loop: 1, or more when a section is slowed down */
+	public int period() {
+		return period;
+	}
+
+	/** Length of the whole loop */
+	public long loopMillis() {
+		return (long) CYCLE_MS * period;
+	}
+
+	private AnimationStyle style(Animation animation) {
+		AnimationStyle style = styles.get(animation);
+		return style == null ? AnimationStyle.defaultFor(animation) : style;
+	}
+
+	/** Strength (0..1) of a section at the position t of the loop; peak: the strongest, to measure the biggest frame */
+	private double k(Animation animation, double t, boolean peak) {
+		return peak ? 1 : style(animation).strength(t, period);
+	}
+
 	/** @param t position in the cycle, 0..1 */
 	public BufferedImage frame(double t) {
-		BufferedImage image = render(t - Math.floor(t));
+		BufferedImage image = render(t - Math.floor(t), false);
 		if (background == null && image.getWidth() == width && image.getHeight() == height) {
 			return image;
 		}
@@ -97,15 +131,15 @@ public final class AnimationRenderer {
 		return out;
 	}
 
-	private BufferedImage render(double t) {
-		double k = (1 - Math.cos(2 * Math.PI * t)) / 2;
+	private BufferedImage render(double t, boolean peak) {
 		ImageSettings s = base.copy();
 		BufferedImage in = source;
 		if (animations.contains(Animation.CROP)) {
-			in = zoom(in, s, k);
+			in = zoom(in, s, k(Animation.CROP, t, peak));
 			s.resetCrop();
 		}
 		if (animations.contains(Animation.TRANSFORM)) {
+			double k = k(Animation.TRANSFORM, t, peak);
 			// the geometry is done here in smooth steps, in the same order as the pipeline
 			if (s.hasCrop()) {
 				in = ImageEdit.crop(in, s);
@@ -121,6 +155,7 @@ public final class AnimationRenderer {
 			s.flipV = false;
 		}
 		if (animations.contains(Animation.ADJUSTMENTS)) {
+			double k = k(Animation.ADJUSTMENTS, t, peak);
 			s.brightness = part(s.brightness, k);
 			s.contrast = part(s.contrast, k);
 			s.saturation = part(s.saturation, k);
@@ -134,19 +169,22 @@ public final class AnimationRenderer {
 			s.tint = part(s.tint, k);
 		}
 		if (animations.contains(Animation.EFFECTS)) {
+			double k = k(Animation.EFFECTS, t, peak);
 			s.sharpness = part(s.sharpness, k);
 			s.blur = part(s.blur, k);
 			s.vignette = part(s.vignette, k);
 			s.grain = part(s.grain, k);
 		}
 		if (animations.contains(Animation.FILTERS)) {
+			double k = k(Animation.FILTERS, t, peak);
 			s.filterStrength = part(s.filterStrength, k);
 		}
 		if (animations.contains(Animation.PSYCHEDELIA)) {
 			// the phase turns all the way round, it does not go back
-			s.psyPhase = (s.psyPhase + (int) Math.round(360 * t)) % 360;
+			s.psyPhase = (s.psyPhase + (peak ? 0 : (int) Math.round(360 * style(Animation.PSYCHEDELIA).turn(t, period)))) % 360;
 		}
 		if (animations.contains(Animation.DECORATE)) {
+			double k = k(Animation.DECORATE, t, peak);
 			s.borderWidth = part(s.borderWidth, k);
 			s.corners = part(s.corners, k);
 			s.watermarkOpacity = part(s.watermarkOpacity, k);

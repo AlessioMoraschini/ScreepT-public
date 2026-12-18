@@ -79,7 +79,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 	/** Pause after the last change before it becomes a step: a slider being dragged is one step */
 	private static final int HISTORY_DELAY_MS = 350;
 	private static final int PREVIEW_DELAY_MS = 120;
-	private static final int ESTIMATE_DELAY_MS = 500;
+	private static final int ESTIMATE_DELAY_MS = 900;
 
 	private final ImageSettings settings = new ImageSettings();
 	private final ImageSettingsPanel settingsPanel;
@@ -140,7 +140,22 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 	private boolean rendering;
 	private boolean renderAgain;
 	/** Psychedelia is moved live: meanwhile a small copy of the picture is rendered, the full size one when the controls stop */
-	private static final int DRAFT_SIDE = 1000;
+	/**
+	 * Preview quality, for big pictures and heavy effects: 0 fast, 1 balanced, 2 sharp. Kept while the program runs; it does not
+	 * touch the picture or the settings, only how soon and how coarse the first look is.
+	 */
+	private static volatile int previewQuality = 1;
+	private static final int[] DRAFT_SIDES = { 640, 1000, 1000 };
+	private static final int[] ANIMATION_SIDES = { 480, 800, 1200 };
+	private static final int[] PREVIEW_DELAYS = { 350, 200, 120 };
+
+	private static int draftSide() {
+		return DRAFT_SIDES[previewQuality];
+	}
+
+	private static int animationSide() {
+		return ANIMATION_SIDES[previewQuality];
+	}
 	private BufferedImage draftSource;
 	private BufferedImage draftOf;
 	private boolean drafting;
@@ -151,6 +166,8 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 	/** Preview of the animations switched on in the sections */
 	private final Timer animationTimer = new Timer(60, e -> animationTick());
 	private long animationStart;
+	/** The full screen view open now, so it gets the frames of the animation too */
+	private ImageFullScreenView fullScreen;
 	/** Where the last preview stopped: asked after the switch has already stopped the timer */
 	private double animationStoppedAt;
 	private AnimationRenderer animationRenderer;
@@ -159,7 +176,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 	private BufferedImage animationFrame;
 	private boolean animationBusy;
 	private boolean exportingAnimation;
-	private JButton btnAnimation;
+	private JComboBox<String> exportKind;
 
 	/** Full studio, with the edit panel on the right: the Image Studio window */
 	public ImageStudioPanel(File imageFile) {
@@ -225,6 +242,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		historyTimer.setRepeats(false);
 		previewTimer = new Timer(PREVIEW_DELAY_MS, e -> renderPreview());
 		previewTimer.setRepeats(false);
+		previewTimer.setInitialDelay(PREVIEW_DELAYS[previewQuality]);
 		estimateTimer = new Timer(ESTIMATE_DELAY_MS, e -> renderEstimate());
 		estimateTimer.setRepeats(false);
 		settingsPanel.setCropEditListener(open -> {
@@ -287,6 +305,15 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		background.setToolTipText("Background behind the image");
 		background.addActionListener(e -> canvas.setBackgroundStyle((String) background.getSelectedItem()));
 		bar.add(background, "wmin 0");
+		final JComboBox<String> quality = new JComboBox<String>(new String[] { I18n.t("studio.quality_fast"), I18n.t("studio.quality_balanced"), I18n.t("studio.quality_sharp") });
+		quality.setName("previewQuality");
+		quality.setSelectedIndex(previewQuality);
+		quality.setToolTipText(I18n.t("studio.quality_tip"));
+		ToolStyle.hand(quality);
+		quality.addActionListener(e -> setPreviewQuality(quality.getSelectedIndex()));
+		if (!readOnly) {
+			bar.add(quality, "wmin 0");
+		}
 		bar.add(GuideHelp.button(GuideAnchors.IMAGE_STUDIO));
 		// narrow window or tab: the background choice gives way, the bar never overflows
 		bar.addComponentListener(new java.awt.event.ComponentAdapter() {
@@ -295,9 +322,21 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 				int width = bar.getWidth();
 				caption.setVisible(width > 900); // before the list gets cut
 				background.setVisible(width > 420);
+				quality.setVisible(width > 560);
 			}
 		});
 		return bar;
+	}
+
+	/** Faster look at big pictures and heavy effects, or the full render at once */
+	private void setPreviewQuality(int quality) {
+		if (quality < 0 || quality >= DRAFT_SIDES.length || quality == previewQuality) {
+			return;
+		}
+		previewQuality = quality;
+		previewTimer.setInitialDelay(PREVIEW_DELAYS[quality]);
+		previewTimer.restart();
+		renderDraft();
 	}
 
 	private JButton tool(String text, ToolIcons.Kind icon, String tooltip, final Runnable run) {
@@ -341,12 +380,22 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		actions.setOpaque(false);
 		actions.add(new javax.swing.JSeparator(), "span 2, growx, wrap");
 		JButton export = ToolStyle.accent(ToolStyle.button(I18n.t("gui.export"), null, "Write the result in any format, with the quality set above (Ctrl+Shift+S)"), ToolStyle.GREEN);
-		export.addActionListener(e -> exportAs());
-		actions.add(export, "span 2, growx, h 32!, wrap");
-		btnAnimation = ToolStyle.button(I18n.t("anim.export"), null, I18n.t("anim.export_tip"));
-		btnAnimation.setName("exportAnimation");
-		btnAnimation.addActionListener(e -> exportAnimation());
-		actions.add(btnAnimation, "span 2, growx, wrap");
+		exportKind = new JComboBox<String>(new String[] { I18n.t("anim.kind_image"), I18n.t("anim.kind_animation") });
+		exportKind.setName("exportKind");
+		exportKind.setToolTipText(I18n.t("anim.kind_tip"));
+		ToolStyle.hand(exportKind);
+		export.addActionListener(e -> {
+			if (exportKind.getSelectedIndex() == 1) {
+				exportAnimation();
+			} else {
+				exportAs();
+			}
+		});
+		JPanel exportRow = new JPanel(new MigLayout("insets 0, gapx 4", "[grow,fill][]", "[32!]"));
+		exportRow.setOpaque(false);
+		exportRow.add(export);
+		exportRow.add(exportKind, "growy");
+		actions.add(exportRow, "span 2, growx, wrap");
 		btnApply = ToolStyle.button(I18n.t("gui.apply"), null, "Bake the adjustments, filters, rotation and resize in the image (with undo)");
 		btnApply.addActionListener(e -> applyEdits());
 		btnUndo = ToolStyle.button(I18n.t("gui.undo"), null, "Undo the last change (Ctrl+Z)");
@@ -375,14 +424,16 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		btnUndo.setEnabled(!undo.isEmpty() || historyTimer.isRunning());
 		btnRedo.setEnabled(!redo.isEmpty());
 		btnRevert.setEnabled(original != null && (base != original || !settings.isIdentity()));
-		btnAnimation.setEnabled(base != null && !settingsPanel.activeAnimations().isEmpty());
 	}
 
 	// ------------------------------------------------------------------ animations
 
 	private double animationPosition() {
-		return !animationTimer.isRunning() ? animationStoppedAt
-				: (System.currentTimeMillis() - animationStart) % AnimationRenderer.CYCLE_MS / (double) AnimationRenderer.CYCLE_MS;
+		if (!animationTimer.isRunning()) {
+			return animationStoppedAt;
+		}
+		long loop = (long) AnimationRenderer.CYCLE_MS * settingsPanel.animationPeriod();
+		return (System.currentTimeMillis() - animationStart) % loop / (double) loop;
 	}
 
 	private void animationsChanged() {
@@ -402,6 +453,9 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 			animationKey = null;
 			animationSource = null;
 			canvas.setDraft(null);
+			if (fullScreen != null && fullScreen.isDisplayable()) {
+				fullScreen.showFrame(null);
+			}
 			previewTimer.restart();
 		} else if (!animationTimer.isRunning()) {
 			animationStart = System.currentTimeMillis();
@@ -422,7 +476,9 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		final BufferedImage source = base;
 		final java.util.Set<Animation> active = settingsPanel.activeAnimations();
 		final ImageSettings snapshot = settings.copy();
-		final String key = ImageSettingsStore.fingerprint(snapshot) + active;
+		final java.util.Map<Animation, AnimationStyle> styles = settingsPanel.animationStyles();
+		final int side = animationSide();
+		final String key = ImageSettingsStore.fingerprint(snapshot) + active + styles + side;
 		final AnimationRenderer known = source == animationSource && key.equals(animationKey) ? animationRenderer : null;
 		final double position = animationPosition();
 		animationBusy = true;
@@ -431,7 +487,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 
 			@Override
 			protected BufferedImage doInBackground() {
-				renderer = known != null ? known : new AnimationRenderer(source, snapshot, active, DRAFT_SIDE, null);
+				renderer = known != null ? known : new AnimationRenderer(source, snapshot, active, side, null, styles);
 				return renderer.frame(position);
 			}
 
@@ -446,6 +502,13 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 						animationSource = source;
 						animationFrame = frame;
 						canvas.setDraft(frame);
+						if (fullScreen != null) {
+							if (fullScreen.isDisplayable()) {
+								fullScreen.showFrame(frame);
+							} else {
+								fullScreen = null;
+							}
+						}
 					}
 				} catch (Exception e) {
 					logger.error("Animation preview failed", e);
@@ -456,13 +519,19 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 	}
 
 	private void exportAnimation() {
-		java.util.Set<Animation> active = settingsPanel.activeAnimations();
-		if (base == null || active.isEmpty()) {
+		if (base == null) {
 			return;
+		}
+		java.util.Set<Animation> available = java.util.EnumSet.noneOf(Animation.class);
+		for (Animation animation : Animation.values()) {
+			if (StudioMode.current().atLeast(animation.minimumMode)) {
+				available.add(animation);
+			}
 		}
 		exportingAnimation = true;
 		try {
-			new AnimationExportDialog(SwingUtilities.getWindowAncestor(this), base, settings.copy(), active, file).setVisible(true);
+			new AnimationExportDialog(SwingUtilities.getWindowAncestor(this), base, settings.copy(), available, settingsPanel.animationStyles(), file)
+					.setVisible(true);
 		} finally {
 			exportingAnimation = false;
 		}
@@ -526,7 +595,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 	private void openFullScreen() {
 		BufferedImage shown = canvas.getImage();
 		if (shown != null) {
-			ImageFullScreenView.show(SwingUtilities.getWindowAncestor(this), shown);
+			fullScreen = ImageFullScreenView.show(SwingUtilities.getWindowAncestor(this), shown);
 		}
 	}
 
@@ -704,8 +773,13 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		}
 
 		private void renderDraft() {
-			// small pictures too: while animating the controls never stop, so the full render does not start
-			if (base == null || cropEditing || comparing || animationTimer.isRunning() || !settings.hasPsychedelia()) {
+			// psychedelia even on small pictures; any other edit only on big ones, when fast or balanced is chosen. While animating the
+			// controls never stop, so the full render does not start
+			if (base == null || cropEditing || comparing || animationTimer.isRunning()) {
+				return;
+			}
+			boolean big = previewQuality < 2 && Math.max(base.getWidth(), base.getHeight()) > draftSide() && !settings.isIdentity();
+			if (!settings.hasPsychedelia() && !big) {
 				return;
 			}
 			if (drafting) {
@@ -714,7 +788,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 			}
 			drafting = true;
 			final BufferedImage source = base;
-			final double ratio = Math.min(1.0, DRAFT_SIDE / (double) Math.max(source.getWidth(), source.getHeight()));
+			final double ratio = Math.min(1.0, draftSide() / (double) Math.max(source.getWidth(), source.getHeight()));
 			final ImageSettings snapshot = settings.copy();
 			// sizes in pixels follow the smaller picture; resizing is left to the full render
 			snapshot.resizeMode = ImageSettings.ResizeMode.NONE;
@@ -834,6 +908,10 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 
 	/** Estimated size of the exported file, encoded in the background */
 	private void renderEstimate() {
+		if (rendering || previewTimer.isRunning()) {
+			estimateTimer.restart(); // the picture is still on its way: encoding it now would slow both down
+			return;
+		}
 		final BufferedImage shown = current();
 		if (shown == null) {
 			return;

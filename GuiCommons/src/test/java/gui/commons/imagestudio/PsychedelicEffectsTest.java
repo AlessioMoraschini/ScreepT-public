@@ -102,6 +102,7 @@ public class PsychedelicEffectsTest {
 		ImageSettings settings = new ImageSettings();
 		settings.psyMode = ImageSettings.PsyMode.FRACTAL;
 		settings.psyAmount = 70;
+		settings.psyDistortion = 35;
 		settings.psySegments = 9;
 		settings.psyTwist = -12;
 		settings.psyCurve = 34;
@@ -120,8 +121,35 @@ public class PsychedelicEffectsTest {
 		assertEquals("-20", saved.getProperty("psyX"));
 		assertEquals("15", saved.getProperty("psyY"));
 		assertEquals("11", saved.getProperty("psySplit"));
+		assertEquals("35", saved.getProperty("psyDistortion"));
 		ImageSettingsStore.read(saved, loaded, false);
 		assertEquals(saved, ImageSettingsStore.toProperties(loaded));
 		assertEquals(saved, ImageSettingsStore.toProperties(settings.copy()));
+	}
+
+	@Test
+	public void distortionScalesEveryWarpFromItsMaximum() {
+		BufferedImage source = noise(50, 30);
+		ImageSettings settings = new ImageSettings();
+		settings.psyMode = ImageSettings.PsyMode.VORTEX;
+		settings.psyCurve = 40;
+		settings.psyTwist = 30;
+		settings.psyWave = 40;
+		settings.psyZoom = 150;
+		settings.psySplit = 10;
+		int[] full = pixels(ImageEdit.apply(source, settings));
+		settings.psyDistortion = 50;
+		int[] half = pixels(ImageEdit.apply(source, settings));
+		settings.psyDistortion = 0;
+		int[] none = pixels(ImageEdit.apply(source, settings));
+		assertFalse(Arrays.equals(full, half));
+		assertFalse(Arrays.equals(half, none));
+		// nothing is left of the warp: the picture is the one that came in (sampling may differ by a level)
+		int[] plain = pixels(source);
+		for (int i = 0; i < plain.length; i++) {
+			for (int shift = 0; shift <= 16; shift += 8) {
+				assertTrue(Math.abs(((plain[i] >> shift) & 0xff) - ((none[i] >> shift) & 0xff)) <= 2);
+			}
+		}
 	}
 }
