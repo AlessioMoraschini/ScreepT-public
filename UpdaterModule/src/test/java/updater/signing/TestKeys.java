@@ -21,6 +21,11 @@ public final class TestKeys {
 		key = SigningKeys.load(file);
 	}
 
+	/** Lists and signs the program files of a folder, as the release does (ScreepT_authenticity.txt and its signature) */
+	public void signProgramFiles(File appDir, String version) throws Exception {
+		AppIntegrity.write(appDir, version, key);
+	}
+
 	public byte[] sign(byte[] content) throws Exception {
 		return SigningKeys.sign(content, key);
 	}

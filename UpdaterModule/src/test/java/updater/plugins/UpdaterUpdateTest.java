@@ -72,6 +72,8 @@ public class UpdaterUpdateTest {
 		runs.put("badhash", new Run("badhash", "badhash"));
 		runs.put("missing", new Run("missing", "missing"));
 		runs.put("unsigned", new Run("unsigned", "unsigned"));
+		runs.put("older", new Run("older", "older"));
+		runs.put("olderUnlisted", new Run("olderUnlisted", "olderUnlisted"));
 		runs.put("edited", new Run("edited", "edited"));
 		runs.put("added", new Run("added", "added"));
 		runs.put("destRefused", new Run("destRefused", "ok", "back up the current=Yes;not valid=No", "cancel"));
@@ -150,6 +152,17 @@ public class UpdaterUpdateTest {
 	@Test
 	public void refusedWhenTheManifestIsNotSigned() {
 		assertNotInstalled("unsigned", "the signature of the manifest is missing");
+	}
+
+	@Test
+	public void updateFromAnApplicationUpTo117IsAcceptedWhenTheProgramFilesAreSigned() throws Exception {
+		ended("older", 0);
+		assertEquals("new", text(new File(runs.get("older").app, "ScreepT_new.jar")));
+	}
+
+	@Test
+	public void updateFromAnApplicationUpTo117IsRefusedWithoutTheSignedList() {
+		assertNotInstalled("olderUnlisted", "the program files of the update are not the ones signed by the author");
 	}
 
 	@Test

@@ -85,12 +85,26 @@ public class UpdaterUpdateScenario {
 					write("UPDATES/updates/" + e.getKey(), e.getValue());
 				}
 			}
-			// as the application leaves them: manifest and its signature next to the zip, above the extracted folder
-			String manifest = "updater.jar=" + PluginManagerScenario.sha512(new File("updater.jar")) + "\nupdates.zip=" + PluginManagerScenario.sha512(new File("UPDATES/updates.zip")) + "\n";
-			write("UPDATES/manifest.properties", manifest);
 			updater.signing.TestKeys keys = new updater.signing.TestKeys("work");
 			updater.signing.UpdateTrust.useKeysForTests(java.util.Collections.singletonList(keys.publicKey));
-			if (!"unsigned".equals(mode))
+			boolean older = mode.startsWith("older");
+			if ("older".equals(mode)) {
+				// the pack carries the signed list of the program files, as the release makes it
+				keys.signProgramFiles(new File("UPDATES/updates"), "0.9.118");
+				try (java.util.stream.Stream<java.nio.file.Path> all = Files.walk(new File("UPDATES/updates").toPath());
+						java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(Files.newOutputStream(new File("UPDATES/updates.zip").toPath()))) {
+					for (java.nio.file.Path path : (Iterable<java.nio.file.Path>) all.filter(Files::isRegularFile)::iterator) {
+						zip.putNextEntry(new java.util.zip.ZipEntry(new File("UPDATES/updates").toPath().relativize(path).toString().replace('\\', '/')));
+						zip.write(Files.readAllBytes(path));
+						zip.closeEntry();
+					}
+				}
+			}
+			// as the application leaves them: manifest and its signature next to the zip, above the extracted folder
+			String manifest = "updater.jar=" + PluginManagerScenario.sha512(new File("updater.jar")) + "\nupdates.zip=" + PluginManagerScenario.sha512(new File("UPDATES/updates.zip")) + "\n";
+			// an application up to 0.9.117 leaves the manifest under another name and never keeps the signature
+			write(older ? "UPDATES/tempManifest.properties" : "UPDATES/manifest.properties", manifest);
+			if (!"unsigned".equals(mode) && !older)
 				Files.write(new File("UPDATES/manifest.properties.sig").toPath(), keys.sign(manifest.getBytes(StandardCharsets.UTF_8)));
 			if ("badhash".equals(mode))
 				write("UPDATES/updates.zip", "not the signed zip");

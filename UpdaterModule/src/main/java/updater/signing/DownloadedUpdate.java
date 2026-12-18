@@ -52,8 +52,11 @@ public final class DownloadedUpdate {
 	public static String problem(File updaterJar, File updatesFolder, boolean signatureRequired) {
 		File dir = updatesFolder.getAbsoluteFile().getParentFile();
 		File manifest = new File(dir, MANIFEST);
-		if (!manifest.isFile() && !signatureRequired) {
-			manifest = new File(dir, "tempManifest.properties"); // where betas up to 0.9.117 left it
+		boolean olderClient = false;
+		if (!manifest.isFile() && new File(dir, "tempManifest.properties").isFile()) {
+			// where the application up to 0.9.117 leaves it, and without a signature: the program files must then be the signed ones
+			manifest = new File(dir, "tempManifest.properties");
+			olderClient = true;
 		}
 		File signature = new File(dir, MANIFEST + UpdateTrust.SIGNATURE_SUFFIX);
 		File zip = new File(dir, "updates.zip");
@@ -66,7 +69,7 @@ public final class DownloadedUpdate {
 				if (!UpdateTrust.isSignedBy(content, Files.readAllBytes(signature.toPath()), UpdateTrust.trustedKeys())) {
 					return "the signature of the manifest is not valid";
 				}
-			} else if (signatureRequired) {
+			} else if (signatureRequired && !olderClient) {
 				return "the signature of the manifest is missing";
 			}
 			Properties props = new Properties();
@@ -80,7 +83,11 @@ public final class DownloadedUpdate {
 					return file.getName() + " is not the file signed by the author";
 				}
 			}
-			return compareWithZip(zip, updatesFolder);
+			String different = compareWithZip(zip, updatesFolder);
+			if (different == null && olderClient && signatureRequired && AppIntegrity.verify(updatesFolder).status != AppIntegrity.Status.AUTHENTIC) {
+				return "the program files of the update are not the ones signed by the author";
+			}
+			return different;
 		} catch (IOException | RuntimeException e) {
 			return "the update cannot be checked (" + e + ")";
 		}
