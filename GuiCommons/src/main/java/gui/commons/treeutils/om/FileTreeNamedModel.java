@@ -142,13 +142,30 @@ public class FileTreeNamedModel implements TreeModel {
 
 	/** True when a folder that was read changed on disk (an entry added, removed or renamed) after it was read */
 	public synchronized boolean hasChangedOnDisk() {
+		// asked at every tab switch, on the interface thread, and it touches every folder read: not more than once in a while
+		long now = System.nanoTime() / 1000000L;
+		if (now - lastDiskCheckMs < DISK_CHECK_EVERY_MS) {
+			return lastDiskResult;
+		}
+		lastDiskCheckMs = now;
+		lastDiskResult = false;
 		for (Map.Entry<File, Entry> e : cache.entrySet()) {
 			if (e.getKey().lastModified() != e.getValue().modified) {
-				return true;
+				lastDiskResult = true;
+				break;
 			}
 		}
-		return false;
+		return lastDiskResult;
 	}
+
+	/** The next {@link #hasChangedOnDisk()} looks at the disk again: used when somebody asks for a refresh on purpose */
+	public synchronized void checkDiskAgain() {
+		lastDiskCheckMs = Long.MIN_VALUE / 2;
+	}
+
+	private static final long DISK_CHECK_EVERY_MS = 1500;
+	private long lastDiskCheckMs = Long.MIN_VALUE / 2;
+	private boolean lastDiskResult;
 
 	/** Shows only the entries of the view (null shows everything) and tells the tree to rebuild */
 	public void setFilterView(FileNameIndex.View view) {

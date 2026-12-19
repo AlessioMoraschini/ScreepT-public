@@ -18,6 +18,7 @@
  */
 package gui.commons.guistyle.laf;
 
+import gui.commons.guistyle.PreShow;
 import java.awt.AWTEvent;
 import java.awt.Toolkit;
 import java.awt.Window;
@@ -67,10 +68,16 @@ final class DarkTitleBar {
 
 		// new windows: only darkened, light LAFs keep the untouched system default
 		Toolkit.getDefaultToolkit().addAWTEventListener(event -> {
-			if (event.getID() == WindowEvent.WINDOW_OPENED && isDarkLafActive()) {
-				apply(((WindowEvent) event).getWindow(), true);
+			if (!isDarkLafActive()) {
+				return;
 			}
-		}, AWTEvent.WINDOW_EVENT_MASK);
+			if (event.getID() == WindowEvent.WINDOW_OPENED) {
+				apply(((WindowEvent) event).getWindow(), true);
+			} else if (PreShow.windowOf(event) != null) {
+				// the native window exists but is not on screen yet: no light title bar flashing first
+				apply(PreShow.windowOf(event), true);
+			}
+		}, AWTEvent.WINDOW_EVENT_MASK | PreShow.MASK);
 
 		// opened windows: updated on every LAF switch
 		UIManager.addPropertyChangeListener(event -> {

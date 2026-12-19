@@ -18,6 +18,7 @@
  */
 package gui.commons.guistyle.laf;
 
+import gui.commons.guistyle.PreShow;
 import java.awt.AWTEvent;
 import java.awt.Color;
 import java.awt.Component;
@@ -89,13 +90,16 @@ public final class DarkColorAdapter {
 			}
 			if (event.getID() == WindowEvent.WINDOW_OPENED) {
 				adaptTree(((WindowEvent) event).getWindow());
+			} else if (PreShow.windowOf(event) != null) {
+				// before the first paint: the window never shows the raw colors
+				adaptTree(PreShow.windowOf(event));
 			} else if (event.getID() == ContainerEvent.COMPONENT_ADDED) {
 				ContainerEvent containerEvent = (ContainerEvent) event;
 				if (containerEvent.getContainer().isShowing()) {
 					adaptTree(containerEvent.getChild());
 				}
 			}
-		}, AWTEvent.WINDOW_EVENT_MASK | AWTEvent.CONTAINER_EVENT_MASK);
+		}, AWTEvent.WINDOW_EVENT_MASK | AWTEvent.CONTAINER_EVENT_MASK | PreShow.MASK);
 
 		// after the LAF switch has updated all the windows
 		UIManager.addPropertyChangeListener(event -> {

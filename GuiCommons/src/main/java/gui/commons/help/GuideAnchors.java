@@ -46,6 +46,9 @@ public final class GuideAnchors {
 
 	public static final String PUBLIC_KEYS = "toolPublicKeys";
 
+	/** How the Secure chat works and how to use it (one to one and groups) */
+	public static final String SECURE_CHAT = "funcSecureChat";
+
 	private GuideAnchors() {
 	}
 

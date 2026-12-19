@@ -33,6 +33,8 @@ public class GenericOption {
 	public final static boolean DEF_TxtEditorFileMonitorActive = true;
 	public final static boolean DEF_exceptionAdvicesEnabled = false;
 	public final static boolean DEF_startupSound = true;
+	/** New messages after which a saved secure chat is written to disk */
+	public final static int DEF_chatAutosaveEvery = 50;
 	public final static boolean DEF_automaticUpdateOn = true;
 	public final static boolean DEF_automaticPluginUpdateOn = true;
 	public final static Class<?> DEFAULT_PANEL_CLASS_AT_START = JPanel.class;
@@ -51,6 +53,7 @@ public class GenericOption {
 	private boolean exceptionAdvicesEnabled;
 	/** Plays the 4 second startup theme */
 	private boolean startupSound;
+	private int chatAutosaveEvery = DEF_chatAutosaveEvery;
 	private Class<?> lastPanelOpened;
 	private boolean automaticUpdateOn;
 	private boolean automaticPluginUpdateOn;
@@ -128,6 +131,14 @@ public class GenericOption {
 
 	public void setExceptionAdvicesEnabled(boolean exceptionAdvicesEnabled) {
 		this.exceptionAdvicesEnabled = exceptionAdvicesEnabled;
+	}
+
+	public int getChatAutosaveEvery() {
+		return chatAutosaveEvery;
+	}
+
+	public void setChatAutosaveEvery(int chatAutosaveEvery) {
+		this.chatAutosaveEvery = Math.max(1, Math.min(1000, chatAutosaveEvery));
 	}
 
 	public boolean isStartupSound() {

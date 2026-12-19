@@ -18,6 +18,7 @@
  */
 package gui.commons.guistyle.scale;
 
+import gui.commons.guistyle.PreShow;
 import java.awt.AWTEvent;
 import java.awt.Component;
 import java.awt.Container;
@@ -128,6 +129,11 @@ public final class UiScaleManager {
 				Window window = ((WindowEvent) event).getWindow();
 				scaleTree(window, null);
 				fitToContent(window);
+			} else if (PreShow.windowOf(event) != null) {
+				// before the first paint: the window never shows the unscaled fonts nor a size that is then corrected
+				Window window = PreShow.windowOf(event);
+				scaleTree(window, null);
+				fitToContent(window);
 			} else if (event.getID() == ContainerEvent.COMPONENT_ADDED) {
 				// components added while building a window are handled on WINDOW_OPENED, after the app set their fonts
 				ContainerEvent containerEvent = (ContainerEvent) event;
@@ -135,7 +141,7 @@ public final class UiScaleManager {
 					scaleTree(containerEvent.getChild(), inheritedCategory(containerEvent.getContainer()));
 				}
 			}
-		}, AWTEvent.WINDOW_EVENT_MASK | AWTEvent.CONTAINER_EVENT_MASK);
+		}, AWTEvent.WINDOW_EVENT_MASK | AWTEvent.CONTAINER_EVENT_MASK | PreShow.MASK);
 
 		// LAF switch resets fonts and zoom: re-apply after the windows have been updated
 		UIManager.addPropertyChangeListener(event -> {
