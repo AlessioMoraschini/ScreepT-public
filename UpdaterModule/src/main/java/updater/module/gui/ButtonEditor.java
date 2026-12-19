@@ -94,7 +94,7 @@ class ButtonEditor extends DefaultCellEditor {
     public Component getTableCellEditorComponent(JTable table, Object value,
             boolean isSelected, int row, int column) {
 
-    	String pluginName = (String)table.getValueAt(row, 0);
+    	String pluginName = (String) PluginManagerGUI.cell(table, row, 0);
     	GuiUtils.launchThreadSafeSwing(getActionOnClick(pluginName));
     	PluginDTO clickedButtonPlugin = pluginManagerInterface.getPluginDTO(pluginName);
 

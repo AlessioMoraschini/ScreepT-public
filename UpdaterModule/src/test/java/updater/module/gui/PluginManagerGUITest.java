@@ -173,7 +173,7 @@ public class PluginManagerGUITest {
 	private List<String> viewNames() {
 		List<String> names = new ArrayList<String>();
 		for (int r = 0; r < gui.getTable().getRowCount(); r++)
-			names.add((String) gui.getTable().getValueAt(r, 0));
+			names.add((String) PluginManagerGUI.cell(gui.getTable(), r, 0));
 		return names;
 	}
 
@@ -183,11 +183,11 @@ public class PluginManagerGUITest {
 	public void theTableListsEveryPluginWithItsActionButtonText() {
 		JTable table = gui.getTable();
 		assertEquals(3, table.getRowCount());
-		assertEquals(5, table.getColumnCount());
+		assertEquals(6, table.getColumnCount());
 		assertTrue(viewNames().containsAll(Arrays.asList("Alpha", "Beta", "Gamma")));
 		for (int r = 0; r < 3; r++) {
-			String name = (String) table.getValueAt(r, 0);
-			String action = ((JButton) table.getValueAt(r, 3)).getText();
+			String name = (String) PluginManagerGUI.cell(table, r, 0);
+			String action = ((JButton) PluginManagerGUI.cell(table, r, 3)).getText();
 			if ("Alpha".equals(name))
 				assertTrue(action, action.contains("Uninstall") && !action.contains("Update"));
 			if ("Beta".equals(name))
@@ -195,7 +195,7 @@ public class PluginManagerGUITest {
 			if ("Gamma".equals(name))
 				assertTrue(action, action.startsWith("Install"));
 		}
-		assertEquals("Description", table.getColumnName(1));
+		assertEquals("Description", table.getColumnName(table.convertColumnIndexToView(1)));
 	}
 
 	@Test
@@ -251,12 +251,12 @@ public class PluginManagerGUITest {
 	public void theWarningColumnShowsTheWarningsOfThePlugin() {
 		JTable table = gui.getTable();
 		int gammaRow = viewNames().indexOf("Gamma");
-		JLabel warn = (JLabel) table.prepareRenderer(table.getCellRenderer(gammaRow, 4), gammaRow, 4);
+		JLabel warn = (JLabel) table.prepareRenderer(table.getCellRenderer(gammaRow, table.convertColumnIndexToView(4)), gammaRow, table.convertColumnIndexToView(4));
 		assertNotNull(warn.getIcon());
 		assertTrue(warn.getToolTipText(), warn.getToolTipText().contains("needs Java 11"));
 
 		int alphaRow = viewNames().indexOf("Alpha");
-		JLabel none = (JLabel) table.prepareRenderer(table.getCellRenderer(alphaRow, 4), alphaRow, 4);
+		JLabel none = (JLabel) table.prepareRenderer(table.getCellRenderer(alphaRow, table.convertColumnIndexToView(4)), alphaRow, table.convertColumnIndexToView(4));
 		assertEquals(null, none.getIcon());
 	}
 

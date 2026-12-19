@@ -28,6 +28,7 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.TimeoutException;
 
 import javax.swing.JButton;
@@ -80,7 +81,14 @@ public class PluginManagerGUI extends JFrame implements IPluginManagerGui {
 	public static final String BUTTON_UPDATE_UNINSTALL = "Uninstall/Update";
 
 	// String name <-> string description <-> boolean already installed <-> checkBox select <-> jbutton uninstall (if installed)
-	private static final String[] columnNames = {"Plugin name", "Description", "Status", "Plugin Action", "Last Version"};
+	private static final String[] columnNames = {"Plugin name", "Description", "Status", "Plugin Action", "Last Version", "\u2713"};
+	/** Model column of the checkbox (shown first). */
+	static final int SELECT_COLUMN = 5;
+
+	/** The value of a cell by model column, whatever the order or the sorting of the view. */
+	static Object cell(JTable table, int viewRow, int modelColumn) {
+		return table.getModel().getValueAt(table.convertRowIndexToModel(viewRow), modelColumn);
+	}
 
 	public static boolean active = false;
 
@@ -97,6 +105,9 @@ public class PluginManagerGUI extends JFrame implements IPluginManagerGui {
 	private JTextField textFieldSearch;
 	private JLabel lblFilter;
 	private JButton btnRefreshFromRemote;
+	private JLabel lblPlan;
+	private JButton btnApply;
+	private JButton btnSelectUpdates;
 
 	// constructor
 	/**
@@ -143,7 +154,7 @@ public class PluginManagerGUI extends JFrame implements IPluginManagerGui {
 		this.pluginManager = (pluginManager != null) ? pluginManager : new PluginManager();
 
 		this.setAlwaysOnTop(true);
-		getContentPane().setLayout(new MigLayout("insets 0, fill", "[grow]", "[][][grow]"));
+		getContentPane().setLayout(new MigLayout("insets 0, fill", "[grow]", "[][][grow][]"));
 
 		// header: icon, title, subtitle and the counters
 		JPanel header = new JPanel(new MigLayout("insets 18 24 8 24, fillx", "[]14[grow][]", "[]0[]"));
@@ -193,6 +204,21 @@ public class PluginManagerGUI extends JFrame implements IPluginManagerGui {
 		table.setShowVerticalLines(false);
 		table.setRowHeight(50);
 		getContentPane().add(body, "cell 0 2,grow");
+
+		// several plugins at once: tick them, then apply (install / update / remove, each on its own)
+		JPanel batch = new JPanel(new MigLayout("insets 0 24 16 24, fillx", "[grow][][]", "[]"));
+		lblPlan = new JLabel(" ");
+		lblPlan.setForeground(UIManager.getColor("Label.disabledForeground"));
+		btnSelectUpdates = new JButton(I18n.t("plug.select_updates"));
+		btnSelectUpdates.setCursor(GuiUtils.CURSOR_HAND);
+		btnApply = new JButton(I18n.fmt("plug.apply_selected", 0));
+		btnApply.setCursor(GuiUtils.CURSOR_HAND);
+		batch.add(lblPlan, "growx");
+		batch.add(btnSelectUpdates, "h 34!");
+		batch.add(btnApply, "h 34!");
+		getContentPane().add(batch, "cell 0 3,growx");
+		btnSelectUpdates.addActionListener(e -> selectUpdates());
+		btnApply.addActionListener(e -> applySelected());
 
 		addHandlers();
 
@@ -353,7 +379,12 @@ public class PluginManagerGUI extends JFrame implements IPluginManagerGui {
 
 		@Override
 		public boolean isCellEditable(int row, int column) {
-			return column == 3 || column == 1;
+			return column == 3 || column == 1 || column == SELECT_COLUMN;
+		}
+
+		@Override
+		public Class<?> getColumnClass(int column) {
+			return column == SELECT_COLUMN ? Boolean.class : Object.class;
 		}
 	}
 
@@ -393,6 +424,10 @@ public class PluginManagerGUI extends JFrame implements IPluginManagerGui {
 		table.getColumnModel().getColumn(3).setMinWidth(190);
 		table.getColumnModel().getColumn(4).setPreferredWidth(90);
 		table.getColumnModel().getColumn(4).setMinWidth(70);
+		table.getColumnModel().getColumn(SELECT_COLUMN).setPreferredWidth(46);
+		table.getColumnModel().getColumn(SELECT_COLUMN).setMaxWidth(60);
+		table.getColumnModel().getColumn(SELECT_COLUMN).setMinWidth(40);
+		table.getColumnModel().moveColumn(SELECT_COLUMN, 0); // first on screen; the model order stays the same
 	}
 
 	/** Plugin name with a colored initial tile */
@@ -418,7 +453,7 @@ public class PluginManagerGUI extends JFrame implements IPluginManagerGui {
 		@Override
 		public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column) {
 			JLabel label = (JLabel) super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
-			PluginDTO plugin = getPluginDTO((String) table.getValueAt(row, 0));
+			PluginDTO plugin = getPluginDTO((String) cell(table, row, 0));
 			String muted = "#8b949e";
 			if (plugin == null || !plugin.installationCompleted) {
 				label.setIcon(PluginIcons.of(PluginIcons.Kind.INFO, 18, PluginActionStyle.MUTED));
@@ -449,7 +484,7 @@ public class PluginManagerGUI extends JFrame implements IPluginManagerGui {
 	                        boolean isSelected, boolean hasFocus,
 	                        int row, int column) {
 
-	    	String pluginName = (String)table.getValueAt(row, 0);
+	    	String pluginName = (String) cell(table, row, 0);
 			PluginDTO plugin = getPluginDTO(pluginName);
 	        JLabel labelItem = (JLabel)super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
 	        String warningHtml = plugin == null || plugin.getWarnings().isEmpty()
@@ -480,7 +515,7 @@ public class PluginManagerGUI extends JFrame implements IPluginManagerGui {
 				boolean isSelected, boolean hasFocus,
 				int row, int column) {
 
-			String description = (String)table.getValueAt(row, 1);
+			String description = (String) cell(table, row, 1);
 			JLabel labelItem = (JLabel)super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
 			labelItem.setToolTipText(description);
 			return labelItem;
@@ -537,14 +572,91 @@ public class PluginManagerGUI extends JFrame implements IPluginManagerGui {
 			JButton installOrRemoveBtn = new JButton(ButtonEditor.getButtonString(current, false));
 
 			installOrRemoveBtn.setEnabled(true);
-			model.addRow(new Object[]{noExtensionName, description, installedText, installOrRemoveBtn, current.getLastVersion()});
+			model.addRow(new Object[]{noExtensionName, description, installedText, installOrRemoveBtn, current.getLastVersion(), Boolean.FALSE});
 		}
+		model.addTableModelListener(e -> updatePlan());
+		updatePlan();
 
 		lblSummary.setText(pluginList.size() + I18n.t("plug.plugins") + installedCount + I18n.t("plug.installed") + toUpdateCount + I18n.t("plug.to_update"));
 		table.revalidate();
 		table.repaint();
 		table.setEnabled(true);
 		logger.debug("Table refreshed!");
+	}
+
+	/** The ticked plugins, in the order of the model. */
+	private List<PluginDTO> selectedPlugins() {
+		List<PluginDTO> selected = new ArrayList<PluginDTO>();
+		DefaultTableModel model = (DefaultTableModel) table.getModel();
+		for (int r = 0; r < model.getRowCount(); r++) {
+			if (Boolean.TRUE.equals(model.getValueAt(r, SELECT_COLUMN))) {
+				PluginDTO plugin = getPluginDTO((String) model.getValueAt(r, 0));
+				if (plugin != null) {
+					selected.add(plugin);
+				}
+			}
+		}
+		return selected;
+	}
+
+	private void updatePlan() {
+		if (lblPlan == null) {
+			return;
+		}
+		int[] count = new int[PluginBatch.Op.values().length];
+		List<PluginDTO> selected = selectedPlugins();
+		for (PluginDTO p : selected) {
+			count[PluginBatch.opFor(p).ordinal()]++;
+		}
+		lblPlan.setText(selected.isEmpty() ? I18n.t("plug.plan_empty")
+				: I18n.fmt("plug.plan", count[PluginBatch.Op.INSTALL.ordinal()], count[PluginBatch.Op.UPDATE.ordinal()], count[PluginBatch.Op.REMOVE.ordinal()]));
+		btnApply.setText(I18n.fmt("plug.apply_selected", selected.size()));
+		btnApply.setEnabled(!selected.isEmpty() && !isInstalling);
+	}
+
+	/** Ticks every installed plugin that has a newer version (and nothing else). */
+	private void selectUpdates() {
+		DefaultTableModel model = (DefaultTableModel) table.getModel();
+		for (int r = 0; r < model.getRowCount(); r++) {
+			PluginDTO plugin = getPluginDTO((String) model.getValueAt(r, 0));
+			model.setValueAt(plugin != null && plugin.installationCompleted && !plugin.isUpToDate(), r, SELECT_COLUMN);
+		}
+	}
+
+	private void applySelected() {
+		final List<PluginDTO> selected = selectedPlugins();
+		if (selected.isEmpty() || isInstalling) {
+			return;
+		}
+		StringBuilder question = new StringBuilder("<html><body width='420'>" + I18n.t("plug.batch_confirm") + "<ul>");
+		for (PluginDTO p : selected) {
+			question.append("<li>").append(PluginBatch.opName(PluginBatch.opFor(p))).append(" ").append(PluginManager.displayName(p)).append("</li>");
+		}
+		question.append("</ul></body></html>");
+		if (!dialogHelper.yesOrNo(question.toString(), I18n.t("plug.batch_title"))) {
+			return; // cancelled by user
+		}
+		setInstalling(true);
+		btnApply.setEnabled(false);
+		GuiUtils.launchThreadSafeSwing(() -> {
+			List<PluginBatch.Result> results;
+			try {
+				results = PluginBatch.run(pluginManager, selected);
+			} finally {
+				setInstalling(false);
+			}
+			String report = PluginBatch.report(results);
+			if (PluginBatch.allDone(results)) {
+				dialogHelper.info(report, I18n.t("plug.batch_title"));
+			} else {
+				dialogHelper.warn(report, I18n.t("plug.batch_title"));
+			}
+			try {
+				restart();
+			} catch (Throwable e) {
+				logger.error("Cannot refresh the plugin manager after the batch", e);
+			}
+		});
 	}
 
 	private boolean askIfSureToClose() {

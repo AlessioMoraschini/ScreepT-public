@@ -53,7 +53,7 @@ class JTableButtonRenderer extends JPanel implements TableCellRenderer {
 	public Component getTableCellRendererComponent(JTable table, Object value,
 			boolean isSelected, boolean hasFocus, int row, int column) {
 
-		String pluginName = (String) table.getValueAt(row, 0);
+		String pluginName = (String) PluginManagerGUI.cell(table, row, 0);
 		PluginDTO plugin = pluginManagerInterface.getPluginDTO(pluginName);
 
 		PluginActionStyle.apply(button, plugin);
