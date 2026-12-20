@@ -41,7 +41,7 @@ jobs:
           ALLOWED_HOSTS="${ALLOWED_HOSTS:-am-design-development.com www.am-design-development.com ajax.googleapis.com www.googletagmanager.com}"
           KEYS="MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEeoNVrnBZXoKfQPiQxcVq8OKC5Sjz59yZN+4xiqzK6dVmxbepZ4UVQh22f5reE1wVHPDXiD5ew88IvnIMWQU0Sg==
           MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEyZl5qTEd2NP4k8ZZ6ApuSfiXfBq6HG+wsHdXUMlIuk6XWzhv1nsXyH3VwyQ9QPu2NDQWDxKKJ2UpfuCucg58Pw=="
-          DOWNLOADS_JS_SHA256="f8cb31f7ad59c0e4f6be20cdb0ad8a14ed78d254aa777fac51fe01012ba8fd9a"
+          DOWNLOADS_JS_SHA256="fc2eee2f1a8d4831ad4d717ee2a8ca3654fd07691f9caee317d19515fa66e41e"
           work=$(mktemp -d)
           trap 'rm -rf "$work"' EXIT
 
