@@ -194,11 +194,32 @@ public class PdfDialogsTest {
 	}
 
 	@Test
+	public void pdfInAFolderFindsOnlyPdfAndOnlyDeepWhenRecursive() throws Exception {
+		File top = textPdf(temp.getRoot(), "b.PDF", "T");
+		File sub = temp.newFolder("sub");
+		File deep = textPdf(sub, "a.pdf", "D");
+		temp.newFile("notes.txt");
+		assertEquals(java.util.Arrays.asList(top), PdfDialogs.pdfIn(temp.getRoot(), false));
+		assertEquals(java.util.Arrays.asList(top, deep), PdfDialogs.pdfIn(temp.getRoot(), true));
+	}
+
+	@Test
 	public void mergeNeedsAtLeastTwoFiles() throws Exception {
 		File a = textPdf(temp.getRoot(), "a.pdf", "A");
 		dialogs.expect(dialog -> clickButton(dialog, "Merge..."), click("OK"));
 		PdfDialogs.merge(new JPanel(), a);
 		assertEquals(2, dialogs.seen().size());
+		assertTrue(dialogs.lastSeen(), dialogs.lastSeen().contains("at least two files"));
+	}
+
+	@Test
+	public void mergeNeverListsTheSameFileTwice() throws Exception {
+		File a = textPdf(temp.getRoot(), "a.pdf", "A");
+		dialogs.expect(dialog -> {
+			clickButton(dialog, "Add..."); // a again, with another spelling of the path
+			clickButton(dialog, "Merge...");
+		}, choose(new File(temp.getRoot(), "." + File.separator + "a.pdf")), click("OK"));
+		PdfDialogs.merge(new JPanel(), a);
 		assertTrue(dialogs.lastSeen(), dialogs.lastSeen().contains("at least two files"));
 	}
 

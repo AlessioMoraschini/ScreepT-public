@@ -293,6 +293,38 @@ public class PdfToolsTest {
 	}
 
 	@Test
+	public void mergeCanWriteTheSourceNameOnEveryPage() throws Exception {
+		File a = textPdf(temp.getRoot(), "alpha.pdf", "A1", "A2");
+		File b = textPdf(temp.getRoot(), "beta.pdf", "B1");
+		File out = new File(temp.getRoot(), "merged.pdf");
+		String[] names = { "A1 alpha.pdf", "A2 alpha.pdf", "B1 beta.pdf" };
+		for (PdfTools.LabelPlace place : PdfTools.LabelPlace.values()) {
+			PdfTools.merge(Arrays.asList(a, b), out, place);
+			String[] texts = pageTexts(out);
+			assertEquals(place.name(), names.length, texts.length);
+			for (int i = 0; i < names.length; i++) {
+				for (String word : names[i].split(" ")) {
+					assertTrue(place.name() + " " + texts[i], texts[i].contains(word));
+				}
+			}
+		}
+		assertTrue(leftovers(temp.getRoot()).isEmpty());
+	}
+
+	@Test
+	public void mergeLabelOfARotatedPageStaysOnThePage() throws Exception {
+		File a = textPdf(temp.getRoot(), "rot.pdf", "R1");
+		try (PDDocument doc = PdfTools.load(a)) {
+			doc.getPage(0).setRotation(90);
+			doc.save(a);
+		}
+		File out = new File(temp.getRoot(), "merged.pdf");
+		PdfTools.merge(Arrays.asList(a), out, PdfTools.LabelPlace.TOP_RIGHT);
+		assertTrue(pageTexts(out)[0].contains("rot.pdf"));
+		assertEquals(90, PdfFixtures.rotation(out, 0));
+	}
+
+	@Test
 	public void mergeWithACorruptSourceFailsAndWritesNothing() throws Exception {
 		File a = textPdf(temp.getRoot(), "a.pdf", "A1");
 		File garbage = temp.newFile("garbage.pdf");

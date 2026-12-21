@@ -125,6 +125,7 @@ public class HtmlViewerPanel extends JPanel {
 	public HtmlViewerPanel(boolean compact) {
 		super(new BorderLayout());
 
+		xhtml.getSharedContext().setReplacedElementFactory(new AnimatedImageFactory());
 		xhtml.setOpaque(true);
 		xhtml.setInteractive(true);
 		xhtml.setMaxFontScale(3f);

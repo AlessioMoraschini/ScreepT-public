@@ -36,10 +36,14 @@ import org.apache.pdfbox.io.MemoryUsageSetting;
 import org.apache.pdfbox.multipdf.PDFMergerUtility;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.PDPageTree;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.interactive.action.PDActionGoTo;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink;
+import org.apache.pdfbox.util.Matrix;
 
 import gui.commons.treeutils.WrittenFiles;
 
@@ -139,14 +143,104 @@ public final class PdfTools {
 	}
 
 	public static void merge(List<File> sources, File target) throws IOException {
-		writeAtomically(target, temporary -> {
-			PDFMergerUtility merger = new PDFMergerUtility();
-			for (File source : sources) {
-				merger.addSource(source);
+		merge(sources, target, null);
+	}
+
+	/** Where the name of the source file is written on each of its pages */
+	public enum LabelPlace {
+		TOP_LEFT(true, 0), TOP_CENTER(true, 1), TOP_RIGHT(true, 2), BOTTOM_LEFT(false, 0), BOTTOM_CENTER(false, 1), BOTTOM_RIGHT(false, 2);
+
+		final boolean top;
+		final int align; // 0 left, 1 center, 2 right
+
+		LabelPlace(boolean top, int align) {
+			this.top = top;
+			this.align = align;
+		}
+
+		public static LabelPlace of(boolean top, int align) {
+			for (LabelPlace place : values()) {
+				if (place.top == top && place.align == align) {
+					return place;
+				}
 			}
-			merger.setDestinationFileName(temporary.getAbsolutePath());
-			merger.mergeDocuments(MemoryUsageSetting.setupMixed(MEMORY_BEFORE_DISK));
+			return TOP_RIGHT;
+		}
+	}
+
+	/** As merge, and with a place also writes on every page the name of the file it comes from */
+	public static void merge(List<File> sources, File target, LabelPlace place) throws IOException {
+		writeAtomically(target, temporary -> {
+			List<File> stamped = new ArrayList<>();
+			try {
+				PDFMergerUtility merger = new PDFMergerUtility();
+				for (File source : sources) {
+					File input = source;
+					if (place != null) {
+						input = Files.createTempFile(temporary.getAbsoluteFile().getParentFile().toPath(), ".screept-", ".label.tmp").toFile();
+						stamped.add(input);
+						label(source, place, input);
+					}
+					merger.addSource(input);
+				}
+				merger.setDestinationFileName(temporary.getAbsolutePath());
+				merger.mergeDocuments(MemoryUsageSetting.setupMixed(MEMORY_BEFORE_DISK));
+			} finally {
+				for (File file : stamped) {
+					Files.deleteIfExists(file.toPath());
+				}
+			}
 		});
+	}
+
+	private static final float LABEL_SIZE = 9f;
+	private static final float LABEL_MARGIN = 14f;
+
+	/** Writes the file name on each page of the source, upright as the page is shown, and saves the result */
+	private static void label(File source, LabelPlace place, File output) throws IOException {
+		PDType1Font font = PDType1Font.HELVETICA;
+		String text = printable(source.getName(), font);
+		float width = font.getStringWidth(text) / 1000f * LABEL_SIZE;
+		try (PDDocument document = load(source)) {
+			for (PDPage page : document.getPages()) {
+				PDRectangle box = page.getCropBox();
+				int rotation = ((page.getRotation() % 360) + 360) % 360;
+				float w = box.getWidth();
+				float h = box.getHeight();
+				float shownWidth = rotation % 180 == 0 ? w : h;
+				float shownHeight = rotation % 180 == 0 ? h : w;
+				float vx = place.align == 0 ? LABEL_MARGIN : place.align == 1 ? (shownWidth - width) / 2 : shownWidth - LABEL_MARGIN - width;
+				vx = Math.max(2f, vx);
+				float vy = place.top ? shownHeight - LABEL_MARGIN - LABEL_SIZE * 0.7f : LABEL_MARGIN - LABEL_SIZE * 0.3f;
+				// from the shown page (origin bottom left) to the page as stored
+				float x = rotation == 0 ? vx : rotation == 90 ? w - vy : rotation == 180 ? w - vx : vy;
+				float y = rotation == 0 ? vy : rotation == 90 ? vx : rotation == 180 ? h - vy : h - vx;
+				try (PDPageContentStream content = new PDPageContentStream(document, page, PDPageContentStream.AppendMode.APPEND, true, true)) {
+					content.beginText();
+					content.setFont(font, LABEL_SIZE);
+					content.setNonStrokingColor(0.25f, 0.25f, 0.25f);
+					content.setTextMatrix(Matrix.getRotateInstance(Math.toRadians(rotation), box.getLowerLeftX() + x, box.getLowerLeftY() + y));
+					content.showText(text);
+					content.endText();
+				}
+			}
+			document.save(output);
+		}
+	}
+
+	/** The name with what the standard font cannot draw replaced by "?" */
+	private static String printable(String name, PDType1Font font) {
+		StringBuilder result = new StringBuilder();
+		name.codePoints().forEach(codePoint -> {
+			String character = new String(Character.toChars(codePoint));
+			try {
+				font.encode(character);
+				result.append(character);
+			} catch (IOException | IllegalArgumentException e) {
+				result.append('?');
+			}
+		});
+		return result.toString();
 	}
 
 	public static void rotate(PDDocument document, int[] pages, int degrees) {
