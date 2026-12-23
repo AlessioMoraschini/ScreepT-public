@@ -21,7 +21,9 @@ package gui.commons.help;
 import java.awt.BorderLayout;
 import java.awt.Dialog;
 import java.awt.Dimension;
+import java.awt.Insets;
 import java.awt.Rectangle;
+import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.event.KeyEvent;
 import java.awt.event.WindowAdapter;
@@ -44,7 +46,10 @@ public class GuideHelpDialog extends JDialog {
 	private static final long serialVersionUID = 1L;
 
 	private final HtmlViewerPanel viewer = new HtmlViewerPanel(true);
+	private final JButton maximize = ToolStyle.button("", null, null);
 	private String anchor;
+	/** Where the window was before it was maximized; null while it is not */
+	private Rectangle normalBounds;
 
 	GuideHelpDialog(Window owner, Consumer<String> fullGuide, Runnable onClosed) {
 		super(owner, I18n.t("help.title"), Dialog.ModalityType.MODELESS);
@@ -54,13 +59,18 @@ public class GuideHelpDialog extends JDialog {
 		full.setVisible(fullGuide != null);
 		full.addActionListener(e -> fullGuide.accept(anchor));
 		close.addActionListener(e -> dispose()); // closed by user
+		maximize.setName("maximize");
+		maximize.addActionListener(e -> toggleMaximized());
+		describeMaximize();
 
-		JPanel buttons = new JPanel(new MigLayout("insets 6 10 8 10, hidemode 3", "[]push[]", ""));
+		JPanel buttons = new JPanel(new MigLayout("insets 6 10 8 10, hidemode 3", "[][]push[]", ""));
 		buttons.add(full);
+		buttons.add(maximize, full.isVisible() ? "" : "span 2");
 		buttons.add(close);
 		add(viewer, BorderLayout.CENTER);
 		add(buttons, BorderLayout.SOUTH);
 		ToolStyle.bindKey(this, KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "closeHelp", this::dispose);
+		ToolStyle.bindKey(this, KeyStroke.getKeyStroke(KeyEvent.VK_F11, 0), "maximizeHelp", this::toggleMaximized);
 		viewer.setOnEscape(this::dispose); // closed by user
 		setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 		addWindowListener(new WindowAdapter() {
@@ -72,8 +82,28 @@ public class GuideHelpDialog extends JDialog {
 
 		// not pack(): the page is laid out later and has no useful preferred size
 		Rectangle screen = (owner != null ? owner.getGraphicsConfiguration() : getGraphicsConfiguration()).getBounds();
-		setSize(new Dimension(Math.min(820, screen.width - 80), Math.min(660, screen.height - 100)));
+		setSize(new Dimension(Math.min(1060, screen.width - 80), Math.min(800, screen.height - 100)));
 		setLocationRelativeTo(owner);
+	}
+
+	/** A dialog has no maximize button of its own; it stays a dialog because it must work over a modal one too */
+	private void toggleMaximized() {
+		if (normalBounds == null) {
+			normalBounds = getBounds();
+			Rectangle screen = getGraphicsConfiguration().getBounds();
+			Insets taskBar = Toolkit.getDefaultToolkit().getScreenInsets(getGraphicsConfiguration());
+			setBounds(screen.x + taskBar.left, screen.y + taskBar.top, screen.width - taskBar.left - taskBar.right,
+					screen.height - taskBar.top - taskBar.bottom);
+		} else {
+			setBounds(normalBounds);
+			normalBounds = null;
+		}
+		describeMaximize();
+	}
+
+	private void describeMaximize() {
+		maximize.setText(I18n.t(normalBounds == null ? "help.maximize" : "help.restore"));
+		maximize.setToolTipText("F11");
 	}
 
 	void showSection(String id, File[] guides) {
