@@ -235,6 +235,10 @@ public class ClipboardView extends JPanel implements Scrollable {
 				return;
 			}
 			flush();
+			if (dirty) { // not saved (disk full, file locked): loading another one would lose the text
+				fillCombo(listNames(), loadedName);
+				return;
+			}
 			load(chosen, false);
 		});
 		// the list follows the folder: files added or removed outside show up when the list opens
