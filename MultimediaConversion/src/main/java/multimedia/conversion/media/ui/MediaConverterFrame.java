@@ -22,6 +22,8 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.Window;
 import java.awt.event.KeyEvent;
 import java.io.File;
@@ -47,6 +49,7 @@ import javax.swing.JTextField;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
+import javax.swing.UIManager;
 import javax.swing.table.AbstractTableModel;
 
 import gui.commons.dialogutils.NativeFileChooser;
@@ -73,7 +76,28 @@ public class MediaConverterFrame extends JFrame {
 
 	private final transient List<Item> items = new ArrayList<Item>();
 	private final Model model = new Model();
-	private final JTable table = new JTable(model);
+	private final JTable table = new JTable(model) {
+		private static final long serialVersionUID = 1L;
+
+		/** An empty table does not say what to do */
+		@Override
+		protected void paintComponent(Graphics graphics) {
+			super.paintComponent(graphics);
+			if (getRowCount() > 0) {
+				return;
+			}
+			Graphics2D g = (Graphics2D) graphics.create();
+			Object hints = java.awt.Toolkit.getDefaultToolkit().getDesktopProperty("awt.font.desktophints");
+			if (hints instanceof java.util.Map) {
+				g.addRenderingHints((java.util.Map<?, ?>) hints);
+			}
+			g.setColor(UIManager.getColor("Label.disabledForeground"));
+			g.setFont(getFont());
+			String hint = I18n.t("media.drop_hint");
+			g.drawString(hint, Math.max(8, (getWidth() - g.getFontMetrics().stringWidth(hint)) / 2), getHeight() / 2);
+			g.dispose();
+		}
+	};
 	private final JComboBox<OutputFormat> format = new JComboBox<OutputFormat>();
 	private final JTextField folder = new JTextField(24);
 	private final JButton add = new JButton(I18n.t("media.add"));
@@ -135,7 +159,6 @@ public class MediaConverterFrame extends JFrame {
 		folder.setToolTipText(I18n.t("media.same_folder"));
 		bottom.add(row(new JLabel(I18n.t("media.output_folder")), folder, browse, new JLabel(I18n.t("media.same_folder"))));
 		bottom.add(row(start, cancel));
-		progress.setStringPainted(true);
 		bottom.add(progress);
 		content.add(bottom, BorderLayout.SOUTH);
 		setContentPane(content);
@@ -159,6 +182,8 @@ public class MediaConverterFrame extends JFrame {
 
 	/** Folders and files already in the list are skipped */
 	public void addFiles(List<File> files) {
+		// an engine refused once is not proposed again for each of the other files
+		Set<MediaEngine> refused = new LinkedHashSet<MediaEngine>();
 		for (File file : files) {
 			boolean present = !file.isFile();
 			for (Item item : items) {
@@ -166,7 +191,11 @@ public class MediaConverterFrame extends JFrame {
 			}
 			if (!present) {
 				Item item = new Item(file);
-				if (MediaEngines.forFile(file) == null || !MediaEngines.ensureReady(this, file)) {
+				MediaEngine engine = MediaEngines.forFile(file);
+				if (engine != null && !refused.contains(engine) && !MediaEngines.ensureReady(this, file)) {
+					refused.add(engine);
+				}
+				if (engine == null || refused.contains(engine)) {
 					item.status = I18n.t("media.unsupported");
 				}
 				items.add(item);
@@ -230,6 +259,7 @@ public class MediaConverterFrame extends JFrame {
 		browse.setEnabled(!running);
 		start.setEnabled(!running && format.getItemCount() > 0);
 		cancel.setEnabled(running);
+		progress.setStringPainted(running || progress.getValue() > 0);
 	}
 
 	void convert() {
@@ -295,7 +325,10 @@ public class MediaConverterFrame extends JFrame {
 	private void show(final Item item, final String status) {
 		SwingUtilities.invokeLater(() -> {
 			item.status = status;
-			model.fireTableDataChanged();
+			int row = items.indexOf(item);
+			if (row >= 0) {
+				model.fireTableRowsUpdated(row, row); // keeps the selection
+			}
 		});
 	}
 

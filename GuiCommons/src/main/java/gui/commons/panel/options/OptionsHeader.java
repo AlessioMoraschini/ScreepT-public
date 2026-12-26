@@ -18,6 +18,7 @@
  */
 package gui.commons.panel.options;
 
+import various.common.light.i18n.I18n;
 import gui.commons.help.GuideHelp;
 import various.common.light.gui.ShortcutKeys;
 import java.awt.Font;
@@ -63,11 +64,11 @@ public class OptionsHeader extends JPanel {
 		super(new MigLayout("insets 14 18 10 18", "[]push[][]"));
 
 		Font base = UIManager.getFont("Label.font");
-		JLabel titleLabel = new JLabel(title);
+		JLabel titleLabel = new JLabel(I18n.tr(title));
 		titleLabel.setFont(base.deriveFont(Font.BOLD, base.getSize2D() + TITLE_FONT_DELTA));
 
 		searchField.setFont(base.deriveFont(base.getSize2D() + OptionSection.OPTION_FONT_DELTA));
-		searchField.putClientProperty("JTextField.placeholderText", "Search options (Ctrl+F)");
+		searchField.putClientProperty("JTextField.placeholderText", I18n.t("gui.search_options_ctrl_f"));
 		searchField.putClientProperty("JTextField.showClearButton", Boolean.TRUE);
 		searchField.setToolTipText("Filters the shown options only: saving always saves all of them");
 		searchField.getDocument().addDocumentListener(new DocumentListener() {

@@ -27,6 +27,7 @@ import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 import javax.swing.border.LineBorder;
 import javax.swing.filechooser.FileSystemView;
 
@@ -157,10 +158,11 @@ public class FileDropList extends JPanel implements DropTargetListener {
 	}
 
 	public void applyDarkColor() {
-    	list.setBackground(Color.DARK_GRAY);
-    	this.setBackground(Color.DARK_GRAY);
-    	list.setForeground(Color.LIGHT_GRAY);
-    	this.setForeground(Color.LIGHT_GRAY);
+    	// the colors of the current theme (the name of the method is older than the themes)
+    	list.setBackground(UIManager.getColor("List.background"));
+    	this.setBackground(UIManager.getColor("List.background"));
+    	list.setForeground(UIManager.getColor("List.foreground"));
+    	this.setForeground(UIManager.getColor("List.foreground"));
     }
 
     // Sample "how to use"
@@ -315,10 +317,6 @@ class FileListCellRenderer extends DefaultListCellRenderer {
     private static final long serialVersionUID = -7799441088157759804L;
     private FileSystemView fileSystemView;
     private JLabel label;
-    private Color textSelectionColor = Color.WHITE;
-    private Color backgroundSelectionColor = Color.DARK_GRAY.brighter();
-    private Color textNonSelectionColor = Color.WHITE.darker();
-    private Color backgroundNonSelectionColor = Color.DARK_GRAY;
 
     FileListCellRenderer() {
         label = new JLabel();
@@ -341,11 +339,11 @@ class FileListCellRenderer extends DefaultListCellRenderer {
         label.setToolTipText(file.getPath());
 
         if (selected) {
-            label.setBackground(backgroundSelectionColor);
-            label.setForeground(textSelectionColor);
+            label.setBackground(list.getSelectionBackground());
+            label.setForeground(list.getSelectionForeground());
         } else {
-            label.setBackground(backgroundNonSelectionColor);
-            label.setForeground(textNonSelectionColor);
+            label.setBackground(list.getBackground());
+            label.setForeground(list.getForeground());
         }
 
         return label;

@@ -20,6 +20,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.UIManager;
+import javax.swing.BorderFactory;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 
@@ -74,7 +75,7 @@ public class ScreepTGuiFactory {
 		txtFieldSelectedFiles.setMargin(new Insets(8, 8, 8, 8));
 		txtFieldSelectedFiles.setMinimumSize(new Dimension(320, 70));
 		txtFieldSelectedFiles.setPreferredSize(new Dimension(320, 70));
-		txtFieldSelectedFiles.setFont(ScreepTGuiFactory.DEFAULT_TEXT_AREA_FONT.deriveFont(17f));
+		txtFieldSelectedFiles.setFont(ScreepTGuiFactory.DEFAULT_TEXT_AREA_FONT.deriveFont(14f));
 		txtFieldSelectedFiles.setEditable(false);
 		txtFieldSelectedFiles.setAutoscrolls(true);
 		txtFieldSelectedFiles.setBorder(new LineBorder(Color.DARK_GRAY));
@@ -85,7 +86,7 @@ public class ScreepTGuiFactory {
 
 	public static void setSelectedFileLbl(List<File> selected, JTextArea txtFieldSelectedFiles) {
 		if (selected == null || selected.isEmpty() || !selected.get(0).exists()) {
-			txtFieldSelectedFiles.setText("\n Nothing selected (drag your files here)");
+			txtFieldSelectedFiles.setText(I18n.t("ui.nothing_selected_drag_your_files_here"));
 			styleSelectedFilesArea(txtFieldSelectedFiles, true);
 		} else {
 			String fileConcatNames = "";
@@ -100,11 +101,12 @@ public class ScreepTGuiFactory {
 		}
 	}
 
-	// selected files box: yellow = nothing selected, green = selection; muted variants on dark themes
-	private static final Color FILES_EMPTY_LIGHT = new Color(252, 240, 146);
+	// selected files box: a dashed drop area while nothing is selected, green = selection; muted variants on dark themes
+	private static final Color FILES_EMPTY_LIGHT = new Color(250, 250, 250);
 	private static final Color FILES_SELECTED_LIGHT = new Color(208, 252, 146);
-	private static final Color FILES_EMPTY_DARK = new Color(77, 68, 31);
+	private static final Color FILES_EMPTY_DARK = new Color(30, 31, 34);
 	private static final Color FILES_SELECTED_DARK = new Color(47, 71, 36);
+	private static final Color FILES_BORDER = new Color(110, 116, 126);
 	private static final Color FILES_TEXT_DARK = new Color(223, 225, 229);
 
 	private static final String FILES_EMPTY_PROPERTY = "screept.selectedFiles.empty";
@@ -112,6 +114,9 @@ public class ScreepTGuiFactory {
 	private static void styleSelectedFilesArea(JTextArea area, boolean empty) {
 		area.putClientProperty(FILES_EMPTY_PROPERTY, empty);
 		boolean dark = isDarkTheme();
+		area.setBorder(BorderFactory.createCompoundBorder(
+				empty ? BorderFactory.createDashedBorder(FILES_BORDER, 1.2f, 5, 4, true) : BorderFactory.createLineBorder(FILES_BORDER, 1, true),
+				BorderFactory.createEmptyBorder(8, 10, 8, 10)));
 		if (dark) {
 			area.setBackground(empty ? FILES_EMPTY_DARK : FILES_SELECTED_DARK);
 			area.setForeground(FILES_TEXT_DARK);
@@ -128,7 +133,7 @@ public class ScreepTGuiFactory {
 	}
 
 	protected static String getStringSourcesSummary(List<File> selected) {
-		String outcome = "\n Nothing selected (drag your files here)";
+		String outcome = I18n.t("ui.nothing_selected_drag_your_files_here");
 		int directories = 0;
 		int files = 0;
 		if(selected != null) {

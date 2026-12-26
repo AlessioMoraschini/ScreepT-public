@@ -137,7 +137,7 @@ public class HashCheckerFrame extends ParentFrame {
 
 		logger.info(this.getClass().getName() + " - Starting...");
 
-		setTitle("File Hash Checker");
+		setTitle(I18n.tr("File Hash Checker"));
 		GuiUtilsExtended.setFrameIcon(IconsPathConfigurator.ICON_HASHING, this);
 
 		synchronized (SELECTED) {
