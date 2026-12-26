@@ -110,7 +110,30 @@ public final class ToolStyle {
 	/** Secondary text color (descriptions, hints) */
 	public static Color muted() {
 		Color color = UIManager.getColor("Label.disabledForeground");
-		return color != null ? color : Color.GRAY;
+		return readable(color != null ? color : Color.GRAY, UIManager.getColor("Label.foreground"), UIManager.getColor("Panel.background"));
+	}
+
+	/** Color of an error message written on the window: the red of the buttons, readable as text too */
+	public static Color errorText() {
+		return readable(RED, UIManager.getColor("Label.foreground"), UIManager.getColor("Panel.background"));
+	}
+
+	/** Contrast of a normal text that everybody can read (WCAG AA) */
+	static final double MIN_CONTRAST = 4.5;
+
+	/** The color, moved toward the text color only as much as it takes to be readable: a disabled look is not for text to read */
+	static Color readable(Color color, Color text, Color background) {
+		if (text == null || background == null) {
+			return color;
+		}
+		Color result = color;
+		for (int i = 1; i <= 10 && contrast(result, background) < MIN_CONTRAST; i++) {
+			float k = i / 10f;
+			result = new Color(Math.round(color.getRed() + (text.getRed() - color.getRed()) * k),
+					Math.round(color.getGreen() + (text.getGreen() - color.getGreen()) * k),
+					Math.round(color.getBlue() + (text.getBlue() - color.getBlue()) * k));
+		}
+		return result;
 	}
 
 	/** True when the current look and feel has a dark background */

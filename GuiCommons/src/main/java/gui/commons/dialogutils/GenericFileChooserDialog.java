@@ -166,6 +166,8 @@ public class GenericFileChooserDialog {
         	File selectedFile = fileChooser.getSelectedFile();
         	String givenExtension = FilenameUtils.getExtension(selectedFile.getName());
         	if(selectedFile==null || !ext.equalsIgnoreCase(givenExtension)) {
+        		blockEventsModal.set(false);
+        		resetLaf(oldLaf);
         		throw new Exception("File extension not supported! Please select a valid file between "+Arrays.toString(writerNames));
         	}else {
         		correctFile = selectedFile;

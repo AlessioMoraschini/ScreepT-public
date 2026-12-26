@@ -262,6 +262,7 @@ public class TreeFileMouseListenerBasicFileNamed implements KeyListener {
 	            TreePath[] treeSelArr = tree.getSelectionPaths();
 	            String currFilesString = (treeSelArr.length == 1)? ((FileNamed)treeSelArr[0].getLastPathComponent()).toString() : "selected files" ;
             	if(treeSelArr.length!= 0 && new JOptionHelperExtended(null).yesOrNo(I18n.fmt("msg.delete_from_disk_q", currFilesString), null)){
+		            List<String> notDeleted = new ArrayList<>();
 		            for(TreePath tp : treeSelArr) {
 
 		            	FileNamed node = (FileNamed)tp.getLastPathComponent();
@@ -273,7 +274,13 @@ public class TreeFileMouseListenerBasicFileNamed implements KeyListener {
 		            		FileWorker.deleteDirContentInclRoot(node.mFile);
 		            		logger.info(node.mFile + "Emptied and Deleted!");
 		            	}
+		            	if (selectedFile.exists()) {
+		            		notDeleted.add(selectedFile.getName());
+		            	}
 			        }
+		            if (!notDeleted.isEmpty()) {
+		            	new JOptionHelperExtended(null).warn(I18n.fmt("diskusage.not_deleted", String.join(", ", notDeleted)));
+		            }
 
 	            }else {
 	            	String msg = I18n.t("msg.skipped_by_user");

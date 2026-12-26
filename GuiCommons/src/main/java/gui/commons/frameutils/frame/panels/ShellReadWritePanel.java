@@ -221,6 +221,7 @@ public class ShellReadWritePanel extends ParentPanel {
 		header.add(loadNewSavePanel);
 
 		clcButton = ScreepTGuiFactory.getButton("", null, null, IconsPathConfigurator.ICON_TEXT_CLEAR, true);
+		clcButton.setToolTipText(various.common.light.i18n.I18n.t("ui.clear"));
 		header.add(clcButton);
 
 		checkBoxAutoscroll = ScreepTGuiFactory.getCheckBox(I18n.t("gui.autoscroll"), I18n.t("gui.enable_disable_output_text_area_auto"), false);

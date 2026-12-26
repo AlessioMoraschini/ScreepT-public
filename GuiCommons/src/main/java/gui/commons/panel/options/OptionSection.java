@@ -121,7 +121,7 @@ public class OptionSection extends JPanel {
 		if (description != null && !description.isEmpty()) {
 			JLabel descriptionLabel = new JLabel(description);
 			descriptionLabel.setFont(base.deriveFont(base.getSize2D() + OPTION_FONT_DELTA - 1f));
-			descriptionLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+			descriptionLabel.setForeground(gui.commons.frameutils.frame.arch.ToolStyle.muted());
 			header.add(descriptionLabel, "gapleft 24");
 		}
 

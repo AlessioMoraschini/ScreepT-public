@@ -88,7 +88,7 @@ public class FilePropertiesFrame extends JFrame {
 
 	public File fileUnderAnalysis;
 
-	private final JPanel content = new JPanel(new MigLayout("insets 14 18 14 18, fillx, gapy 4, hidemode 3", "[130!, right][grow, fill][]"));
+	private final JPanel content = new JPanel(new MigLayout("insets 14 18 14 18, fillx, gapy 4, hidemode 3", "[130::, right][grow, fill][]"));
 	private final List<SwingWorker<?, ?>> workers = new ArrayList<SwingWorker<?, ?>>();
 	private final List<JComponent> hashSection = new ArrayList<JComponent>();
 	private final List<JComponent> folderSection = new ArrayList<JComponent>();

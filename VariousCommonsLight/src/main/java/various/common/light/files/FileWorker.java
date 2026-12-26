@@ -26,18 +26,18 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
 import java.io.FileReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
-import java.io.PrintWriter;
+import java.io.OutputStream;
 import java.io.UnsupportedEncodingException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -65,6 +65,14 @@ public class FileWorker {
 		long startTime = System.currentTimeMillis();
 
 		File esit = null;
+
+		if (!source.isFile()) {
+			logger.error("Nothing to copy, missing file: " + source);
+			return null; // the destination is left as it is
+		}
+		if (overwrite && isSameFile(source, dest)) {
+			return dest; // a file over itself: deleting the destination would delete the source
+		}
 
 		// if dir not existing or dest file not existing
 		if(!dest.exists()) {
@@ -101,6 +109,56 @@ public class FileWorker {
 
 		logger.info("copyFile -> Finished in " + String.valueOf(System.currentTimeMillis()-startTime) + " ms");
 		return esit;
+	}
+
+	private static boolean isSameFile(File a, File b) {
+		try {
+			return a.exists() && b.exists() && Files.isSameFile(a.toPath(), b.toPath());
+		} catch (IOException e) {
+			return a.getAbsoluteFile().equals(b.getAbsoluteFile());
+		}
+	}
+
+	/** A symbolic link or a Windows junction to a folder: a recursive delete must remove the link, never what it points to */
+	public static boolean isFolderLink(File folder) {
+		Path path = folder.toPath().toAbsolutePath().normalize();
+		try {
+			if (Files.isSymbolicLink(path)) {
+				return true;
+			}
+			// junctions are "other"; the folders of a cloud drive can be too, but their real path is their own
+			return path.getParent() != null
+					&& Files.readAttributes(path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS).isOther()
+					&& !path.toRealPath().toFile().equals(new File(path.getParent().toRealPath().toFile(), path.getFileName().toString()));
+		} catch (IOException e) {
+			return false;
+		}
+	}
+
+	/**
+	 * Renames a file. Changing only upper/lower case works too (on Windows the new name "exists": it is the file itself).
+	 * @param overwrite an existing file with the new name is replaced; a folder never is
+	 */
+	public static void renameFile(File from, File to, boolean overwrite) throws IOException {
+		if (isCaseOnlyRename(from, to)) {
+			if (!from.renameTo(to)) {
+				throw new IOException("Cannot rename " + from + " to " + to.getName());
+			}
+			return;
+		}
+		if (to.isDirectory()) {
+			throw new IOException("A folder has this name: " + to);
+		}
+		if (overwrite) {
+			Files.move(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING);
+		} else {
+			Files.move(from.toPath(), to.toPath());
+		}
+	}
+
+	/** Same file, name different only in upper/lower case */
+	public static boolean isCaseOnlyRename(File from, File to) {
+		return !from.getName().equals(to.getName()) && from.getName().equalsIgnoreCase(to.getName()) && isSameFile(from, to);
 	}
 
 	public static boolean appendFileTxtArea(
@@ -232,43 +290,88 @@ public class FileWorker {
 		return writeStringToFileEncoded(source, outFile, overwrite, null);
 	}
 
-	/** Same, writing with the given encoding (null: the default one of the application) */
+	/**
+	 * Same, writing with the given encoding (null: the default one of the application).
+	 * An existing file is never deleted: the new content is first written in full beside it (encoding, space on disk), then over it,
+	 * so permissions, attributes and links stay. If the last step fails the copy beside is kept.
+	 */
 	public static boolean writeStringToFileEncoded(String source, File outFile, boolean overwrite, String encoding) throws IOException {
 
 		long startTime = System.currentTimeMillis();
 		logger.info("writeStringToFile -> Start (outFile : " + outFile + ")");
 
-		if(outFile.exists()) {
-			boolean deleted = true;
-			boolean recreated = false;
-			if (overwrite) {
-				deleted = outFile.delete();
-				recreated = outFile.createNewFile();
-			}else {
+		byte[] content = source.getBytes(encoding != null ? encoding : System.getProperty("file.encoding"));
+
+		if (outFile.exists() && overwrite) {
+			overwriteSafely(content, outFile);
+		} else {
+			if (outFile.exists()) {
 				outFile = FileWorker.renameJavaObjFile(outFile);
-				recreated = outFile.createNewFile();
 			}
-
-			if(!recreated || !deleted) {
+			if (!outFile.createNewFile()) {
 				return false;
 			}
-
-		}else {
-			boolean recreated = outFile.createNewFile();
-			if(!recreated) {
-				return false;
-			}
+			Files.write(outFile.toPath(), content);
 		}
-
-		OutputStreamWriter outputStreamWriter = new OutputStreamWriter(new FileOutputStream(outFile), encoding != null ? encoding : System.getProperty("file.encoding"));
-		PrintWriter out = new PrintWriter(outputStreamWriter);
-		out.write(source);
-
-		out.close();
-		outputStreamWriter.close();
 
 		logger.info("writeStringToFile -> Finished in " + String.valueOf(System.currentTimeMillis()-startTime) + " ms");
 		return true;
+	}
+
+	/** Tests replace it to fail in the middle of a write */
+	interface Opener {
+		OutputStream open(File target) throws IOException;
+	}
+
+	static Opener overwriteOpener = target -> Files.newOutputStream(target.toPath(), StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
+
+	private static OutputStream openForOverwrite(File target) throws IOException {
+		return overwriteOpener.open(target);
+	}
+
+	private static void overwriteSafely(byte[] content, File target) throws IOException {
+		if (!target.isFile()) {
+			throw new IOException("Not a file: " + target);
+		}
+		File copy = new File(target.getAbsoluteFile().getParentFile(), target.getName() + "~.tmp"); // OneDrive does not sync .tmp files
+		boolean copied = false;
+		if (!copy.exists()) {
+			boolean created = false;
+			try {
+				created = copy.createNewFile();
+			} catch (IOException e) {
+				logger.debug("No safety copy in this folder, writing directly: " + target);
+			}
+			if (created) {
+				try {
+					Files.write(copy.toPath(), content);
+					copied = true;
+				} finally {
+					if (!copied) {
+						copy.delete(); // disk full: the file is still the old one
+					}
+				}
+			}
+		}
+		// a read-only file has always been saved: it stays read-only
+		boolean readOnly = !target.canWrite() && target.setWritable(true);
+		boolean touched = false;
+		try (OutputStream out = openForOverwrite(target)) {
+			touched = true;
+			out.write(content);
+		} catch (IOException e) {
+			if (copied && !touched) {
+				copy.delete(); // refused before touching the file (in use, no permission): the old content is still there
+			}
+			throw e; // touched: the file can be cut, the copy beside it is the only complete one and stays
+		} finally {
+			if (readOnly) {
+				target.setWritable(false);
+			}
+		}
+		if (copied) {
+			copy.delete();
+		}
 	}
 
 	public static String readFileAsString(
@@ -547,7 +650,7 @@ public class FileWorker {
 		long startTime = System.currentTimeMillis();
 		out.println("deleteDirContentInclRoot -> Start...");
 
-		File[] files = folder.listFiles();
+		File[] files = isFolderLink(folder) ? null : folder.listFiles();
 	    if(files!=null) { //some JVMs return null for empty dirs
 	    	for(File f: files) {
 		        try {
@@ -570,7 +673,9 @@ public class FileWorker {
 	    }
 
 	    // at the end delete given container folder too
-	    folder.delete();
+	    if (!folder.delete() && folder.exists()) {
+	    	deleted = false;
+	    }
 
 	    logger.info("deleteDirContentInclRoot -> Finished in " + String.valueOf(System.currentTimeMillis()-startTime) + " ms");
 	    return deleted;
@@ -732,14 +837,26 @@ public class FileWorker {
 
 		boolean esit = true;
 		extListCommaSeparated = StringWorker.trimToEmpty(extListCommaSeparated);
+		// every file only when nothing at all is specified: an empty item of a list ("jpg,,txt") matches nothing
+		boolean everyFile = extListCommaSeparated.isEmpty() || extListCommaSeparated.equals("*");
 		String[] extensionsList = extListCommaSeparated.split(",");
 		for(String currExtension : extensionsList) {
 			currExtension = currExtension.trim(); // remove whitespaces at start and at end
+			if (currExtension.startsWith("*")) {
+				currExtension = currExtension.substring(1); // "*.txt"
+			}
 			currExtension = FileVarious.removeIllegalCharsFromExtension(currExtension);
+			if (!everyFile && currExtension.replace(".", "").isEmpty()) {
+				continue;
+			}
 
-			// delete content of current cleaned extension
-			esit = true;
-			File[] foundCurrExtContent = rootDir.listFiles(CustomFileFilters.customTypeFilter(CustomFileFilters.FILE_ONLY, currExtension, true));
+			// delete content of current cleaned extension: "txt" is ".txt", not every name that ends with those letters
+			String suffix = everyFile || currExtension.startsWith(".") ? currExtension : "." + currExtension;
+			File[] foundCurrExtContent = rootDir.listFiles(CustomFileFilters.customTypeFilter(CustomFileFilters.FILE_ONLY, suffix, true));
+			if (foundCurrExtContent == null) {
+				esit = false; // folder that cannot be read
+				continue;
+			}
 			if(foundCurrExtContent.length != 0) {
 				response.setNothingFound(false);
 			}
@@ -758,7 +875,10 @@ public class FileWorker {
 
 			// recursion for found folders inside current
 			File[] foundCurrDirs = rootDir.listFiles(CustomFileFilters.customTypeFilter(CustomFileFilters.DIR_ONLY));
-			for(File currentFoundDir : foundCurrDirs) {
+			for(File currentFoundDir : foundCurrDirs == null ? new File[0] : foundCurrDirs) {
+				if (isFolderLink(currentFoundDir)) {
+					continue;
+				}
 				DeleteFilesByExtensionDTO subResponse = emptyDirContentByExt(currentFoundDir, currExtension);
 				esit = (subResponse.isEsit() == false)? false : esit;
 				response.setNothingFound(response.isNothingFound() && subResponse.isNothingFound());
@@ -788,6 +908,9 @@ public class FileWorker {
 		boolean esit = true;
 
 		File[] foundContent = dirToEmpy.listFiles(CustomFileFilters.customTypeFilter(CustomFileFilters.ALL_FOUND));
+		if (foundContent == null) {
+			return false; // folder that cannot be read
+		}
 		for(File current : foundContent) {
 
 			// delete current if file
@@ -796,7 +919,7 @@ public class FileWorker {
 			}
 
 			// recursive delete content if folder
-			if(current.isDirectory() && !emptyDirContentFolderOnly(current)) {
+			if(current.isDirectory() && !isFolderLink(current) && !emptyDirContentFolderOnly(current)) {
 				esit = false;
 			};
 		}

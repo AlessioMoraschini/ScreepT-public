@@ -174,7 +174,12 @@ public class GuiUtilsTest {
 	}
 
 	@Test
-	public void scrollStaysInsideTheContent() {
+	public void scrollStaysInsideTheContent() throws Exception {
+		// on the interface thread: from another one its pending layouts could move the view between two checks
+		javax.swing.SwingUtilities.invokeAndWait(this::checkScrollStaysInsideTheContent);
+	}
+
+	private void checkScrollStaysInsideTheContent() {
 		JPanel content = new JPanel();
 		content.setPreferredSize(new Dimension(1000, 1000));
 		JScrollPane scroll = new JScrollPane(content);

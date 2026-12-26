@@ -58,7 +58,7 @@ public class AWTExceptionHandler implements Thread.UncaughtExceptionHandler{
 		
 		registerExceptionHandler();
 		
-		new Thread(new Runnable() {
+		Thread limitDecreaser = new Thread(new Runnable() {
 			@Override
 			public void run() {
 				
@@ -73,10 +73,12 @@ public class AWTExceptionHandler implements Thread.UncaughtExceptionHandler{
 					} 
 				}
 			}
-		});
+		}, "ErrorDialogs-limit");
+		limitDecreaser.setDaemon(true);
+		limitDecreaser.start(); // without it, after a few errors no other one was ever shown
 	}
 	
-	public boolean checkAllowedAndUpdCount() {
+	public synchronized boolean checkAllowedAndUpdCount() {
 		boolean isOk = N_OF_DIALOG_OPENED < GeneralConfig.MAX_N_OF_ERR_DIALOG_OPENED;
 		N_OF_DIALOG_OPENED = (isOk)? N_OF_DIALOG_OPENED + 1 : N_OF_DIALOG_OPENED; 
 		// avoid N times overflow... max is one more than max value
@@ -86,7 +88,7 @@ public class AWTExceptionHandler implements Thread.UncaughtExceptionHandler{
 	
 	public synchronized void decreaseCount() {
 		// avoid negative values
-		if(N_OF_DIALOG_OPENED >= 0) {
+		if(N_OF_DIALOG_OPENED > 0) {
 			N_OF_DIALOG_OPENED -= 1;
 		}
 	}

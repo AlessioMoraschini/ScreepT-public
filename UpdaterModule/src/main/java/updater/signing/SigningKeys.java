@@ -266,8 +266,9 @@ public final class SigningKeys {
 		ProcessBuilder builder = new ProcessBuilder("powershell", "-NoProfile", "-NonInteractive", "-Command", script);
 		File errors = File.createTempFile("screept-dpapi", ".log");
 		builder.redirectError(errors);
-		Process process = builder.start();
+		Process process = null;
 		try {
+			process = builder.start();
 			try (OutputStream out = process.getOutputStream()) {
 				out.write((input + "\n").getBytes(StandardCharsets.US_ASCII));
 			}
@@ -286,7 +287,9 @@ public final class SigningKeys {
 			Thread.currentThread().interrupt();
 			throw new IOException("Interrupted while using DPAPI", e);
 		} finally {
-			process.destroy();
+			if (process != null) {
+				process.destroy();
+			}
 			errors.delete();
 		}
 	}

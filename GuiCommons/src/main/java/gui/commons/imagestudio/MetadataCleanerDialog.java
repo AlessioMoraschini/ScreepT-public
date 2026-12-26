@@ -168,6 +168,7 @@ public class MetadataCleanerDialog extends JDialog {
 	private final JLabel lblProgress = ToolStyle.mutedLabel(" ");
 	private final JButton btnRun;
 	private final JButton btnOpen = ToolStyle.button(I18n.t("batch.open_target_folder"), null, I18n.t("batch.show_the_folder_with_the_clean"));
+	private static final int OPTION_WIDTH = 352;
 	private CleanWorker worker;
 	private File lastTarget;
 
@@ -279,6 +280,18 @@ public class MetadataCleanerDialog extends JDialog {
 		return card;
 	}
 
+	/** On two lines when it does not fit the column (long languages): cut text would hide what the option removes */
+	private static void wrapText(javax.swing.AbstractButton option) {
+		if (option.getPreferredSize().width > OPTION_WIDTH) {
+			option.setText("<html>" + wrapped(option.getText(), OPTION_WIDTH - 40) + "</html>");
+		}
+	}
+
+	/** The HTML of Swing draws 1.3 pixels for each px */
+	private static String wrapped(String text, int width) {
+		return "<body style='width:" + Math.round(width / 1.3f) + "px'>" + text + "</body>";
+	}
+
 	private JPanel buildOptions() {
 		JPanel card = ToolStyle.card(new MigLayout("insets 12, wrap 1, gapy 4", "[grow,fill]", ""));
 		card.add(ToolStyle.caption(I18n.t("batch.2_what_to_remove")));
@@ -287,6 +300,7 @@ public class MetadataCleanerDialog extends JDialog {
 		group.add(rbLocation);
 		for (JRadioButton radio : new JRadioButton[] {rbAll, rbLocation}) {
 			ToolStyle.hand(radio);
+			wrapText(radio);
 			card.add(radio, "wmin 0");
 		}
 		rbAll.setToolTipText(I18n.t("batch.camera_lens_date_gps_software_thumbnails"));
@@ -294,6 +308,7 @@ public class MetadataCleanerDialog extends JDialog {
 		card.add(new javax.swing.JSeparator(), "growx, gaptop 4, gapbottom 2");
 		for (JCheckBox box : new JCheckBox[] {chkIcc, chkOrientation, chkTrailing, chkReencode}) {
 			ToolStyle.hand(box);
+			wrapText(box);
 			card.add(box, "wmin 0");
 		}
 		chkIcc.setToolTipText(I18n.t("batch.without_the_profile_the_colors_can"));
@@ -302,7 +317,7 @@ public class MetadataCleanerDialog extends JDialog {
 		chkReencode.setToolTipText(I18n.t("batch.tiff_and_the_formats_that_cannot"));
 		rbLocation.addActionListener(e -> updateOptionsEnabled());
 		rbAll.addActionListener(e -> updateOptionsEnabled());
-		card.add(ToolStyle.mutedLabel(I18n.t("batch.jpeg_png_webp_and_gif_are")), "gaptop 6, wmin 0");
+		card.add(ToolStyle.mutedLabel("<html>" + wrapped(I18n.t("batch.jpeg_png_webp_and_gif_are").replaceAll("</?html>", ""), OPTION_WIDTH) + "</html>"), "gaptop 6, wmin 0");
 		return card;
 	}
 

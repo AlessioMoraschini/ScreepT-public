@@ -519,4 +519,149 @@ public class FileWorkerTest {
 		assertTrue("not cleaned", new File(a, "x.txt").exists());
 		assertArrayEquals(new String[0], new File(b).list());
 	}
+
+	// ---------------------------------------------------------------- never lose data
+
+	@Test
+	public void aFailedOverwriteLeavesTheOldContent() throws IOException {
+		File f = write(new File(work, "keep.txt"), "precious");
+		try {
+			FileWorker.writeStringToFileEncoded("new", f, true, "no-such-charset");
+			fail("IOException expected");
+		} catch (IOException expected) {
+			// ok
+		}
+		assertEquals("precious", read(f));
+		assertEquals(Arrays.asList("keep.txt"), sortedNames(work));
+	}
+
+	@Test
+	public void aWriteCutInTheMiddleLeavesACompleteCopy() throws IOException {
+		File f = write(new File(work, "doc.txt"), "old");
+		FileWorker.Opener real = FileWorker.overwriteOpener;
+		FileWorker.overwriteOpener = target -> new java.io.FileOutputStream(target) {
+			@Override
+			public void write(byte[] b) throws IOException {
+				super.write(b, 0, 2);
+				throw new IOException("disk full");
+			}
+		};
+		try {
+			FileWorker.writeStringToFile("new content", f, true);
+			fail("IOException expected: a cut file must never be reported as saved");
+		} catch (IOException expected) {
+			// ok
+		} finally {
+			FileWorker.overwriteOpener = real;
+		}
+		assertEquals("new content", read(new File(work, "doc.txt~.tmp")));
+	}
+
+	@Test
+	public void aRefusedWriteLeavesTheFileAndNoCopy() throws IOException {
+		File f = write(new File(work, "busy.txt"), "old");
+		FileWorker.Opener real = FileWorker.overwriteOpener;
+		FileWorker.overwriteOpener = target -> {
+			throw new IOException("in use");
+		};
+		try {
+			FileWorker.writeStringToFile("new", f, true);
+			fail("IOException expected");
+		} catch (IOException expected) {
+			// ok
+		} finally {
+			FileWorker.overwriteOpener = real;
+		}
+		assertEquals("old", read(f));
+		assertEquals(Arrays.asList("busy.txt"), sortedNames(work));
+	}
+
+	@Test
+	public void overwritingAReadOnlyFileKeepsItReadOnly() throws IOException {
+		File f = write(new File(work, "ro.txt"), "old and longer");
+		assertTrue(f.setWritable(false));
+		try {
+			assertTrue(FileWorker.writeStringToFile("new", f, true));
+			assertEquals("new", read(f));
+			assertFalse(f.canWrite());
+		} finally {
+			f.setWritable(true);
+		}
+		assertEquals(Arrays.asList("ro.txt"), sortedNames(work));
+	}
+
+	@Test
+	public void overwritingKeepsTheSameFileOnDisk() throws IOException {
+		File f = write(new File(work, "one.txt"), "old");
+		File hardLink = new File(work, "two.txt");
+		java.nio.file.Files.createLink(hardLink.toPath(), f.toPath());
+		assertTrue(FileWorker.writeStringToFile("new", f, true));
+		assertEquals("the file is written, not replaced: links and permissions stay", "new", read(hardLink));
+	}
+
+	@Test
+	public void copyOverItselfOrFromNothingKeepsTheDestination() throws IOException {
+		File f = write(new File(work, "key.png"), "key");
+		assertEquals(f, FileWorker.copyFile(f, f, true));
+		assertEquals("key", read(f));
+		assertNull(FileWorker.copyFile(new File(work, "missing.png"), f, true));
+		assertEquals("key", read(f));
+	}
+
+	@Test
+	public void renameChangingOnlyTheCaseKeepsTheFile() throws IOException {
+		File f = write(new File(work, "readme.txt"), "text");
+		FileWorker.renameFile(f, new File(work, "README.txt"), false);
+		assertEquals(Arrays.asList("README.txt"), sortedNames(work));
+		assertEquals("text", read(new File(work, "README.txt")));
+	}
+
+	@Test
+	public void renameNeverReplacesAFolder() throws IOException {
+		File f = write(new File(work, "a"), "text");
+		File folder = new File(work, "b");
+		assertTrue(folder.mkdir());
+		write(new File(folder, "inside.txt"), "x");
+		try {
+			FileWorker.renameFile(f, folder, true);
+			fail("IOException expected");
+		} catch (IOException expected) {
+			// ok
+		}
+		assertEquals("text", read(f));
+		assertTrue(new File(folder, "inside.txt").exists());
+	}
+
+	@Test
+	public void anEmptyItemInTheExtensionsDoesNotDeleteEverything() throws IOException {
+		File root = treeWithFilesAndFolders("ext1");
+		write(new File(root, "notes"), "n");
+		write(new File(root, "catalog"), "ends with log, but it is not a .log");
+		FileWorker.emptyDirContentByExt(root, ",log, ,-");
+		assertEquals(Arrays.asList("a.txt", "catalog", "notes", "sub"), sortedNames(root));
+		FileWorker.emptyDirContentByExt(root, "*.txt");
+		assertEquals(Arrays.asList("catalog", "notes", "sub"), sortedNames(root));
+		FileWorker.emptyDirContentByExt(root, "");
+		assertEquals("nothing specified: every file, as asked in the dialog", Arrays.asList("sub"), sortedNames(root));
+	}
+
+	@Test
+	public void recursiveDeleteDoesNotFollowLinks() throws Exception {
+		File outside = treeWithFilesAndFolders("outside");
+		File root = tmp.newFolder("withLink");
+		File link = new File(root, "link");
+		if (File.separatorChar == '\\') {
+			assertEquals(0, new ProcessBuilder("cmd", "/c", "mklink", "/J", link.getPath(), outside.getPath()).inheritIO().start().waitFor());
+		} else {
+			java.nio.file.Files.createSymbolicLink(link.toPath(), outside.toPath());
+		}
+		assertTrue(FileWorker.isFolderLink(link));
+		assertFalse(FileWorker.isFolderLink(outside));
+		FileWorker.emptyDirContentByExt(root, "txt");
+		FileWorker.emptyDirContentFolderOnly(root);
+		assertTrue(FileWorker.deleteDirContentInclRoot(root));
+		assertFalse(root.exists());
+		assertEquals(Arrays.asList("a.txt", "b.log", "sub"), sortedNames(outside));
+		assertTrue(new File(outside, "sub/c.txt").exists());
+	}
 }
