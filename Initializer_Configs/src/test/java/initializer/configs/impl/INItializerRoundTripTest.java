@@ -126,6 +126,20 @@ public class INItializerRoundTripTest {
 	}
 
 	@Test
+	public void openingAFileKeepsTheOptionsSavedAfterTheStart() throws IOException {
+		INItializer w = open();
+		w.writeCurrentConfigIniFile();
+		w.writeSingleValue(INItializer.GEN_OPT, "userName", "Changed later");
+
+		TextEditorOption editor = w.getTextEditorOpt();
+		editor.addFileToTopLimitedList(tmp.newFile("opened.txt"), editor.getLastOpenedFiles(), "lastOpenedFiles");
+
+		Wini stored = new Wini(iniFile);
+		assertEquals("Changed later", stored.get(INItializer.GEN_OPT, "userName"));
+		assertTrue(stored.get(INItializer.TEXT_EDITOR_OPT, "lastOpenedFiles").contains("opened.txt"));
+	}
+
+	@Test
 	public void customValuesRoundTripForEverySection() throws IOException {
 		INItializer w = open();
 

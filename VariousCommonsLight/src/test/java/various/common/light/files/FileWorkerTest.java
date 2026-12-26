@@ -292,6 +292,55 @@ public class FileWorkerTest {
 		assertEquals(new File(dotted, "data.tar(1).gz"), FileWorker.renameJavaObjFile(archive));
 	}
 
+	/** The backup of the updater goes to a folder that does not exist yet: it stopped every update */
+	@Test
+	public void copyDirectoryContentsCreatesTheDestination() throws IOException {
+		File src = tmp.newFolder("from");
+		write(new File(src, "a.txt"), "a");
+		File dest = new File(tmp.getRoot(), "backup");
+		FileWorker.copyDirectoryContents(src, dest);
+		assertEquals("a", read(new File(dest, "a.txt")));
+	}
+
+	@Test
+	public void copyDirectoryContentsTellsWhatWasNotCopied() throws IOException {
+		File src = tmp.newFolder("news");
+		write(new File(src, "a.txt"), "a");
+		write(new File(src, "z.txt"), "z");
+		File dest = tmp.newFolder("installed");
+		assertTrue(new File(dest, "a.txt").mkdir()); // a folder in its place: the copy cannot succeed on any system
+		try {
+			FileWorker.copyDirectoryContents(src, dest);
+			org.junit.Assert.fail("a partial copy was taken for a good one");
+		} catch (IOException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains("a.txt"));
+		}
+		assertEquals("the others are copied anyway", "z", read(new File(dest, "z.txt")));
+	}
+
+	@Test
+	public void theExtensionFilterIgnoresTheCase() throws IOException {
+		File src = tmp.newFolder("photos");
+		write(new File(src, "A.PNG"), "a");
+		File dest = tmp.newFolder("vault");
+		FileWorker.copyDirectoryContents(src, dest, true, "png");
+		assertEquals("a", read(new File(dest, "A.PNG")));
+	}
+
+	@Test
+	public void theHistoryForgetsTheFilesThatAreGone() throws IOException {
+		FileHistory history = new FileHistory(10);
+		File[] files = new File[4];
+		for (int i = 0; i < files.length; i++) {
+			files[i] = tmp.newFile("img" + i);
+			history.addToHistory(files[i]);
+		}
+		assertTrue(files[0].delete());
+		assertTrue(files[3].delete());
+		history.removeUnexistingFromHistory();
+		history.addToHistory(tmp.newFile("last"));
+	}
+
 	@Test
 	public void copyDirectoryContentsCopiesFilesAndFolders() throws IOException {
 		File src = tmp.newFolder("src");

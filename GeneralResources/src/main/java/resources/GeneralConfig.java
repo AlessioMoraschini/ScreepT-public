@@ -645,7 +645,7 @@ public class GeneralConfig {
 			/**
 			 * @return true if GeneralConfig reference was not created this time, false if it was already initialized
 			 */
-			public static boolean initLazyGeneralConfig() {
+			public static synchronized boolean initLazyGeneralConfig() {
 				if(lazyInitializedGlobalReference == null){
 					lazyInitializedGlobalReference = new GeneralConfig();
 					return true;

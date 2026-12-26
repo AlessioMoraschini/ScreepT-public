@@ -187,6 +187,7 @@ public class SysUtilsTest {
 	@Test
 	public void unixFileArgumentsCannotRunCommands() {
 		assertEquals("\"C:\\a b\\c.txt\"", SysUtils.quoteFileArgument("C:\\a b\\c.txt", true));
+		assertEquals("in a batch file a single % disappears", "\"C:\\100%% a.txt\"", SysUtils.quoteFileArgument("C:\\100% a.txt", true));
 		assertEquals("'/tmp/a b'", SysUtils.quoteFileArgument("/tmp/a b", false));
 		assertEquals("'/tmp/$(rm -rf ~)`x`'", SysUtils.quoteFileArgument("/tmp/$(rm -rf ~)`x`", false));
 		assertEquals("'/tmp/it'\\''s'", SysUtils.quoteFileArgument("/tmp/it's", false));

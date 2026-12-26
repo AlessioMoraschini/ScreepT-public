@@ -57,7 +57,7 @@ public class FileHistory {
 	}
 	
 	public void removeUnexistingFromHistory() {
-		for(File current : history.getList()) {
+		for(File current : new java.util.ArrayList<File>(history.getList())) {
 			if(!current.exists()) {
 				history.removeAllOccurrencesByEquals(current);
 			}

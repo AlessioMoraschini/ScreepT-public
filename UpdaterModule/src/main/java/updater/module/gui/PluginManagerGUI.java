@@ -312,6 +312,7 @@ public class PluginManagerGUI extends JFrame implements IPluginManagerGui {
 				restart();
 			} catch (Throwable e1) {
 				logger.error("Cannot refresh table after user click on button refresh", e1);
+				new various.common.light.gui.dialogs.msg.JOptionHelper(this).error(I18n.t("msg.server_unreachable"));
 			}
 		});
 
@@ -329,11 +330,11 @@ public class PluginManagerGUI extends JFrame implements IPluginManagerGui {
 	@Override
 	public void restart() throws TimeoutException, Throwable {
 		if (!isInstalling) {
+			pluginManager.discoverLatestPlugins(); // first: with the server unreachable this window stays
 			final Image icon = this.getIconImage();
 			final Runnable afterActionBackup = afterExitAction;
 			afterExitAction = () -> {};
 			dispose();
-			pluginManager.discoverLatestPlugins();
 			GuiUtils.launchThreadSafeSwing(() -> {
 				PluginManagerGUI gui = new PluginManagerGUI(parentFrame, pluginManager, refreshDependencyAction);
 				gui.setIconImage(icon);

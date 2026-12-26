@@ -100,7 +100,8 @@ public class INItializer extends INItializerParent {
 	/** Configuration read from and written to the given ini (the default ini when null) */
 	public INItializer(Wini configFile) {
 		super(configFile, DEFAULT_INI_PATH);
-		textEditorOpt = new TextEditorOption();
+		// this same configuration: a second one, read now, would later write its old values over the file
+		textEditorOpt = new TextEditorOption(this);
 		declareKeys();
 	}
 
@@ -112,7 +113,7 @@ public class INItializer extends INItializerParent {
 		for (String section : SECTIONS) {
 			loadSection(section);
 		}
-		logger.info("Loaded ini file: " + toStringa());
+		logger.info("Loaded ini file: " + iniReadFile.getFile());
 	}
 
 	/** Stores every option bean in the ini file; blank texts are written (and set back) as their defaults */

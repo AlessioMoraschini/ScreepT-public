@@ -316,6 +316,9 @@ public abstract class INItializerParent implements INItializerInterface{
 
 	public static Map<String, String> getStringMapFromString(String val, String separator, String innerSeparator, Map<String, String> defaultMap) {
 		Map<String, String> map = new HashMap<>();
+		if (val == null) {
+			return map; // not in the file yet
+		}
 		try {
 			StringTokenizer tokenizerOpenedFiles = new StringTokenizer(val, separator);
 			while(tokenizerOpenedFiles.hasMoreTokens()) {
@@ -339,6 +342,9 @@ public abstract class INItializerParent implements INItializerInterface{
 	}
 
 	public static ArrayList<String> getStringListFromString(String val, String separator, ArrayList<String> defaultList) {
+		if (val == null) {
+			return defaultList; // not in the file yet
+		}
 		ArrayList<String> list = new ArrayList<>();
 		try {
 			StringTokenizer tokenizerOpenedFiles = new StringTokenizer(val, separator);

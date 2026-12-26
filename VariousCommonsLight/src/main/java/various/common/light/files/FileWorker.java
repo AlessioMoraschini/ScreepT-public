@@ -690,11 +690,11 @@ public class FileWorker {
 	 * (works also for a source file instead of a source folder).
 	 * @param source Directory or file
 	 * @param destination Directory container / target file, to replace if exists
-	 * @param extFilter is the extension to filter and mantain // ex: "png", "txt"
-	 * if it's "" then every extension will be kept
-	 * @throws IOException
+	 * @throws IOException after trying everything, if something was not copied (its message names what)
 	 */
 	public static void copyDirectoryContents(File source, File destination) throws IOException{
+
+		List<String> failed = new ArrayList<>();
 
 		long startTime = System.currentTimeMillis();
 		logger.info("copyDirectoryContents -> Start...");
@@ -714,8 +714,12 @@ public class FileWorker {
 					FileUtils.copyToDirectory(curr, destination);
 				} catch (Exception e) {
 					logger.error("An error occurred while copying \"" + curr + "\" into " + destination, e);
+					failed.add(curr.getName() + " (" + e.getMessage() + ")");
 				}
 			}
+		}
+		if(!failed.isEmpty()) {
+			throw new IOException("Not copied: " + String.join(", ", failed));
 		}
 
 		out.println("copyDirectoryContents -> Finished in " + String.valueOf(System.currentTimeMillis()-startTime) + " ms");
@@ -754,16 +758,14 @@ public class FileWorker {
 			if (srcFiles!=null) {
 				for (File file : srcFiles) {
 
-					if (extFilter.equals("") || FilenameUtils.getExtension(file.getName()).equals(extFilter)) {
-						String destinationPathString = destination.getPath() + "\\" + file.getName();
-						File newFile = new File(destinationPathString);
+					if (extFilter.equals("") || FilenameUtils.getExtension(file.getName()).equalsIgnoreCase(extFilter)) {
+						File newFile = new File(destination, file.getName());
 						if (newFile.exists() && !overwrite) {
 							// if file i exists and overwrite specified as false, then use the function to
-							// correct the name until it's not unique, and then update path string
-							destinationPathString = destination.getPath() + "\\" + FileVarious.uniqueJavaObjFile(newFile).getName();
+							// correct the name until it's not unique
+							newFile = new File(destination, FileVarious.uniqueJavaObjFile(newFile).getName());
 						}
-						Path destinationPath = Paths.get(destinationPathString);
-						Files.copy(file.toPath(), destinationPath, StandardCopyOption.REPLACE_EXISTING);
+						Files.copy(file.toPath(), newFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
 					}
 				}
 			}
@@ -936,7 +938,11 @@ public class FileWorker {
 	 */
 	public static List<File> getAllContent(File sourceDir, String filterType) {
 		List<File> result = new ArrayList<>();
-		for(File found : sourceDir.listFiles()) {
+		File[] children = sourceDir.listFiles();
+		if(children == null) {
+			return result; // not there yet, or not readable
+		}
+		for(File found : children) {
 			if(found.isDirectory()) {
 				result.addAll(getAllContent(found, filterType));
 			}else if(CustomFileFilters.fileAccepted(filterType)){

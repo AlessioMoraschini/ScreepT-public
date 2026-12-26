@@ -22,6 +22,9 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
 
 /** What the launcher asks before it starts ScreepT: are the program files the ones the author signed? */
 public final class StartupCheck {
@@ -45,9 +48,14 @@ public final class StartupCheck {
 	 *        signed files. Null to check the files only
 	 */
 	public static String problem(File appDir, String version, boolean developer, String jarToLaunch) {
+		return problem(appDir, version, developer, jarToLaunch, null);
+	}
+
+	/** Same, with the files already being read by {@link #verifyInBackground} (null: they are read now) */
+	public static String problem(File appDir, String version, boolean developer, String jarToLaunch, Future<AppIntegrity.Report> started) {
 		AppIntegrity.Report report;
 		try {
-			report = AppIntegrity.verify(appDir);
+			report = started == null ? AppIntegrity.verify(appDir) : result(started);
 		} catch (IOException e) {
 			return "the program files cannot be read (" + e + ")";
 		}
@@ -80,6 +88,29 @@ public final class StartupCheck {
 				out.append(i == 0 ? "" : "<br>").append(found.get(i).replace("<", "&lt;"));
 			}
 			return found.size() > LISTED ? out + "<br>... (+" + (found.size() - LISTED) + ")" : out.toString();
+		}
+	}
+
+	/** Reads and checks the program files on another thread, while the start goes on; nothing is launched without its result */
+	public static Future<AppIntegrity.Report> verifyInBackground(File appDir) {
+		FutureTask<AppIntegrity.Report> task = new FutureTask<AppIntegrity.Report>(() -> AppIntegrity.verify(appDir));
+		Thread thread = new Thread(task, "program-files-check");
+		thread.setDaemon(true);
+		thread.start();
+		return task;
+	}
+
+	private static AppIntegrity.Report result(Future<AppIntegrity.Report> started) throws IOException {
+		try {
+			return started.get();
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new IOException("interrupted", e);
+		} catch (ExecutionException e) {
+			if (e.getCause() instanceof IOException) {
+				throw (IOException) e.getCause();
+			}
+			throw new IllegalStateException(e.getCause());
 		}
 	}
 

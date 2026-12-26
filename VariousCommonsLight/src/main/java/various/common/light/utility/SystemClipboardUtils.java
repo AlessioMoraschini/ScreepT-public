@@ -52,10 +52,7 @@ public class SystemClipboardUtils {
 			// TODO subfolders
 			for(File file : clipboardFiles) {
 				boolean copy = true;
-				if(destination.listFiles((dir, name) -> {
-					boolean sameType = (dir.isFile() && file.isFile()) || (dir.isDirectory() && file.isDirectory());
-					return sameType && file.getName().equals(name);
-				}).length > 0) {
+				if(new File(destination, file.getName()).exists()) {
 					copy = dialogHelper.yesOrNo(destination + " already contains " + file.getName() + ", are you sure to overwrite?", I18n.t("common.overwrite"));
 				}
 				if (copy) {

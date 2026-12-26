@@ -134,6 +134,23 @@ public class ProxySettingsGUI extends JDialog {
 		}
 	}
 
+	/** Applies the saved settings without building the window (every start does it) */
+	public static void applySaved(String saved) {
+		String[] values = saved == null ? new String[0] : saved.split(SEPARATOR);
+		String host = getObjFromBackup(values, 0, "").trim();
+		if (Boolean.parseBoolean(getObjFromBackup(values, 5, "false")) && !host.isEmpty()) {
+			HttpHelper.setProxy(host, Integer.parseInt(getObjFromBackup(values, 1, "8080").trim()));
+		} else {
+			HttpHelper.unsetProxy();
+		}
+		String user = getObjFromBackup(values, 2, "");
+		if (Boolean.parseBoolean(getObjFromBackup(values, 6, "false")) && !user.trim().isEmpty()) {
+			HttpHelper.setDefaultProxyAutentication(user, getObjFromBackup(values, 3, "").toCharArray());
+		} else {
+			HttpHelper.removePreviousProxyAuthentication();
+		}
+	}
+
 	/**
 	 * Keep memory of selected values in a backup file
 	 */
@@ -163,7 +180,7 @@ public class ProxySettingsGUI extends JDialog {
 		chckAuthSettings.setSelected(Boolean.valueOf(getObjFromBackup(backUps, i++, "false")));
 	}
 
-	private String getObjFromBackup(String[] parts, int i, String defaultVal) {
+	private static String getObjFromBackup(String[] parts, int i, String defaultVal) {
 		try {
 			if (parts[i] != null) {
 				return parts[i];

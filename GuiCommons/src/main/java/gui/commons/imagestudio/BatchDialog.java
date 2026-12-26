@@ -501,6 +501,10 @@ public class BatchDialog extends JDialog {
 
 	/** Name (without folder) for the image number {@code index}, before any collision handling */
 	String baseName(File source, int index) {
+		return baseName(source, index, settings.format);
+	}
+
+	private String baseName(File source, int index, String format) {
 		String name = source.getName();
 		int dot = name.lastIndexOf('.');
 		String stem = dot > 0 ? name.substring(0, dot) : name;
@@ -508,7 +512,7 @@ public class BatchDialog extends JDialog {
 		String pattern = fieldPattern.getText().trim().isEmpty() ? "{name}" : fieldPattern.getText();
 		String result = pattern.replace("{name}", stem).replace("{n}", number).replace("{date}", new SimpleDateFormat("yyyyMMdd").format(new Date()));
 		result = result.replaceAll("[\\\\/:*?\"<>|]", "_").trim();
-		return (result.isEmpty() ? stem : result) + "." + settings.format;
+		return (result.isEmpty() ? stem : result) + "." + format;
 	}
 
 	private void updateNamesPreview() {
@@ -530,7 +534,7 @@ public class BatchDialog extends JDialog {
 
 	private void startOrCancel() {
 		if (worker != null) {
-			worker.cancel(false);
+			worker.stopped = true; // not cancel(): the summary of what was written would be lost
 			btnRun.setEnabled(false);
 			lblProgress.setText(I18n.t("batch.stopping_after_the_current_image"));
 			return;
@@ -575,6 +579,7 @@ public class BatchDialog extends JDialog {
 		private final ImageSettings snapshot;
 		private final int collision;
 		private final Set<String> usedInRun = new HashSet<String>();
+		private volatile boolean stopped;
 
 		BatchWorker(List<File> sources, File folder, ImageSettings snapshot, int collision) {
 			this.sources = sources;
@@ -588,7 +593,7 @@ public class BatchDialog extends JDialog {
 			int done = 0;
 			int skipped = 0;
 			int failed = 0;
-			for (int i = 0; i < sources.size() && !isCancelled(); i++) {
+			for (int i = 0; i < sources.size() && !stopped && !isCancelled(); i++) {
 				File source = sources.get(i);
 				publish(I18n.t("batch.processing") + (i + 1) + " / " + sources.size() + ": " + source.getName());
 				try {
@@ -615,7 +620,7 @@ public class BatchDialog extends JDialog {
 		}
 
 		private File resolveTarget(File source, int index) {
-			String name = baseName(source, index);
+			String name = baseName(source, index, snapshot.format);
 			File target = new File(folder, name);
 			boolean taken = target.exists() || usedInRun.contains(name.toLowerCase(Locale.ROOT));
 			if (taken && collision == 2 && !usedInRun.contains(name.toLowerCase(Locale.ROOT))) {
@@ -647,7 +652,7 @@ public class BatchDialog extends JDialog {
 			btnRun.setEnabled(true);
 			try {
 				int[] r = get();
-				String summary = r[0] + I18n.t("batch.written") + r[1] + I18n.t("batch.skipped") + r[2] + I18n.t("batch.failed") + (isCancelled() ? I18n.t("batch.stopped") : "");
+				String summary = r[0] + I18n.t("batch.written") + r[1] + I18n.t("batch.skipped") + r[2] + I18n.t("batch.failed") + (stopped ? I18n.t("batch.stopped") : "");
 				lblProgress.setText(summary + "  ->  " + folder.getAbsolutePath());
 				JOptionPane.showMessageDialog(BatchDialog.this, summary + I18n.t("batch.folder") + folder.getAbsolutePath()
 						+ (r[2] > 0 ? I18n.t("batch.some_images_failed_details_are_in") : ""), I18n.t("batch.batch_finished"),

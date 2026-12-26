@@ -224,7 +224,7 @@ public class GeneratePasswordFrame extends ParentFrame {
 		textField.putClientProperty("JPasswordField.cutCopyAllowed", true);
 		textField.setToolTipText("Click to select all");
 
-		chckbxShowKey = ToolStyle.hand(new JCheckBox("Show"));
+		chckbxShowKey = ToolStyle.hand(new JCheckBox("Show", true));
 		chckbxShowKey.setToolTipText("Show or hide the password");
 
 		btnCopy = ToolStyle.button("Copy", ToolIcons.Kind.COPY, "Copy the password to the clipboard");
@@ -327,7 +327,7 @@ public class GeneratePasswordFrame extends ParentFrame {
 
 			@Override
 			public void actionPerformed(ActionEvent e) {
-				textField.setEchoChar(chckbxShowKey.isSelected() ? DEFAULT_PSW_CHAR : (char) 0);
+				textField.setEchoChar(chckbxShowKey.isSelected() ? (char) 0 : DEFAULT_PSW_CHAR);
 			}
 		});
 

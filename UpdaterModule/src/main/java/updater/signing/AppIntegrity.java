@@ -20,6 +20,7 @@ package updater.signing;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -29,6 +30,7 @@ import java.security.NoSuchAlgorithmException;
 import java.security.PrivateKey;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -124,6 +126,23 @@ public final class AppIntegrity {
 		return out.toString();
 	}
 
+	/** Hash of each file with one of these names, computed in parallel: this check is part of every start */
+	private static Map<String, String> hashes(Set<String> names, Map<String, File> present) throws IOException {
+		Map<String, String> out = new ConcurrentHashMap<String, String>();
+		try {
+			names.parallelStream().filter(present::containsKey).forEach(name -> {
+				try {
+					out.put(name, sha256(present.get(name)));
+				} catch (IOException e) {
+					throw new UncheckedIOException(e);
+				}
+			});
+		} catch (UncheckedIOException e) {
+			throw e.getCause();
+		}
+		return out;
+	}
+
 	/** Lists and signs the program files of {@code appDir}, writing {@link #FILE_NAME} and its signature there */
 	static void write(File appDir, String version, PrivateKey key) throws IOException, GeneralSecurityException {
 		Map<String, File> files = covered(appDir);
@@ -165,11 +184,11 @@ public final class AppIntegrity {
 		Map<String, File> present = covered(appDir);
 		List<String> modified = new ArrayList<String>(), missing = new ArrayList<String>(), added = new ArrayList<String>();
 		List<String> unchecked = new ArrayList<String>();
+		Map<String, String> found = hashes(signed.keySet(), present);
 		for (Map.Entry<String, String> entry : signed.entrySet()) {
-			File file = present.get(entry.getKey());
-			if (file == null) {
+			if (!present.containsKey(entry.getKey())) {
 				missing.add(entry.getKey());
-			} else if (!sha256(file).equals(entry.getValue())) {
+			} else if (!entry.getValue().equals(found.get(entry.getKey()))) {
 				modified.add(entry.getKey());
 			}
 		}

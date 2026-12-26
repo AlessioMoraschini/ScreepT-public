@@ -170,7 +170,7 @@ public class SysUtils {
 	 * a file with a crafted name could execute commands: single quotes take everything as it is.
 	 */
 	public static String quoteFileArgument(String path, boolean windows) {
-		return windows ? "\"" + path + "\"" : "'" + path.replace("'", "'\\''") + "'";
+		return windows ? "\"" + path.replace("%", "%%") + "\"" : "'" + path.replace("'", "'\\''") + "'";
 	}
 
 	public static String getJavaCommand(boolean viewShell, String shellTitle) {
@@ -412,12 +412,38 @@ public class SysUtils {
 	}
 
 	/** Runs a .bat (in its own console window, minimized if asked) or a shell script (output in "script.out"); null if it cannot start */
+	/**
+	 * Encoding cmd.exe reads batch files with. A "chcp 65001" inside the batch is no alternative: after it cmd loses its place in a
+	 * file with accents and runs pieces of commands.
+	 */
+	public static String consoleEncoding() {
+		try {
+			Process chcp = new ProcessBuilder("cmd", "/c", "chcp").redirectErrorStream(true).start();
+			String page = readProcessOutput(chcp.getInputStream()).replaceAll("\\D+", "");
+			String name = "65001".equals(page) ? "UTF-8" : "Cp" + page;
+			if (java.nio.charset.Charset.isSupported(name)) {
+				return name;
+			}
+		} catch (Exception e) {
+			logger.warn("Cannot know the encoding of the console", e);
+		}
+		return System.getProperty("file.encoding");
+	}
+
 	public static Process launchBatchOrBash(String batchOrBashPath, boolean minimizedShell) {
 		logger.info("Launching " + batchOrBashPath + " on " + OS_INFO_LAZY.getOsName() + " " + OS_INFO_LAZY.getOsArch());
 		File script = new File(batchOrBashPath).getAbsoluteFile();
 		script.setExecutable(true);
 		try {
 			if (OS_INFO_LAZY.isWindows()) {
+				File here = new File("").getAbsoluteFile();
+				if (minimizedShell && here.equals(script.getParentFile()) && script.getName().matches("[\\w.]+")) {
+					// no console at all: nothing blinks on the taskbar and one shell less has to start
+					ProcessBuilder hidden = new ProcessBuilder("cmd.exe", "/c", ".\\" + script.getName());
+					hidden.redirectErrorStream(true);
+					hidden.redirectOutput(new File("NUL"));
+					return hidden.start();
+				}
 				return Runtime.getRuntime().exec(windowsStartCommand(batchOrBashPath, minimizedShell));
 			}
 			// no pipe towards this process: it can exit before the application, and a full pipe would block it.

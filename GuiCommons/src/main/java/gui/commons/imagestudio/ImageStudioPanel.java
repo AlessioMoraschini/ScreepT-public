@@ -1132,10 +1132,11 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 	}
 
 	/** Writes the shown result to a file chosen by the user, in the format of the export settings */
-	public void exportAs() {
+	/** Returns true only if the image was written */
+	public boolean exportAs() {
 		BufferedImage result = currentResult();
 		if (result == null) {
-			return;
+			return false;
 		}
 		NativeFileChooser chooser = new NativeFileChooser();
 		String baseName = file != null ? file.getName().replaceAll("\\.[^.]+$", "") : "image";
@@ -1143,7 +1144,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		chooser.setSelectedFile(new File(dir, baseName + "_edit." + settings.format));
 		chooser.setDialogTitle("Export image");
 		if (chooser.showSaveDialog(this) != NativeFileChooser.APPROVE_OPTION || chooser.getSelectedFile() == null) {
-			return;
+			return false; // cancelled by user
 		}
 		File target = chooser.getSelectedFile();
 		String chosenExt = fileExtension(target);
@@ -1155,14 +1156,16 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		}
 		target = SaveTarget.confirm(this, target);
 		if (target == null) {
-			return;
+			return false;
 		}
 		try {
 			ImageEdit.write(result, target, out);
 			lblStatus.setText("Exported: " + target.getAbsolutePath() + " (" + ConversionUtils.coolFileSize(target) + ")");
+			return true;
 		} catch (IOException e) {
 			logger.error("Cannot export the image", e);
 			lblStatus.setText("Cannot export the image: " + e.getMessage());
+			return false;
 		}
 	}
 
@@ -1416,8 +1419,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 			return true;
 		}
 		if (file == null || !ImageEdit.writableFormats().contains(fileExtension(file))) {
-			exportAs();
-			return !isModified() || file != null;
+			return exportAs();
 		}
 		if (JOptionPane.showConfirmDialog(this, "Overwrite " + file.getName() + " with the edited image?", "Save image", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
 			return false;

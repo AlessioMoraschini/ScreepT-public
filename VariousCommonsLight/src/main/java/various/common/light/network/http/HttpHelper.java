@@ -30,7 +30,6 @@ import java.net.Proxy;
 import java.net.URL;
 import java.net.URLConnection;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Scanner;
 import java.util.concurrent.TimeoutException;
@@ -225,10 +224,8 @@ public class HttpHelper {
 		defaultAuth = new Authenticator() {
 			@Override
 			protected PasswordAuthentication getPasswordAuthentication() {
-
-	    		PasswordAuthentication pswAuth = new PasswordAuthentication(username, password);
-		        Arrays.fill(password, Character.MIN_VALUE);
-		        return pswAuth;
+				// asked again for every new connection: the password must stay as it is
+				return new PasswordAuthentication(username, password);
 		    }
 		};
 

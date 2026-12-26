@@ -1546,13 +1546,10 @@ public final class ImageEdit {
 
 	/** Writes the image in the format of the settings; alpha is flattened on the background color where the format has none */
 	public static void write(BufferedImage image, File target, ImageSettings s) throws IOException {
-		File parent = target.getAbsoluteFile().getParentFile();
-		if (parent != null && !parent.exists() && !parent.mkdirs()) {
-			throw new IOException("Cannot create folder " + parent);
-		}
-		try (ImageOutputStream out = ImageIO.createImageOutputStream(target)) {
-			encode(image, out, s);
-		}
+		// complete before the file is touched: written over it, a shorter image left the end of the old one inside the file
+		java.io.ByteArrayOutputStream data = new java.io.ByteArrayOutputStream();
+		write(image, data, s);
+		MetadataStripper.writeSafely(data.toByteArray(), target);
 	}
 
 	/** Same, to a stream (used to estimate the size of the result without writing a file) */

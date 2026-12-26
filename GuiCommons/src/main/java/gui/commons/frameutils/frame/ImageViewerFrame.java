@@ -249,12 +249,32 @@ public class ImageViewerFrame extends JFrame {
 		}
 	}
 
-	private void closeWindow() {
+	/** Before the application closes: every studio window asks about its edits; false = the user wants to stay */
+	public static boolean confirmUnsavedImages() {
+		for (java.awt.Window window : java.awt.Window.getWindows()) {
+			if (window instanceof ImageViewerFrame && window.isDisplayable() && !((ImageViewerFrame) window).confirmImages()) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private boolean confirmImages() {
 		for (ImageStudioPanel panel : new ArrayList<ImageStudioPanel>(panels)) {
+			if (panel.isModified()) {
+				toFront();
+			}
 			tabs.setSelectedIndex(panels.indexOf(panel));
 			if (!panel.confirmClose(this)) {
-				return;
+				return false;
 			}
+		}
+		return true;
+	}
+
+	private void closeWindow() {
+		if (!confirmImages()) {
+			return;
 		}
 		active = false;
 		StudioMode.removeListener(modeListener);

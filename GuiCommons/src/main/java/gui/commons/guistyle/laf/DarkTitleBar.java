@@ -59,6 +59,13 @@ final class DarkTitleBar {
 	private DarkTitleBar() {
 	}
 
+	/** Loads the native access used by {@link #apply}: about 170 ms the first time */
+	static void loadNativeAccess() {
+		if (WINDOWS) {
+			Function.getFunction("dwmapi", "DwmSetWindowAttribute", Function.ALT_CONVENTION);
+		}
+	}
+
 	static synchronized void install() {
 
 		if (installed || !WINDOWS) {

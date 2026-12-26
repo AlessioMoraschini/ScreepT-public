@@ -279,7 +279,7 @@ public class MainStandAloneUpdater {
 				updateProgressMonitor.update(70, msg, true);
 				logger.info(msg);
 				java.util.Set<String> previousProgramFiles = AppIntegrity.listed(generalApplicationFolder);
-				FileWorker.copyDirectoryContents(updatesFolder, generalApplicationFolder);
+				copyUntilComplete(updatesFolder, generalApplicationFolder);
 				try {
 					AppIntegrity.removeLeftovers(generalApplicationFolder, previousProgramFiles);
 				} catch (IOException e) {
@@ -326,6 +326,21 @@ public class MainStandAloneUpdater {
 			}
 			logger.info("Exiting updater. Bie bie ;)");
 			System.exit(0);
+		}
+	}
+
+	/** A file in use (another ScreepT open, antivirus) must not leave half of the new version installed: the user frees it and retries */
+	private static void copyUntilComplete(File from, File to) throws IOException {
+		while (true) {
+			try {
+				FileWorker.copyDirectoryContents(from, to);
+				return;
+			} catch (IOException e) {
+				logger.error("Update not copied completely", e);
+				if (!dialogHelper.yesOrNo(I18n.fmt("msg.update_copy_retry_q", e.getMessage()), I18n.t("msg.update_copy_retry_title"))) {
+					throw e;
+				}
+			}
 		}
 	}
 

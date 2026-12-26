@@ -691,6 +691,7 @@ public class MetadataCleanerDialog extends JDialog {
 		private int unchanged;
 		private int failed;
 		private int skipped;
+		private final java.util.Set<File> usedInRun = new java.util.HashSet<File>();
 		private long saved;
 
 		CleanWorker(List<Entry> list, MetadataStripper.Options options, boolean replace, File target, File backup, String pattern, int collision, boolean structure, boolean copyClean,
@@ -756,7 +757,9 @@ public class MetadataCleanerDialog extends JDialog {
 				return I18n.t("batch.nothing_to_remove_not_copied");
 			}
 			File destination = destinationOf(e, number, today);
-			if (destination.exists()) {
+			if (usedInRun.contains(destination.getAbsoluteFile())) {
+				destination = unique(destination); // same name from another folder: never over an image just cleaned
+			} else if (destination.exists()) {
 				if (collision == 2) {
 					skipped++;
 					return I18n.t("batch.skipped_2") + destination.getName() + I18n.t("batch.exists");
@@ -768,6 +771,7 @@ public class MetadataCleanerDialog extends JDialog {
 				skipped++;
 				return I18n.t("batch.skipped_same_file_as_the_original");
 			}
+			usedInRun.add(destination.getAbsoluteFile());
 			if (r.changed()) {
 				MetadataStripper.writeSafely(r.output, destination);
 				cleaned++;
