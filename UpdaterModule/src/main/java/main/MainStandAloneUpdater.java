@@ -363,7 +363,7 @@ public class MainStandAloneUpdater {
 		// Only for updates folder -> zip folder into current one
 		if(createUpdatesZip && updatesDir.isDirectory() && updatesDir.exists()) {
 			try {
-				ZipWorker.zipFolder(updatesDir.getAbsolutePath(), CURRENT_DIR, true, true);
+				zipOrFail(updatesDir, true);
 			} catch (Exception e) {
 				signalErrorAndExit1(e);
 			}
@@ -399,6 +399,15 @@ public class MainStandAloneUpdater {
 		return toUpload;
 	}
 
+	/** The zip of the folder in the current one; an incomplete zip (null) stops here, before it is hashed and uploaded */
+	static File zipOrFail(File folder, boolean excludeParent) throws IOException {
+		File zip = ZipWorker.zipFolder(folder.getAbsolutePath(), CURRENT_DIR, true, excludeParent);
+		if(zip == null) {
+			throw new IOException("Cannot zip the whole folder: " + folder);
+		}
+		return zip;
+	}
+
 	private static List<File> zipFolders(String[] args) {
 
 		boolean excludeParent = args[0].contains(CMD_FLAG_ZIP_FOLDERS + CMD_FLAG_ZIP_FOLDERS_EXCL_PARENT);
@@ -428,7 +437,7 @@ public class MainStandAloneUpdater {
 				try {
 					// zip the wanted folder and place the zipped file into current directory
 					logger.info("Zipping Src folder: " + folder.getAbsolutePath());
-					zippedFolders.add(ZipWorker.zipFolder(folder.getAbsolutePath(), CURRENT_DIR, true, excludeParent));
+					zippedFolders.add(zipOrFail(folder, excludeParent));
 					logger.info("Src folder zipped! Result file is: " + folder.getAbsolutePath());
 
 				} catch (Exception e) {
@@ -465,7 +474,7 @@ public class MainStandAloneUpdater {
 			try {
 				// zip the wanted folder and place the zipped file into current directory
 				logger.info("Zipping Src folder: " + releaseFolderOrZip.getAbsolutePath());
-				releaseFolderOrZip = ZipWorker.zipFolder(releaseFolderOrZip.getAbsolutePath(), CURRENT_DIR, true, true);
+				releaseFolderOrZip = zipOrFail(releaseFolderOrZip, true);
 				logger.info("Src folder zipped! Result file is: " + releaseFolderOrZip.getAbsolutePath());
 			} catch (Exception e) {
 				signalErrorAndExit1(e);

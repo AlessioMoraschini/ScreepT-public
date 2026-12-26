@@ -36,12 +36,14 @@ import various.common.light.utility.log.SafeLogger;
 public class ZipWorker {
 	
 	public static SafeLogger logger = new SafeLogger(ZipWorker.class);
+	private static final int BUFFER_SIZE = 64 * 1024;
 
 	public static File zipFolderToFile(String dir2zip, File outputFile, boolean overwrite, boolean excludeParent) {
 		
 		if(dir2zip != null){
 			File dirSrc = new File(dir2zip);
 			if(dirSrc.exists() && dirSrc.isDirectory()) {
+				boolean opened = false;
 				try {
 				
 					//create a ZipOutputStream to zip the data to 
@@ -52,12 +54,17 @@ public class ZipWorker {
 					
 				    // both streams are closed even when the zip fails (a folder without files): an open handle keeps the file locked on Windows
 				    try (FileOutputStream fileOut = new FileOutputStream(outputFile); ZipOutputStream zos = new ZipOutputStream(fileOut)) {
+				    	opened = true;
 				    	zipFolder(zos, dirSrc, null, new UpdateProgressPanel(true), true, excludeParent);
 				    	zos.close();
 				    }
 				    return outputFile;
 				    
 				}catch(Exception e){
+					// a zip without some of its files must not look like a good one
+					logger.error("Cannot zip " + dirSrc, e);
+					if(opened && !outputFile.delete()) // not opened = still the file that was there before
+						logger.warn("Incomplete zip not deleted: " + outputFile);
 					return null;
 				}
 			}
@@ -139,7 +146,7 @@ public class ZipWorker {
 			    }
 			} else {
 			    logger.info("   " + zipEntryName);
-			    byte[] buffer = new byte[1024];
+			    byte[] buffer = new byte[BUFFER_SIZE];
 			    fis = new FileInputStream(fileToZip);
 			    zos.putNextEntry(new ZipEntry(zipEntryName));
 			    
@@ -157,8 +164,6 @@ public class ZipWorker {
 			        i++;
 			    }
 			}
-		} catch (Exception e) {
-			e.printStackTrace();
 		} finally {
 			if (autocloseProgbar) {
 				progressUpdater.forceClose();
@@ -293,7 +298,9 @@ public class ZipWorker {
 				DownloadUtils.logger.info(destFolderOut + " Directory unexisting -> created");
 			}
 			
-			byte[] buffer = new byte[1024];
+			byte[] buffer = new byte[BUFFER_SIZE]; // the progress is shown once per block
+			long written;
+			String destRoot = destFolderOut.getCanonicalPath() + File.separator;
 			int zipEntries = zipEntriesCount(sourcePath);
 			int currentEntryIterator = 1;
 			zipInputStream = new ZipInputStream(new FileInputStream(sourcePath));
@@ -305,6 +312,10 @@ public class ZipWorker {
 				String newOutCurrentPath = destFolderPath + File.separator + zipEntry.getName();
 				File outputFile = (ovewrwrite)? new File(newOutCurrentPath) : FileWorker.renameJavaObjFile(new File(newOutCurrentPath));
 				
+				if(!(outputFile.getCanonicalPath() + File.separator).startsWith(destRoot)) {
+					throw new IOException("Entry outside of the destination folder: " + zipEntry.getName());
+				}
+
 				// Existence check
 				if(outputFile.exists()) {
 					DownloadUtils.logger.debug("Current output existing: will be deleted! " + outputFile);
@@ -332,9 +343,9 @@ public class ZipWorker {
 			    DownloadUtils.logger.debug("Output stream created! starting unzip...");
 			    
 			    int len;
-			    int cycles = 1;
+			    written = 0;
 			    while ((len = zipInputStream.read(buffer)) > 0) {
-			    	int percDownloaded = Math.abs(DownloadUtils.getPerc(1024*cycles, zipEntry.getSize()));
+			    	int percDownloaded = zipEntry.getSize() <= 0 ? 99 : (int) Math.min(99, written * 100 / zipEntry.getSize());
 			    	percDownloaded = (percDownloaded>99) ? 99 : percDownloaded;
 			    	
 			    	// In case of size unavailable | negative value | near to finish : set progressbar undefined
@@ -344,8 +355,7 @@ public class ZipWorker {
 			    	
 			    	// For each byte of current zipped file in archive
 			        fileOutputStream.write(buffer, 0, len);
-			        
-			        cycles++;
+			        written += len;
 			    }
 			    
 			    fileOutputStream.close();
