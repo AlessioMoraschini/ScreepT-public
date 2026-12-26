@@ -77,13 +77,7 @@ public class ScreepTDarkLaf extends FlatDarkLaf {
 	 */
 	public static void apply() throws UnsupportedLookAndFeelException {
 
-		if (System.getProperty(FlatSystemProperties.ANIMATION) == null) {
-			System.setProperty(FlatSystemProperties.ANIMATION, "false");
-		}
-
-		for (String key : LEGACY_OVERRIDES) {
-			UIManager.put(key, null);
-		}
+		prepareFlatLaf();
 
 		try {
 			DarkTitleBar.install();
@@ -93,5 +87,16 @@ public class ScreepTDarkLaf extends FlatDarkLaf {
 		DarkColorAdapter.install();
 
 		UIManager.setLookAndFeel(new ScreepTDarkLaf());
+	}
+
+	/** What both ScreepT themes need before they are set */
+	static void prepareFlatLaf() {
+		if (System.getProperty(FlatSystemProperties.ANIMATION) == null) {
+			System.setProperty(FlatSystemProperties.ANIMATION, "false");
+		}
+
+		for (String key : LEGACY_OVERRIDES) {
+			UIManager.put(key, null);
+		}
 	}
 }
