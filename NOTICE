@@ -17,4 +17,11 @@ Parts of the source code come from other projects and keep their own license:
   MIT License;
 - the find, replace and search in files dialogs derived from RSyntaxTextArea /
   RSTA UI by Robert Futrell, modified BSD License;
-- FileDrop by Robert Harder, public domain.
+- FileDrop by Robert Harder, public domain;
+- three classes of JMeld (Code Comparator plugin), Copyright (C) 2007 Kees Kuip, LGPL 2.1
+  or later, modified: complete source and changes in the folder CodeComparator/jmeld-src
+  of https://github.com/AlessioMoraschini/ScreepT-public.
+
+Icons are not covered by the Apache License and keep the terms of their authors:
+most of them come from Icons8 (https://icons8.com), some from Smashicons on Flaticon
+(https://www.flaticon.com).
