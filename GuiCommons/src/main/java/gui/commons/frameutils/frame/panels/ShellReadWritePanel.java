@@ -502,7 +502,7 @@ public class ShellReadWritePanel extends ParentPanel {
 			public void keyReleased(KeyEvent e) {
 				try {
 					if(KeyEvent.VK_ENTER == e.getKeyCode())
-						playStopPausePanel.getPlayButton().doClick();
+						playStopPausePanel.getPlayButton().doClick(0);
 
 					else if(lastInteractiveCommands == null || lastInteractiveCommands.isEmpty())
 						return;
@@ -713,7 +713,7 @@ public class ShellReadWritePanel extends ParentPanel {
 			askSave = askSave();
 
 		if(askSave != null && askSave)
-			loadNewSavePanel.getSaveButton().doClick();
+			loadNewSavePanel.getSaveButton().doClick(0);
 
 		return askSave;
 	}

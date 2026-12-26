@@ -611,7 +611,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		if (readOnly) {
 			return;
 		}
-		key(java.awt.event.KeyEvent.VK_B, 0, "compare", () -> btnCompare.doClick());
+		key(java.awt.event.KeyEvent.VK_B, 0, "compare", () -> btnCompare.doClick(0));
 		key(java.awt.event.KeyEvent.VK_R, 0, "rotR", () -> settingsPanel.rotate(90));
 		key(java.awt.event.KeyEvent.VK_L, 0, "rotL", () -> settingsPanel.rotate(270));
 		key(java.awt.event.KeyEvent.VK_H, 0, "flipH", () -> settingsPanel.flip(true));

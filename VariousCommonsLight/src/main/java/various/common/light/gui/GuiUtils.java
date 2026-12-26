@@ -627,7 +627,7 @@ public class GuiUtils {
 	public static void clickAndTriggerCheckbox(JCheckBox checkbox, boolean triggerUncheckAction) {
 		if (checkbox != null) {
 			checkbox.setSelected(triggerUncheckAction);
-			checkbox.doClick();
+			checkbox.doClick(0);
 		}
 	}
 

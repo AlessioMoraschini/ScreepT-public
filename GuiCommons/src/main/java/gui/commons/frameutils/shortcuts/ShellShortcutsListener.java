@@ -27,7 +27,7 @@ public class ShellShortcutsListener implements KeyEventDispatcher {
 		} else if(e.getID() == KeyEvent.KEY_RELEASED && SwingUtilities.getWindowAncestor(panelRef).isFocusableWindow()) {
 			
 			if(e.getKeyCode() == KeyEvent.VK_ENTER && ShortcutKeys.isCtrlDown(e) && !e.isAltDown() && !e.isShiftDown()) {
-				panelRef.playStopPausePanel.getPlayButton().doClick();
+				panelRef.playStopPausePanel.getPlayButton().doClick(0);
 			}
 			
 		}

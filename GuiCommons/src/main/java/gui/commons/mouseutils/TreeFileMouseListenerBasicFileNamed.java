@@ -432,11 +432,11 @@ public class TreeFileMouseListenerBasicFileNamed implements KeyListener {
 
 			if (!event.isAltDown() && !ShortcutKeys.isCtrlDown(event) && !event.isShiftDown() && event.getKeyCode() == KeyEvent.VK_ENTER && tree.getSelectionCount() == 1) {
 				if(itemLoadFile != null) {
-					itemLoadFile.doClick();
+					itemLoadFile.doClick(0);
 				}
 			} else if (!event.isAltDown() && !ShortcutKeys.isCtrlDown(event) && !event.isShiftDown() && event.getKeyCode() == 127 && tree.getSelectionCount() > 0) {
 				if(deleteItem != null) {
-					deleteItem.doClick();
+					deleteItem.doClick(0);
 				}
 			} else if (!event.isAltDown() && ShortcutKeys.isCtrlDown(event) && !event.isShiftDown() && event.getKeyCode() == KeyEvent.VK_V && tree.getSelectionCount() == 1) {
 				pasteFromClipboard();

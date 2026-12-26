@@ -19,8 +19,12 @@
 package gui.commons.frameutils.frame;
 
 
+import java.awt.Dimension;
 import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.Image;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
 
 import javax.swing.JPanel;
 
@@ -31,6 +35,9 @@ public class BackgroundFrame extends JPanel{
 	
 	private Image backgroundImage;
 	private boolean scaleIMG;
+	/** The image at the size of the panel, always obtained from the original: scaling the previous copy lost quality at each resize */
+	private Image fitted;
+	private Dimension fittedFor;
 	
 	public BackgroundFrame() {
 		scaleIMG = true;
@@ -61,14 +68,36 @@ public class BackgroundFrame extends JPanel{
 				int W = this.getWidth();
 				int H = this.getHeight();
 				
-				if(W >= 0 && H >= 0) {
-					backgroundImage = ImageWorker.scaleImageSameRatio(backgroundImage, W, H);
-					X = (W - backgroundImage.getWidth(null)) / 2;
-					Y = (H - backgroundImage.getHeight(null)) / 2;
+				if(W <= 0 || H <= 0 || backgroundImage.getWidth(this) <= 0 || backgroundImage.getHeight(this) <= 0) {
+					return;
 				}
-				g.drawImage(backgroundImage, X, Y, null);
+				if (fitted == null || !fittedFor.equals(getSize())) {
+					fitted = fit(backgroundImage, ImageWorker.getDimensionSameRatio(backgroundImage, W, H));
+					fittedFor = getSize();
+				}
+				X = (W - fitted.getWidth(null)) / 2;
+				Y = (H - fitted.getHeight(null)) / 2;
+				g.drawImage(fitted, X, Y, null);
 			}
 		}
+	}
+
+	/** Halved until it is close to the wanted size: as smooth as the averaging of getScaledInstance, many times faster */
+	private static Image fit(Image source, Dimension size) {
+		int width = source.getWidth(null), height = source.getHeight(null);
+		int targetWidth = Math.max(1, size.width), targetHeight = Math.max(1, size.height);
+		Image current = source;
+		do {
+			width = Math.max(targetWidth, width / 2);
+			height = Math.max(targetHeight, height / 2);
+			BufferedImage step = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB_PRE);
+			Graphics2D g = step.createGraphics();
+			g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+			g.drawImage(current, 0, 0, width, height, null);
+			g.dispose();
+			current = step;
+		} while (width > targetWidth || height > targetHeight);
+		return current;
 	}
 	
 }

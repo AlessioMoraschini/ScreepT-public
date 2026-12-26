@@ -57,6 +57,14 @@ public final class ClassPreloader {
 		reader.start();
 	}
 
+	/**
+	 * Loads the classes one after the other, in the calling thread: for what is needed later (the windows not open yet), from a
+	 * low priority thread, without competing with what the user is doing.
+	 */
+	public static void loadNow(String listResource, Class<?> owner) {
+		load(read(listResource, owner), new AtomicInteger(), owner.getClassLoader());
+	}
+
 	/** The names of the list; empty when it cannot be read */
 	static List<String> read(String listResource, Class<?> owner) {
 		List<String> names = new ArrayList<>(4000);
