@@ -513,6 +513,19 @@ public class FileWorkerTest {
 	}
 
 	@Test
+	public void emptyDirContentByExtensionIgnoresTheCase() throws IOException {
+		File root = treeWithFilesAndFolders("del5b");
+		File photo = new File(root, "sub/PHOTO.JPG");
+		File other = new File(root, "sub/notJPG");
+		assertTrue(photo.createNewFile() && other.createNewFile());
+		assertFalse(FileWorker.emptyDirContentByExt(root, "jpg, LOG").isNothingFound());
+		assertFalse(photo.exists());
+		assertFalse(new File(root, "b.log").exists());
+		assertTrue("a name that only ends with those letters", other.exists());
+		assertTrue(new File(root, "a.txt").exists());
+	}
+
+	@Test
 	public void emptyDirContentByExtensionReportsWhatWasNotFound() throws IOException {
 		File root = treeWithFilesAndFolders("del6");
 		DeleteFilesByExtensionDTO result = FileWorker.emptyDirContentByExt(root, "zzz");

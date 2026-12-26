@@ -823,7 +823,7 @@ public class FileWorker {
 	}
 
 	/**
-	 * this method delete recursively the given directory's content, deleting only files that match the given extensions.
+	 * this method delete recursively the given directory's content, deleting only files that match the given extensions (upper or lower case is the same).
 	 * @param rootDir
 	 * @param extListCommaSeparated list of extension to delete separated by a comma (spaces will be removed)
 	 * @return true if all is deleted, false if something is still present
@@ -854,7 +854,7 @@ public class FileWorker {
 
 			// delete content of current cleaned extension: "txt" is ".txt", not every name that ends with those letters
 			String suffix = everyFile || currExtension.startsWith(".") ? currExtension : "." + currExtension;
-			File[] foundCurrExtContent = rootDir.listFiles(CustomFileFilters.customTypeFilter(CustomFileFilters.FILE_ONLY, suffix, true));
+			File[] foundCurrExtContent = rootDir.listFiles(CustomFileFilters.customTypeFilter(CustomFileFilters.FILE_ONLY, suffix, false));
 			if (foundCurrExtContent == null) {
 				esit = false; // folder that cannot be read
 				continue;
