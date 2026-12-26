@@ -131,6 +131,7 @@ public final class AlwaysOnTopManager {
 
 	private static boolean isKeptAbove(Window window) {
 		return window instanceof RootPaneContainer
+				&& ((RootPaneContainer) window).getRootPane() != null // null while another thread is still building the window
 				&& Boolean.TRUE.equals(((RootPaneContainer) window).getRootPane().getClientProperty(KEEP_ABOVE_APPLICATION));
 	}
 

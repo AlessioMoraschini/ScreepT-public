@@ -147,7 +147,7 @@ public class OptionBeansTest {
 		assertEquals(GenericOption.DEFAULT_POS_X, o.getLastKnownPositionX());
 		assertTrue(o.isFirstAccess());
 		assertEquals("en", o.getLanguage());
-		assertEquals("60.00%", o.getVolumeString().replace(',', '.'));
+		assertEquals("60%", o.getVolumeString().replace(',', '.'));
 		GenericOption named = new GenericOption("me", "ASCII", true, 1f);
 		assertEquals("me", named.getUserName());
 		assertEquals("ASCII", named.getCharset());

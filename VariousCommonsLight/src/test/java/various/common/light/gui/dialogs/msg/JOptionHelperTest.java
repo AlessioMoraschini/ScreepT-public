@@ -57,6 +57,14 @@ import various.common.light.utility.log.SafeLogger;
  */
 public class JOptionHelperTest {
 
+	@Test
+	public void aMessageKeepsItsLines() {
+		assertEquals("one line", JOptionHelper.withLineBreaks("one line"));
+		assertEquals("<html>a &lt;b&gt; &amp; c<br>second</html>", JOptionHelper.withLineBreaks("a <b> & c\r\nsecond"));
+		assertEquals("<html>already<br>\nhtml</html>", JOptionHelper.withLineBreaks("<html>already<br>\nhtml</html>"));
+		assertNull(JOptionHelper.withLineBreaks(null));
+	}
+
 	/** Answers {@link JOptionHelper#showPaneDialog} without a window and remembers what was shown */
 	private static final class Recorder extends JOptionHelper {
 		JOptionPane pane;

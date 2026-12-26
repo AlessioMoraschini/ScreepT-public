@@ -198,7 +198,7 @@ public class GenericOption {
 	}
 	
 	public String getVolumeString() {
-		return String.format("%.2f", getGeneralVolume()*100)+"%";
+		return Math.round(getGeneralVolume() * 100) + "%";
 	}
 
 	public Class<?> getLastPanelOpened() {

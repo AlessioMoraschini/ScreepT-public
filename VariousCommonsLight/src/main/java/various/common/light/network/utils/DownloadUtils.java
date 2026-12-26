@@ -122,23 +122,23 @@ public class DownloadUtils {
 			completed = true;
 
 		} finally {
+			// first of all: whatever goes wrong below, the window opened here never stays on the screen
+			if (progressUpdater != null && ownWindow) {
+				progressUpdater.forceClose();
+			}
 			logger.info("Closing url stream...");
 			closeQuietly(in);
 			closeQuietly(fileOutputStream);
 
-			if(completed) {
+			if(completed && !ownWindow) {
 				try {
 					UpdateProgressPanel.updateProgress("Download Completed!", 100, progressUpdater, false);
 				} catch (Exception e) {
 					logger.error("An error occurred while closing streams after download" + Arrays.deepToString(e.getStackTrace()));
 				}
-			} else {
+			} else if(!completed) {
 				// never leave half a file around: it would look like a good one
 				new File(localPath).delete();
-			}
-
-			if (progressUpdater != null && ownWindow) {
-				progressUpdater.forceClose();
 			}
 		}
 

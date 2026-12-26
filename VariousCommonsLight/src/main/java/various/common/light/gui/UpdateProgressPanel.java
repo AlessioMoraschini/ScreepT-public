@@ -165,8 +165,11 @@ public class UpdateProgressPanel {
 		        	}
 		        }).start();
 				// the default is modal, unless the caller already chose (otherwise this would run after its choice and undo it)
-				if (!modalTypeChosen) {
-					GuiUtils.setDialogModalType(dialog,  ModalityType.APPLICATION_MODAL, true);
+				if (!modalTypeChosen && !closedByCode) {
+					// a visible window becomes modal only when it is shown again: here, on the screen thread, it cannot come back after its end
+					dialog.setVisible(false);
+					dialog.setModalityType(ModalityType.APPLICATION_MODAL);
+					showWithoutWaiting();
 				}
 			}
 		});
@@ -186,11 +189,12 @@ public class UpdateProgressPanel {
         GeneralBar.setStringPainted(true);
 
         dialog.add(GeneralBar, gbc_genb);
-        dialog.pack();
-        placeDialog();
-        dialog.setVisible(true);
 	}
 
+	/**
+	 * Adds the last bar and shows the window: nothing is added to it after it is visible, because this can run outside of
+	 * the EDT and a window that is being painted cannot be changed from another thread (it failed when the PC was busy).
+	 */
 	private synchronized void initSpecBar() {
 
         // set progress bar
@@ -318,7 +322,7 @@ public class UpdateProgressPanel {
         	if(!progBarEnabled.get()) {
             	dialog.setVisible(false);
             }else if(!dialog.isVisible()){
-            	dialog.setVisible(true);
+            	showWithoutWaiting();
             }
 
         	pb.repaint();
@@ -606,13 +610,14 @@ public class UpdateProgressPanel {
 
 	/**
 	 * A modal dialog shown from a work thread stops it until somebody closes the window: the screen thread shows it instead.
-	 * On the screen thread it is shown at once, otherwise a dispose() made right after would be undone.
+	 * On the screen thread it is shown at once, otherwise a dispose() made right after would be undone. Shown and closed only by that
+	 * thread, a window already closed never comes back.
 	 */
-	private static void showWithoutWaiting(JDialog target) {
-		if (SwingUtilities.isEventDispatchThread()) {
-			target.setVisible(true);
-		} else {
-			SwingUtilities.invokeLater(() -> target.setVisible(true));
+	private void showWithoutWaiting() {
+		if (!SwingUtilities.isEventDispatchThread()) {
+			SwingUtilities.invokeLater(this::showWithoutWaiting);
+		} else if (!closedByCode && !dialog.isVisible()) {
+			dialog.setVisible(true);
 		}
 	}
 
@@ -630,7 +635,7 @@ public class UpdateProgressPanel {
 		progressInstanceNullable.closedByCode = false;
 		progressInstanceNullable.setClosable(true);
 		GuiUtils.centerComponent(progressInstanceNullable.getDialog());
-		showWithoutWaiting(progressInstanceNullable.getDialog());
+		progressInstanceNullable.showWithoutWaiting();
 
 		return progressInstanceNullable;
 	}

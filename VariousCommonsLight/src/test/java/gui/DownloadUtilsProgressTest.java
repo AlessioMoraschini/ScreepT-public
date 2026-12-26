@@ -116,7 +116,9 @@ public class DownloadUtilsProgressTest {
 		web.stop(0);
 		dropping.close();
 		if (panel != null) {
-			SwingUtilities.invokeAndWait(() -> panel.dialog.dispose());
+			panel.closeWithoutWaiting(); // a dispose() alone is undone: the panel shows its window again until its work ends
+			SwingUtilities.invokeAndWait(() -> {
+			});
 		}
 	}
 
@@ -162,6 +164,34 @@ public class DownloadUtilsProgressTest {
 			// reported to the caller
 		}
 		assertFalse(out.exists());
+	}
+
+	/** A window that came back after the download was closed again and again, until the interface thread had no stack left */
+	@Test(timeout = 60000)
+	public void theWindowOpenedForOneFileAlwaysGoesAway() throws Exception {
+		assumeFalse(GraphicsEnvironment.isHeadless());
+		File out = new File(tmp.getRoot(), "own.bin");
+		for (int i = 0; i < 15; i++) {
+			DownloadUtils.downloadFile(false, url("/good"), out.getPath(), null);
+			try {
+				DownloadUtils.downloadFile(false, url("/error"), out.getPath(), null);
+				org.junit.Assert.fail("error 500 taken for a file");
+			} catch (java.io.IOException expected) {
+				// told to the caller
+			}
+		}
+		for (int i = 0; i < 4; i++) {
+			Thread.sleep(300);
+			java.util.List<String> open = new java.util.ArrayList<>();
+			SwingUtilities.invokeAndWait(() -> {
+				for (java.awt.Window w : java.awt.Window.getWindows()) {
+					if (w.isVisible() && w instanceof java.awt.Dialog && String.valueOf(((java.awt.Dialog) w).getTitle()).startsWith("Downloading update file")) {
+						open.add(((java.awt.Dialog) w).getTitle());
+					}
+				}
+			});
+			assertEquals("windows left open", new java.util.ArrayList<String>(), open);
+		}
 	}
 
 	@Test(timeout = 40000)

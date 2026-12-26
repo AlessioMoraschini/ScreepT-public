@@ -40,6 +40,7 @@ import java.awt.event.WindowEvent;
 import java.io.File;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.util.Locale;
 import java.util.Arrays;
 
 import javax.swing.Icon;
@@ -574,12 +575,26 @@ public class JOptionHelper {
 		return scrollPane;
 	}
 
-	/** Centered label with the dialogs font, for text messages */
+	/** Centered label with the dialogs font, for text messages: a label ignores the line breaks of a plain text, so they become HTML ones */
 	public JLabel getLabelStyledText(String msg) {
-		JLabel label = new JLabel(msg, SwingConstants.CENTER);
+		JLabel label = new JLabel(withLineBreaks(msg), SwingConstants.CENTER);
 		label.setOpaque(false);
 		label.setFont(DEFAULT_FONT);
 		return label;
+	}
+
+	static String withLineBreaks(String msg) {
+		if (msg == null || msg.indexOf('\n') < 0 || msg.trim().toLowerCase(Locale.ROOT).startsWith("<html")) {
+			return msg;
+		}
+		String escaped = msg.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+		return "<html>" + escaped.replace("\r", "").replace("\n", "<br>") + "</html>";
+	}
+
+	/** Question with its own buttons, the first is the default one. @return the index of the button pressed, -1 when closed */
+	public int choose(String msg, String title, Object... options) {
+		JOptionPane pane = new JOptionPane(styled(msg), QUESTION, JOptionPane.DEFAULT_OPTION, null, options, firstOf(options));
+		return Arrays.asList(options).indexOf(showPaneDialog(pane, title, windowIcon(QUESTION)));
 	}
 
 	/** Answer chosen among the given options, null when closed without a choice */

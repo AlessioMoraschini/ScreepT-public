@@ -193,6 +193,32 @@ public final class PasswordStrength {
 		return new Result(level, length, roundedBits, tips);
 	}
 
+	/** How many characters belong to a famous password or to a keyboard walk: no String is made of the password */
+	public static int famousChars(char[] password) {
+		boolean[] famous = new boolean[password.length];
+		mark(password, FAMOUS_WORDS, famous);
+		mark(password, KEYBOARD_WALKS, famous);
+		int count = 0;
+		for (boolean f : famous) {
+			count += f ? 1 : 0;
+		}
+		return count;
+	}
+
+	private static void mark(char[] password, String[] words, boolean[] found) {
+		for (String word : words) {
+			for (int start = 0; start + word.length() <= password.length; start++) {
+				int i = 0;
+				while (i < word.length() && Character.toLowerCase(password[start + i]) == word.charAt(i)) {
+					i++;
+				}
+				if (i == word.length()) {
+					java.util.Arrays.fill(found, start, start + i, true);
+				}
+			}
+		}
+	}
+
 	/** The level reached with this many bits: for who has its own estimate and must not make a String of the password */
 	public static Level levelFor(int bits) {
 		Level[] levels = Level.values();

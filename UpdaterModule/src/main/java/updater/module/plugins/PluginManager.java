@@ -333,7 +333,9 @@ public class PluginManager {
 			e.printStackTrace();
 			throw e;
 		} finally {
-			pluginManagerProgbar.forceClose();
+			if (pluginManagerProgbar != null) {
+				pluginManagerProgbar.forceClose();
+			}
 		}
 
 		logger.info("Plugin download completed!");
