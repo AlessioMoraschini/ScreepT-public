@@ -24,7 +24,9 @@ import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FontMetrics;
+import java.awt.Frame;
 import java.awt.Insets;
+import java.awt.Window;
 import java.lang.management.ManagementFactory;
 import java.lang.management.OperatingSystemMXBean;
 
@@ -35,7 +37,6 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
-import javax.swing.Timer;
 import javax.swing.UIManager;
 
 /**
@@ -105,7 +106,7 @@ public class ResourceUsageLabel extends JPanel {
 	private final Runtime runtime = Runtime.getRuntime();
 	/** Obtained off the EDT: the first use of the management classes takes a few hundred ms */
 	private volatile OperatingSystemMXBean os;
-	private final Timer timer = new Timer(REFRESH_MS, e -> refresh());
+	private volatile boolean stopped;
 	private final FixedLabel appLabel = new FixedLabel(APP_TITLE, APP_VALUES, SwingConstants.RIGHT);
 	private final FixedLabel pcLabel = new FixedLabel(PC_TITLE, PC_VALUES + PC_SEPARATOR, SwingConstants.LEFT);
 	private final JButton editButton = new JButton(new PencilIcon(14));
@@ -132,17 +133,53 @@ public class ResourceUsageLabel extends JPanel {
 		// details of ScreepT in a card that stays open while the mouse is on it (scrolls, takes the focus); nothing over the PC values
 		OptionHelp.attachLiveRich(I18n.t("memory.screept_resources_usage").replaceAll("<[^>]+>", "").trim(), this::richDetails, appLabel);
 
-		// loading the management classes is slow: do it in background so the main window opens sooner
-		Thread loader = new Thread(() -> {
-			os = ManagementFactory.getOperatingSystemMXBean();
-			processCpuLoad();
-			SwingUtilities.invokeLater(() -> {
-				refresh();
-				timer.start();
-			});
-		}, "ResourceUsageLabel-init");
-		loader.setDaemon(true);
-		loader.start();
+		// reading the values takes up to tens of ms: never on the EDT, or the whole interface stutters once per second
+		Thread reader = new Thread(this::readUntilStopped, "ResourceUsageLabel");
+		reader.setDaemon(true);
+		reader.start();
+	}
+
+	/** What the operating system says at one moment; the loads are negative when not available */
+	private static final class Reading {
+		double processCpu;
+		long processBytes;
+		double systemCpu;
+		long usedPhysical;
+		long totalPhysical;
+	}
+
+	private void readUntilStopped() {
+		os = ManagementFactory.getOperatingSystemMXBean();
+		processCpuLoad();
+		while (!stopped) {
+			if (isWatched()) {
+				Reading reading = read();
+				SwingUtilities.invokeLater(() -> show(reading));
+			}
+			try {
+				Thread.sleep(REFRESH_MS);
+			} catch (InterruptedException e) {
+				return;
+			}
+		}
+	}
+
+	private boolean isWatched() {
+		Window window = SwingUtilities.getWindowAncestor(this);
+		return !(window instanceof Frame) || (((Frame) window).getExtendedState() & Frame.ICONIFIED) == 0;
+	}
+
+	private Reading read() {
+		Reading reading = new Reading();
+		reading.processCpu = processCpuLoad();
+		reading.processBytes = processMemoryBytes();
+		if (os instanceof com.sun.management.OperatingSystemMXBean) {
+			com.sun.management.OperatingSystemMXBean sunOs = (com.sun.management.OperatingSystemMXBean) os;
+			reading.totalPhysical = sunOs.getTotalPhysicalMemorySize();
+			reading.usedPhysical = reading.totalPhysical - sunOs.getFreePhysicalMemorySize();
+			reading.systemCpu = sunOs.getSystemCpuLoad();
+		}
+		return reading;
 	}
 
 	/** Shows the pencil next to the maximum memory of ScreepT; clicking it runs the action */
@@ -156,15 +193,10 @@ public class ResourceUsageLabel extends JPanel {
 	}
 
 	public void stop() {
-		timer.stop();
+		stopped = true;
 	}
 
-	private void refresh() {
-		long usedMb = (runtime.totalMemory() - runtime.freeMemory()) / MB;
-		long maxMb = runtime.maxMemory() / MB;
-		double processCpu = processCpuLoad();
-		long processBytes = processMemoryBytes();
-
+	private void show(Reading reading) {
 		// colors follow the current look and feel: titles readable, values muted, separator barely visible
 		Color valuesColor = UIManager.getColor("Label.disabledForeground");
 		Color titleColor = UIManager.getColor("Label.foreground");
@@ -173,15 +205,12 @@ public class ResourceUsageLabel extends JPanel {
 		String title = hex(titleColor);
 		String separator = hex(blend(background, valuesColor, SEPARATOR_VISIBILITY));
 
-		appLabel.setText("<html><nobr>" + titled(title, "ScreepT", values, percent(processCpu) + " · RAM " + memoryText(processBytes)) + "</nobr></html>");
+		appLabel.setText("<html><nobr>" + titled(title, "ScreepT", values, percent(reading.processCpu) + " · RAM " + memoryText(reading.processBytes)) + "</nobr></html>");
 
 		if (os instanceof com.sun.management.OperatingSystemMXBean) {
-			com.sun.management.OperatingSystemMXBean sunOs = (com.sun.management.OperatingSystemMXBean) os;
-			long totalPhysical = sunOs.getTotalPhysicalMemorySize();
-			long usedPhysical = totalPhysical - sunOs.getFreePhysicalMemorySize();
 			pcLabel.setText("<html><nobr>&nbsp;&nbsp;&nbsp;<font color=\"" + separator + "\">|</font>&nbsp;&nbsp;&nbsp;"
-					+ titled(title, "PC", values, percent(sunOs.getSystemCpuLoad())
-							+ String.format(" · RAM %.1f / %.1f GB", usedPhysical / (double) GB, totalPhysical / (double) GB))
+					+ titled(title, "PC", values, percent(reading.systemCpu)
+							+ String.format(" · RAM %.1f / %.1f GB", reading.usedPhysical / (double) GB, reading.totalPhysical / (double) GB))
 					+ "</nobr></html>");
 		}
 	}
