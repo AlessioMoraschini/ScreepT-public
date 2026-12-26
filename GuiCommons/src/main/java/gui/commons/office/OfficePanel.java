@@ -292,6 +292,8 @@ final class OfficePanel extends JPanel {
 				return cell;
 			}
 		};
+		// a cell is a text also when it starts with <html>: as a page it could download images
+		((JComponent) grid.getDefaultRenderer(Object.class)).putClientProperty("html.disable", Boolean.TRUE);
 		grid.setShowGrid(true);
 		grid.setGridColor(blend(grid.getBackground(), grid.getForeground(), 0.14f));
 		grid.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
@@ -352,7 +354,7 @@ final class OfficePanel extends JPanel {
 				width = Math.max(width, row.size());
 			}
 			final int columns = width;
-			tabs.addTab(sheet.name, numbered(grid(new AbstractTableModel() {
+			tabs.addTab(sheet.name == null ? "" : sheet.name.replace('<', '\u2039'), numbered(grid(new AbstractTableModel() {
 				private static final long serialVersionUID = 1L;
 
 				@Override

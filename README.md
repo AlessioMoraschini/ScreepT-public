@@ -51,7 +51,7 @@ set MAVEN_OPTS=-Dfile.encoding=UTF-8
 mvn clean install -Dskip=true -Dproject.build.sourceEncoding=UTF-8
 ```
 
-This builds both repositories and runs the whole test suite (about 1,600 JUnit 4 tests, about 5 minutes; some open real windows, so they need a desktop session). Add `-DskipTests` for a quick build, `-P defaultAndEmbeddedPlugins` to also build the embedded plugins. Test tiers for quick and scheduled runs: [TESTING.md](TESTING.md). Details and conventions: [developer guide](https://github.com/AlessioMoraschini/ScreepT_Repository#for-developers).
+This builds both repositories and runs the whole test suite (about 2,900 JUnit 4 tests, about 8 minutes; some open real windows, so they need a desktop session). Add `-DskipTests` for a quick build, `-P defaultAndEmbeddedPlugins` to also build the embedded plugins. Test tiers for quick and scheduled runs: [TESTING.md](TESTING.md). Details and conventions: [developer guide](https://github.com/AlessioMoraschini/ScreepT_Repository#for-developers).
 
 ## License
 

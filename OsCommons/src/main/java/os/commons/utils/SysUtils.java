@@ -126,10 +126,12 @@ public class SysUtils {
 		return execNlogProcessOutput(Runtime.getRuntime().exec(shortcutCommand(OS_INFO_LAZY, target, shortcutDestination)));
 	}
 
-	static String shortcutCommand(OSinfo os, File target, File link) throws IOException {
-		String targetPath = "\"" + target.getCanonicalPath() + "\"";
-		String linkPath = "\"" + link.getCanonicalPath() + "\"";
-		return os.isWindows() ? "cmd /c mklink " + linkPath + " " + targetPath : "ln -s " + targetPath + " " + linkPath;
+	/** One element for each argument: a single line would be cut at the spaces of the paths (and "ln" would keep the quotes in the name) */
+	static String[] shortcutCommand(OSinfo os, File target, File link) throws IOException {
+		String targetPath = target.getCanonicalPath();
+		String linkPath = link.getCanonicalPath();
+		return os.isWindows() ? new String[] { "cmd", "/c", "mklink", "\"" + linkPath + "\"", "\"" + targetPath + "\"" }
+				: new String[] { "ln", "-s", targetPath, linkPath };
 	}
 
 	// ------------------------------------------------------------------------------------ java command lines
@@ -301,9 +303,14 @@ public class SysUtils {
 
 	static String browserCommand(OSinfo os, Browser browser, String url) {
 		if (os.isWindows()) {
-			return "cmd /c " + browser.launchName(os) + "\"" + url + "\"";
+			return "cmd /c " + browser.launchName(os) + "\"" + oneWord(url) + "\"";
 		}
-		return " " + browser.launchName(os) + url;
+		return " " + browser.launchName(os) + oneWord(url);
+	}
+
+	/** Spaces and quotes as an address writes them: as they are they would end the address, and what follows would be read as a command */
+	static String oneWord(String url) {
+		return url.trim().replaceAll("\\s", "%20").replace("\"", "%22");
 	}
 
 	public static void openUrlInBrowserOrdered(String URL) {
@@ -355,11 +362,11 @@ public class SysUtils {
 	/** @return the native command opening the URL with the default application, null on an unknown OS */
 	static String nativeOpenCommand(OSinfo os, String url) {
 		if (os.isLinux()) {
-			return "xdg-open " + url;
+			return "xdg-open " + oneWord(url);
 		} else if (os.isMac()) {
-			return "open " + url;
+			return "open " + oneWord(url);
 		} else if (os.isWindows()) {
-			return "rundll32 url.dll,FileProtocolHandler " + url;
+			return "rundll32 url.dll,FileProtocolHandler " + oneWord(url);
 		}
 		return null;
 	}
@@ -406,6 +413,10 @@ public class SysUtils {
 		if (os.isWindows()) {
 			commands.add("cmd.exe");
 			commands.add("/C");
+		} else {
+			// without a shell the whole line would be taken as the name of a program
+			commands.add("sh");
+			commands.add("-c");
 		}
 		commands.add(command);
 		return commands;
@@ -493,7 +504,9 @@ public class SysUtils {
 		logger.info("Launching " + batchOrBashPath + " on " + OS_INFO_LAZY.getOsName() + " " + OS_INFO_LAZY.getOsArch());
 		new File(batchOrBashPath).setExecutable(true);
 		try {
-			return Runtime.getRuntime().exec(batchOrBashPath);
+			// the full path: without a folder Linux and macOS look for the script in the PATH only
+			String script = new File(batchOrBashPath).getAbsolutePath();
+			return (OS_INFO_LAZY.isWindows() ? new ProcessBuilder(script) : new ProcessBuilder("sh", script)).start();
 		} catch (Exception e) {
 			logger.error(" !!! Error launching generated commands file !!!\n\n", e);
 			return null;
@@ -533,15 +546,43 @@ public class SysUtils {
 		File folder = directory.isDirectory() ? directory : directory.getParentFile();
 		try {
 			if (retrieveOS().isWindows()) {
-				Runtime.getRuntime().exec("cmd.exe /c start dir /p", null, folder);
-			} else {
-				new ProcessBuilder("sh", "-c", "ls").directory(folder).start();
+				String cmd = windowsShell();
+				new ProcessBuilder(cmd, "/c", "start", cmd, "/k", "dir", "/p").directory(folder).start();
+				return true;
 			}
-			return true;
+			return openTerminal(folder);
 		} catch (IOException e) {
 			logger.error("", e);
 			return false;
 		}
+	}
+
+	/** Full path of cmd.exe: by name, "start" would run a file called cmd.exe found in the folder that is being opened */
+	static String windowsShell() {
+		String root = System.getenv("SystemRoot");
+		File cmd = new File(root == null ? "C:\\Windows" : root, "System32\\cmd.exe");
+		return cmd.isFile() ? cmd.getPath() : "cmd.exe";
+	}
+
+	/** Opens the terminal of the system in the folder; false when none can be started */
+	public static boolean openTerminal(File folder) {
+		for (String[] command : terminalCommands(OS_INFO_LAZY, folder)) {
+			try {
+				new ProcessBuilder(command).directory(folder).start();
+				return true;
+			} catch (IOException e) {
+				logger.warn("Cannot start " + command[0] + ": " + e.getMessage());
+			}
+		}
+		return false;
+	}
+
+	static String[][] terminalCommands(OSinfo os, File folder) {
+		if (os.isWindows()) {
+			return new String[][] { { windowsShell(), "/c", "start", windowsShell() } };
+		}
+		return os.isMac() ? new String[][] { { "open", "-a", "Terminal", folder.getAbsolutePath() } }
+				: new String[][] { { "x-terminal-emulator" }, { "gnome-terminal" }, { "konsole" }, { "xfce4-terminal" }, { "xterm" } };
 	}
 
 	// ------------------------------------------------------------------------------------ files

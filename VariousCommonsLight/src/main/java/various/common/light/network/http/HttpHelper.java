@@ -224,6 +224,10 @@ public class HttpHelper {
 		defaultAuth = new Authenticator() {
 			@Override
 			protected PasswordAuthentication getPasswordAuthentication() {
+				// a web site that asks for a password must not receive the one of the proxy
+				if (getRequestorType() != RequestorType.PROXY) {
+					return null;
+				}
 				// asked again for every new connection: the password must stay as it is
 				return new PasswordAuthentication(username, password);
 		    }
@@ -247,7 +251,7 @@ public class HttpHelper {
 
 	public static InputStream urlProxyStream(URL url) throws IOException {
 		URLConnection conn = url.openConnection(getProxy());
-		if (defaultAuth != null) {
+		if (defaultAuth != null && proxy != null) {
 			String encodedUserPwd = EncodingUtils.staticInstance.encodeBase64((defaultProxyUser + ":" + new String(defaultProxyPsw)).getBytes());
 			conn.setRequestProperty("Proxy-Authorization", "Basic " + encodedUserPwd);
 		}

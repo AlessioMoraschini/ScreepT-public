@@ -831,6 +831,10 @@ public class ShellReadWritePanel extends ParentPanel {
 		if(new OSinfo().isWindows()) {
 			commands.add("cmd.exe");
 			commands.add("/C");
+		} else {
+			// without a shell the whole line would be taken as the name of a program
+			commands.add("sh");
+			commands.add("-c");
 		}
 		commands.add(command);
 

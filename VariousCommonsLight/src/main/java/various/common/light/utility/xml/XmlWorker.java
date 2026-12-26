@@ -8,6 +8,8 @@ import java.util.List;
 
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.parsers.ParserConfigurationException;
+import javax.xml.XMLConstants;
 import javax.xml.transform.OutputKeys;
 import javax.xml.transform.Transformer;
 import javax.xml.transform.TransformerFactory;
@@ -25,33 +27,36 @@ import org.xml.sax.InputSource;
 
 public class XmlWorker {
 
+	/** A document is only read: what it names outside itself (files of this PC, addresses) is never opened */
+	private static DocumentBuilder safeBuilder() throws ParserConfigurationException {
+		DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+		factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+		factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+		factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+		factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+		DocumentBuilder builder = factory.newDocumentBuilder();
+		builder.setEntityResolver((publicId, systemId) -> new InputSource(new StringReader("")));
+		return builder;
+	}
+
 	public static Document loadXMLfromFile(String filePath) throws Exception {
-	    DocumentBuilderFactory docFactory
-	        = DocumentBuilderFactory.newInstance();
-	    DocumentBuilder docBuilder = docFactory.newDocumentBuilder();
-	    return docBuilder.parse(new File(filePath));
+	    return safeBuilder().parse(new File(filePath));
 	}
 
 	public static Document loadXMLfromString(String xmlString){
 
-        //Parser that produces DOM object trees from XML content
-        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-
-        //API to obtain DOM Document instance
-        DocumentBuilder builder = null;
         try{
-            //Create DocumentBuilder with default configuration
-            builder = factory.newDocumentBuilder();
-
-            //Parse the content to Document object
-            Document doc = builder.parse(new InputSource(new StringReader(xmlString)));
-            return doc;
+            return parse(xmlString);
         }
         catch (Exception e){
             e.printStackTrace();
         }
         return null;
     }
+
+	private static Document parse(String xml) throws Exception {
+		return safeBuilder().parse(new InputSource(new StringReader(xml)));
+	}
 
 	public static String xmlPrettyFormat(String input) throws Exception {
 		return xmlPrettyFormat(input, 2);

@@ -5,6 +5,7 @@ package gui.commons.frameutils.html;
 
 import various.common.light.i18n.I18n;
 import various.common.light.utility.SystemClipboardUtils;
+import various.common.light.gui.LinkOpener;
 import various.common.light.gui.ShortcutKeys;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -448,7 +449,9 @@ public class HtmlViewerPanel extends JPanel {
 		}
 		try {
 			if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
-				Desktop.getDesktop().browse(URI.create(uri));
+				if (!LinkOpener.open(uri)) {
+					logger.warn("Link not opened: " + uri);
+				}
 			}
 		} catch (Exception e) {
 			logger.error("Cannot open link " + uri, e);

@@ -40,8 +40,8 @@ public final class ScptSession {
 	public static synchronized File dir() throws IOException {
 		if (sessionDir != null && sessionDir.isDirectory())
 			return sessionDir;
-		String pid = java.lang.management.ManagementFactory.getRuntimeMXBean().getName().split("@")[0];
-		File dir = new File(System.getProperty("java.io.tmpdir"), "ScreepT-cli-" + pid);
+		// a new folder that only this user can write: in a shared temporary folder a known name could be prepared by somebody else
+		File dir = Files.createTempDirectory("ScreepT-cli-").toFile();
 		File win = new File(dir, "win"), sh = new File(dir, "sh");
 		if (!win.isDirectory() && !win.mkdirs() || !sh.isDirectory() && !sh.mkdirs())
 			throw new IOException("Cannot create " + dir);

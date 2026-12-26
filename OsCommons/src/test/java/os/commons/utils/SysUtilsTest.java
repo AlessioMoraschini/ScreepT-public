@@ -134,8 +134,8 @@ public class SysUtilsTest {
 		File link = new File(tmp.getRoot(), "app.lnk");
 		String t = target.getCanonicalPath();
 		String l = link.getCanonicalPath();
-		assertEquals("cmd /c mklink \"" + l + "\" \"" + t + "\"", SysUtils.shortcutCommand(WIN, target, link));
-		assertEquals("ln -s \"" + t + "\" \"" + l + "\"", SysUtils.shortcutCommand(LINUX, target, link));
+		assertArrayEquals(new String[] {"cmd", "/c", "mklink", "\"" + l + "\"", "\"" + t + "\""}, SysUtils.shortcutCommand(WIN, target, link));
+		assertArrayEquals(new String[] {"ln", "-s", t, l}, SysUtils.shortcutCommand(LINUX, target, link));
 	}
 
 	@Test
@@ -340,6 +340,12 @@ public class SysUtilsTest {
 	}
 
 	@Test
+	public void anAddressCannotAddACommand() {
+		assertEquals("cmd /c start chrome \"http://x/%22&calc&%22\"", SysUtils.browserCommand(WIN, Browser.CHROME, "http://x/\"&calc&\""));
+		assertEquals("xdg-open http://x/a%20--b", SysUtils.nativeOpenCommand(LINUX, "http://x/a --b"));
+	}
+
+	@Test
 	public void nativeOpenCommandsDependOnTheOs() {
 		assertEquals("xdg-open u", SysUtils.nativeOpenCommand(LINUX, "u"));
 		assertEquals("open u", SysUtils.nativeOpenCommand(MAC, "u"));
@@ -352,7 +358,7 @@ public class SysUtilsTest {
 	@Test
 	public void shellCommandsGoThroughCmdOnlyOnWindows() {
 		assertEquals(Arrays.asList("cmd.exe", "/C", "dir"), SysUtils.shellCommand(WIN, "dir"));
-		assertEquals(Collections.singletonList("ls"), SysUtils.shellCommand(LINUX, "ls"));
+		assertEquals(Arrays.asList("sh", "-c", "ls -l"), SysUtils.shellCommand(LINUX, "ls -l"));
 		assertEquals("cmd /c start /min \"\" \"C:\\a b.bat\"", SysUtils.windowsStartCommand("C:\\a b.bat", true));
 		assertEquals("cmd /c start \"\" \"x.bat\"", SysUtils.windowsStartCommand("x.bat", false));
 	}
@@ -405,6 +411,25 @@ public class SysUtilsTest {
 	@Test
 	public void aMissingScriptCannotBeLaunched() {
 		assertNull(SysUtils.launchBatchOrBashSimple(new File(tmp.getRoot(), "missing-" + System.nanoTime() + ".bat").getAbsolutePath()));
+	}
+
+	@Test
+	public void aProgramOfTheOpenedFolderIsNotTakenForTheShell() {
+		File folder = tmp.getRoot();
+		if (SysUtils.OS_INFO_LAZY.isWindows()) {
+			assertTrue(new File(SysUtils.windowsShell()).isAbsolute());
+		}
+		assertEquals(SysUtils.windowsShell(), SysUtils.terminalCommands(WIN, folder)[0][3]);
+		assertEquals(folder.getAbsolutePath(), SysUtils.terminalCommands(MAC, folder)[0][3]);
+		assertTrue(SysUtils.terminalCommands(LINUX, folder).length > 1);
+	}
+
+	@Test
+	public void aScriptGivenByNameRunsAlsoInAFolderWithSpaces() throws Exception {
+		boolean windows = SysUtils.OS_INFO_LAZY.isWindows();
+		File script = new File(tmp.newFolder("a b  c"), windows ? "x.bat" : "x.sh");
+		java.nio.file.Files.write(script.toPath(), "echo hello".getBytes("US-ASCII"));
+		assertTrue(SysUtils.readProcessOutput(SysUtils.launchBatchOrBashSimple(script.getPath()).getInputStream()).contains("hello"));
 	}
 
 	@Test

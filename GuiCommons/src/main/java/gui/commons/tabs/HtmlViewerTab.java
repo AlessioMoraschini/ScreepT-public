@@ -23,13 +23,15 @@ import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Font;
 import java.awt.Component;
-import java.awt.Desktop;
 import java.io.File;
 import java.io.IOException;
+import java.io.StringReader;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashSet;
+import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -39,8 +41,16 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.event.HyperlinkEvent;
+import javax.swing.text.BadLocationException;
+import javax.swing.text.html.HTMLDocument;
+import javax.swing.text.html.HTMLEditorKit;
+
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
+import org.jsoup.nodes.Element;
 
 import gui.commons.frameutils.frame.arch.ToolStyle;
+import various.common.light.gui.LinkOpener;
 import net.miginfocom.swing.MigLayout;
 
 /**
@@ -143,16 +153,60 @@ public class HtmlViewerTab extends JPanel implements TabContent {
 			source.setText("Cannot read " + file + ": " + e.getMessage());
 		}
 		try {
-			pane.setPage(file.toURI().toURL());
-		} catch (IOException e) {
+			HTMLEditorKit kit = new HTMLEditorKit();
+			HTMLDocument page = (HTMLDocument) kit.createDefaultDocument();
+			page.setBase(file.toURI().toURL());
+			page.putProperty("IgnoreCharsetDirective", Boolean.TRUE); // already decoded
+			kit.read(new StringReader(readable(file)), page, 0);
+			pane.setEditorKit(kit);
+			pane.setDocument(page);
+			pane.setCaretPosition(0);
+		} catch (IOException | BadLocationException | RuntimeException e) {
 			pane.setContentType("text/plain");
 			pane.setText("Cannot read " + file + ": " + e.getMessage());
 		}
 	}
 
+	/**
+	 * The page without what the HTML engine of Swing would do by itself: create Java objects ({@code <object>}), open other pages, and
+	 * call other computers through {@code file:} addresses (Windows sends them the credentials of the user).
+	 */
+	static String readable(File file) throws IOException {
+		Document page = Jsoup.parse(file, null, "");
+		page.select("object, applet, embed, script, iframe, frame, base, meta[http-equiv]").remove();
+		for (Element e : page.getAllElements()) {
+			for (String name : new String[] { "src", "background", "lowsrc", "dynsrc" }) {
+				if (e.hasAttr(name) && isOtherComputer(e.attr(name))) {
+					e.removeAttr(name);
+				}
+			}
+			if ("link".equals(e.normalName()) && isOtherComputer(e.attr("href"))) {
+				e.remove();
+			}
+			if (e.hasAttr("style") && OTHER_IN_STYLE.matcher(e.attr("style")).find()) {
+				e.removeAttr("style");
+			}
+		}
+		for (Element style : page.select("style")) {
+			if (OTHER_IN_STYLE.matcher(style.data()).find()) {
+				style.remove();
+			}
+		}
+		return page.outerHtml();
+	}
+
+	private static final Pattern OTHER_IN_STYLE = Pattern.compile("(url\\s*\\(|@import)[\\s'\"]*(//|\\\\|file:|jar:|ftp:|netdoc:)", Pattern.CASE_INSENSITIVE);
+
+	private static boolean isOtherComputer(String address) {
+		String a = address.trim().replace('\\', '/').toLowerCase(Locale.ROOT);
+		return a.startsWith("//") || a.matches("(?s)(file|jar|ftp|netdoc):.*") && !a.matches("(?s)file:(/|///)[^/].*");
+	}
+
 	private void browse(String uri) {
 		try {
-			Desktop.getDesktop().browse(new java.net.URI(uri));
+			if (!LinkOpener.open(uri)) {
+				status.setText(I18n.fmt("editor.link_refused", uri));
+			}
 		} catch (Exception e) {
 			status.setText("Cannot open the browser: " + e.getMessage());
 		}

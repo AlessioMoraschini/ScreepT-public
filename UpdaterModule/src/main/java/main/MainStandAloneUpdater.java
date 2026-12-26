@@ -547,8 +547,7 @@ public class MainStandAloneUpdater {
 	private static void launchJar(String launcherPath) throws IOException {
 
 		logger.info("Launching main jar!");
-		Runtime runtime = Runtime.getRuntime();
-		runtime.exec("java -jar " + launcherPath);
+		various.common.light.utility.OwnJava.start("-jar", launcherPath);
 
 		System.exit(0);
 	}

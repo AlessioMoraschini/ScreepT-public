@@ -589,8 +589,8 @@ public class GuiUtils {
 		String path;
 		try {
 			path = destination.getCanonicalPath();
-			String command = "explorer.exe /select,\"" + path + "\"";
-			Runtime.getRuntime().exec(command);
+			// separate arguments: a single line would lose the double spaces of the path
+			new ProcessBuilder("explorer.exe", "/select,", "\"" + path + "\"").start();
 		} catch (IOException e) {
 			logger.error("Error opening in file system", e);
 		}
