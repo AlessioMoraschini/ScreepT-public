@@ -155,7 +155,7 @@ public class DateCalculator extends UltimateCalculatorFrame{
 	    	
 	    	difference = dcOperation.Date(day1, month1, year1, day2, month2, year2);
     	}catch(Exception e){
-    		new Message("Wrong Input! \nUse numbers only.", 420);
+    		new Message("The input is not valid.\nUse numbers only.", 420);
     	}
     	
     	jTFieldOutput.setText(difference);

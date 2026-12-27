@@ -33,7 +33,7 @@ public class DateCalculatorOperation {
 				(day1>29 && month1==2) || (day2>29 && month2==2) || (day1>30 && month1==4) || (day2>30 && month2==4) ||
 				(day1>30 && month1==6) || (day2>30 && month2==6) ||(day1>30 && month1==9) || (day2>30 && month2==9) ||
 				(day1>30 && month1==11) || (day2>30 && month2==11)){		
-			new Message("Wrong Input!\n   You may have exceeded the range.", 420);
+			new Message("The input is not valid.\nThe date may be out of range.", 420);
 		}
 		else if((day1+(month1*30)+(year1*365))<(day2+(month2*30)+(year2*365))){		//when from<to
 		    //day calculation

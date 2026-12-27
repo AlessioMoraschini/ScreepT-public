@@ -18,10 +18,26 @@ Parts of the source code come from other projects and keep their own license:
 - the find, replace and search in files dialogs derived from RSyntaxTextArea /
   RSTA UI by Robert Futrell, modified BSD License;
 - FileDrop by Robert Harder, public domain;
+- the Snake easter egg, based on the Java Snake game by Jan Bodnar, Copyright (c) 2020 Jan
+  Bodnar, BSD 2-Clause License, modified;
+- HslColor, RXTextUtilities, ComponentResizer and TextLineNumber, based on the Java Tips Weblog
+  of Rob Camick, Copyright (c) 2023 Rob Camick, MIT License, modified;
+- the font dialog, based on JFontChooser, Copyright 2004-2008 Masahiko SAWAI, MIT License, modified;
+- copy-down (Markdown Viewer plugin), Copyright (c) 2016 Gabriel Furstenheim, MIT License;
 - three classes of JMeld (Code Comparator plugin), Copyright (C) 2007 Kees Kuip, LGPL 2.1
   or later, modified: complete source and changes in the folder CodeComparator/jmeld-src
   of https://github.com/AlessioMoraschini/ScreepT-public.
 
-Icons are not covered by the Apache License and keep the terms of their authors:
-most of them come from Icons8 (https://icons8.com), some from Smashicons on Flaticon
-(https://www.flaticon.com).
+Most icons come from Tabler Icons (https://github.com/tabler/tabler-icons), recolored,
+Copyright (c) 2020-2026 Pawel Kuna, MIT License.
+
+The Italian spell checker dictionary (Resources_ScreepT/SpellChecker/italiano.txt) is a
+modified version of Morph-it! 0.4.8 (https://docs.sslmit.unibo.it/doku.php?id=resources:morph-it),
+Copyright (C) 2004-2009 Marco Baroni and Eros Zanchetta: word forms only, reduced, converted
+to UTF-8 and with some words added. That file is not under the Apache License: it is
+distributed under the Creative Commons Attribution-ShareAlike 2.0 License
+(https://creativecommons.org/licenses/by-sa/2.0/).
+
+The English dictionary (english_dic.zip) was adapted by Patrick Daly from the WinEdt
+dictionaries, compiled by Aleksander Simonic from the public domain dictionaries of amSpell
+(Erik Frambach), and is distributed with the Jazzy spell checker with their permission.

@@ -34,6 +34,9 @@ import javax.swing.text.*;
  *
  *  This class was designed to be used as a component added to the row header
  *  of a JScrollPane.
+ *
+ * Based on TextLineNumber by Rob Camick (Java Tips Weblog, https://github.com/tips4java/tips4java),
+ * Copyright (c) 2023 Rob Camick, MIT License, modified: see THIRD_PARTY_LICENSES.txt.
  */
 public class TextLineNumber extends JPanel implements CaretListener, DocumentListener, PropertyChangeListener {
 	private static final long serialVersionUID = 7381792836401096016L;

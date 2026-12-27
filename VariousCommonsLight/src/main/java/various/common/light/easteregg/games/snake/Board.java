@@ -18,6 +18,10 @@ import javax.swing.Timer;
 
 import various.common.light.easteregg.scores.EggScores;
 
+/**
+ * Based on the Java Snake game by Jan Bodnar (https://github.com/janbodnar/Java-Snake-Game), Copyright (c) 2020 Jan Bodnar,
+ * BSD 2-Clause License, modified: see THIRD_PARTY_LICENSES.txt.
+ */
 public class Board extends JPanel implements ActionListener {
 	private static final long serialVersionUID = 3669580814590491106L;
 

@@ -50,6 +50,7 @@ import puppynoid.utils.config.GeneralConfig;
 import various.common.light.easteregg.scores.EggLeaderboard;
 import various.common.light.easteregg.scores.EggScores;
 import various.common.light.gui.ScreenMemory;
+import various.common.light.gui.WindowMargin;
 import various.common.light.sounds.SoundsManager;
 
 public class GameFrame extends JFrame implements KeyListener {
@@ -164,6 +165,8 @@ public class GameFrame extends JFrame implements KeyListener {
 		this.setUndecorated(false);
 		// ESC is a game key: no ESC-to-close (see GuiCommons EscapeToCloseHandler)
 		getRootPane().putClientProperty("screept.escapeToClose.disabled", Boolean.TRUE);
+		// the game draws on a fixed area: a bigger window would show stripes that are never repainted
+		getRootPane().putClientProperty(WindowMargin.DISABLED_PROPERTY, Boolean.TRUE);
 		this.setResizable(false);
 		this.setSize(gameConfig.SCREEN_WIDTH, gameConfig.SCREEN_HEIGHT);
 		this.setVisible(true);
@@ -206,9 +209,9 @@ public class GameFrame extends JFrame implements KeyListener {
 		}
 		
 		// a new level keeps the choice of the previous one (running the click action here used to flip it)
-		muteButton.isSelected = generalConfig.getProperties().getBooleanVarFromProps(GeneralConfig.KEY_BASE_MUTED, false)
-				&& generalConfig.getProperties().getBooleanVarFromProps(GeneralConfig.KEY_EFFECTS_MUTED, false);
-		SoundsManager.MUTED = muteButton.isSelected;
+		boolean effectsMuted = isMuted(GeneralConfig.KEY_EFFECTS_MUTED);
+		muteButton.isSelected = effectsMuted || isMuted(GeneralConfig.KEY_BASE_MUTED);
+		SoundsManager.MUTED = effectsMuted;
 		buttonList.add(muteButton);
 		
 		pauseButton = new Button(gameConfig.SCREEN_WIDTH - 80, 60, 30, 30, this.getContentPane());
@@ -528,6 +531,10 @@ public class GameFrame extends JFrame implements KeyListener {
 
 	//////////////// SOUND METHODS /////////////////////
 
+	private boolean isMuted(String key) {
+		return generalConfig.getProperties().getBooleanVarFromProps(key, false);
+	}
+
 	/** Mutes or unmutes music and effects together, and remembers it for the next levels */
 	private void applyMuted(boolean muted) {
 		if (muted) {
@@ -559,12 +566,10 @@ public class GameFrame extends JFrame implements KeyListener {
 						
 						currentGeneralVolume = generalConfig.loadFloat(GeneralConfig.KEY_BASE_VOLUME);
 						
-						boolean mutedBase = generalConfig.getProperties().getBooleanVarFromProps(
-								GeneralConfig.KEY_BASE_MUTED, false);
-						boolean mutedEffects = generalConfig.getProperties().getBooleanVarFromProps(
-								GeneralConfig.KEY_EFFECTS_MUTED, false);
-						
-						muteButton.isSelected = mutedEffects && mutedBase;
+						boolean mutedBase = isMuted(GeneralConfig.KEY_BASE_MUTED);
+
+						// music or effects off: the button shows it, and a click turns everything on
+						muteButton.isSelected = mutedBase || isMuted(GeneralConfig.KEY_EFFECTS_MUTED);
 
 						if (paused || mutedBase) {
 							soundsManager.pause();

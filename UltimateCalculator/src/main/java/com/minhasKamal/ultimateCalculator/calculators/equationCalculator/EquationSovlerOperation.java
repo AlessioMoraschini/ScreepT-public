@@ -55,7 +55,7 @@ public class EquationSovlerOperation {
 				xy[1]= "No Answer!";
 			}
 		}catch(Exception e){
-			new Message("Wrong Input! \n   Numbers only!", 420);
+			new Message("The input is not valid.\nUse numbers only.", 420);
 		}
 		
 		return xy;
@@ -110,7 +110,7 @@ public class EquationSovlerOperation {
 				xyz[2]= "No Answer!";
 			}
 		}catch(Exception e){
-			new Message("Wrong Input! \n   Numbers only!", 420);
+			new Message("The input is not valid.\nUse numbers only.", 420);
 		}
 		
 		return xyz;
@@ -157,7 +157,7 @@ public class EquationSovlerOperation {
 			
 			
 		}catch(Exception e){
-			new Message("Wrong Input! \n   Numbers only!", 420);
+			new Message("The input is not valid.\nUse numbers only.", 420);
 		}
 		
 		return x;
@@ -206,7 +206,7 @@ public class EquationSovlerOperation {
 			}
 			
 		}catch(NumberFormatException e){
-			new Message("Wrong Input! \n   Numbers only!", 420);
+			new Message("The input is not valid.\nUse numbers only.", 420);
 		}catch(Exception e){
 			//when result is not real
 			for(int n=0; n<3; n++){	

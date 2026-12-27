@@ -287,7 +287,7 @@ public class UnitConverter extends UltimateCalculatorFrame{
 			
 			jTFieldIO[1].setText(com.minhasKamal.ultimateCalculator.utils.NumberText.format(output));
 		}catch(Exception e){
-			if(buttonPressed) new Message("Math Error!\n   Please input correctly.", 420);
+			if(buttonPressed) new Message("This value cannot be converted.\nCheck what you typed.", 420);
 			else jTFieldIO[1].setText("");
 		}
 	}

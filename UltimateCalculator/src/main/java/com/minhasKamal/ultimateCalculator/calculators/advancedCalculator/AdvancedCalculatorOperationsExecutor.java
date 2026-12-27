@@ -150,7 +150,7 @@ public class AdvancedCalculatorOperationsExecutor {
 		        }
 	
 		        if(i>element.length) {
-		            new Message("Math error!", 420);
+		            new Message("This expression cannot be calculated.", 420);
 		            break;
 		        }
 		    }
@@ -160,10 +160,10 @@ public class AdvancedCalculatorOperationsExecutor {
 			
 			if(!operator.isEmpty() || !operand.isEmpty()){
 				result="";
-				new Message("Wrong input!", 420);
+				new Message("The input is not valid.", 420);
 			}
 		}catch(Exception e){
-			new Message("Math Error!\n   Invalid input!", 420);
+			new Message("This expression cannot be calculated.\nCheck what you typed.", 420);
 		}
 		
 		return result;

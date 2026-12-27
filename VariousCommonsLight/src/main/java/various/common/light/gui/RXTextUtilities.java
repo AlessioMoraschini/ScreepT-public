@@ -22,6 +22,9 @@ import various.common.light.utility.string.StringWorker;
  *  text components (most notably, JTextArea and JTextPane)
  *
  *  See also: javax.swing.text.Utilities
+ *
+ * Based on RXTextUtilities by Rob Camick (Java Tips Weblog, https://github.com/tips4java/tips4java),
+ * Copyright (c) 2023 Rob Camick, MIT License, modified: see THIRD_PARTY_LICENSES.txt.
  */
 public class RXTextUtilities {
 	private static final SafeLogger logger = new SafeLogger(RXTextUtilities.class);

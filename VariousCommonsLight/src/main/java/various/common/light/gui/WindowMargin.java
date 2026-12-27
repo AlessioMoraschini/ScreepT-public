@@ -30,14 +30,19 @@ import java.util.Collections;
 import java.util.Set;
 import java.util.WeakHashMap;
 
+import javax.swing.RootPaneContainer;
+
 /**
  * Every normal window opens a little bigger than its content (10% more, at most 92% x 90% of the screen), so that texts that are
  * longer in other languages do not overlap or get cut. It is done once per window, when it is opened, keeping the same center.
- * Maximized, undecorated (splash, loaders, animations) and nearly full screen windows are left as they are.
+ * Maximized, undecorated (splash, loaders, animations) and nearly full screen windows are left as they are, and so are those
+ * with a fixed drawing area (games), that set {@link #DISABLED_PROPERTY}.
  */
 public final class WindowMargin {
 
 	public static final double FACTOR = 1.10;
+	/** Client property (Boolean.TRUE) of the root pane of a window that must keep its size */
+	public static final String DISABLED_PROPERTY = "screept.windowMargin.disabled";
 
 	private static boolean installed = false;
 	private static final Set<Window> DONE = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<Window, Boolean>()));
@@ -66,6 +71,10 @@ public final class WindowMargin {
 			return;
 		}
 		if (window instanceof Frame && ((Frame) window).getExtendedState() != Frame.NORMAL) {
+			return;
+		}
+		if (window instanceof RootPaneContainer
+				&& Boolean.TRUE.equals(((RootPaneContainer) window).getRootPane().getClientProperty(DISABLED_PROPERTY))) {
 			return;
 		}
 		boolean undecorated = window instanceof Frame ? ((Frame) window).isUndecorated() : ((Dialog) window).isUndecorated();
@@ -101,8 +110,8 @@ public final class WindowMargin {
 
 	/** Windows drawn by the Look and Feel (title bar of the LAF) count as normal windows */
 	private static boolean isLafDecorated(Window window) {
-		if (window instanceof javax.swing.RootPaneContainer) {
-			return ((javax.swing.RootPaneContainer) window).getRootPane().getWindowDecorationStyle() != javax.swing.JRootPane.NONE;
+		if (window instanceof RootPaneContainer) {
+			return ((RootPaneContainer) window).getRootPane().getWindowDecorationStyle() != javax.swing.JRootPane.NONE;
 		}
 		return false;
 	}

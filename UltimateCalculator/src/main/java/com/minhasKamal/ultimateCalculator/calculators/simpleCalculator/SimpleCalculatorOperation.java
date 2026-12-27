@@ -48,7 +48,7 @@ public class SimpleCalculatorOperation {
 			else if(!operand2.equals("")) return ""+Double.parseDouble(operand2);	//when 0.999999999=1
 			else return operand2;
 		}catch(Exception e){
-			new Message("Wrong input!", 420);
+			new Message("The input is not valid.", 420);
 			
 			return "";
 		}
@@ -81,7 +81,7 @@ public class SimpleCalculatorOperation {
 		if(b!=0){
 			r= ""+(a/b);
 		}else{
-			new Message("Cannot divide by Zero!", 420);
+			new Message("Cannot divide by zero.", 420);
 		}
 		
 		return r;
@@ -101,7 +101,7 @@ public class SimpleCalculatorOperation {
 		if(a>=0){
 			return ""+Math.pow(a, 0.5);
 		}else{
-			new Message("There is no square-root of \n   negative number!", 420);
+			new Message("A negative number has no real square root.", 420);
 			return "";
 		}
 	}

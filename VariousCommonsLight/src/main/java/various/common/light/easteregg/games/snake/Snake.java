@@ -13,7 +13,12 @@ import various.common.light.easteregg.games.snake.Board.Level;
 import various.common.light.easteregg.scores.EggLeaderboard;
 import various.common.light.easteregg.scores.EggScores;
 import various.common.light.gui.ScreenMemory;
+import various.common.light.gui.WindowMargin;
 
+/**
+ * Based on the Java Snake game by Jan Bodnar (https://github.com/janbodnar/Java-Snake-Game), Copyright (c) 2020 Jan Bodnar,
+ * BSD 2-Clause License, modified: see THIRD_PARTY_LICENSES.txt.
+ */
 public class Snake extends JFrame {
 	private static final long serialVersionUID = -2575763564390459298L;
 
@@ -50,6 +55,7 @@ public class Snake extends JFrame {
 		board = new Board(this);
 		// ESC is a game key: no ESC-to-close (see GuiCommons EscapeToCloseHandler)
 		getRootPane().putClientProperty("screept.escapeToClose.disabled", Boolean.TRUE);
+		getRootPane().putClientProperty(WindowMargin.DISABLED_PROPERTY, Boolean.TRUE);
 		add(board);
 
         setResizable(false);

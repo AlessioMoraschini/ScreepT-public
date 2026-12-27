@@ -20,6 +20,10 @@ package various.common.light.om;
 
 import java.awt.Color;
 
+/**
+ * Based on HSLColor by Rob Camick (Java Tips Weblog, https://github.com/tips4java/tips4java),
+ * Copyright (c) 2023 Rob Camick, MIT License, modified: see THIRD_PARTY_LICENSES.txt.
+ */
 public class HslColor {
 
 	private Color rgb;

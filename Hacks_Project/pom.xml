@@ -199,11 +199,6 @@
 		</dependency>
 
 		<dependency>
-			<groupId>com.1stleg</groupId>
-			<artifactId>jnativehook</artifactId>
-			<version>${jnativehoook.version}</version>
-		</dependency>
-		<dependency>
 			<groupId>ExternalPluginInterface</groupId>
 			<artifactId>external.plugin.interface</artifactId>
 			<version>${ext.plugin.interface.version}</version>

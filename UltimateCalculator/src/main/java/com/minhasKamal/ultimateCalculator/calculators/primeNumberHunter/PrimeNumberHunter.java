@@ -147,7 +147,7 @@ public class PrimeNumberHunter extends UltimateCalculatorFrame{
 							jTFieldOutput.setText("    " + NumOfPrimes);
 
 						} catch (Exception e) {
-							new Message("Input Correctly. \nOnly numbers are allowed. \nor, You may have exceeded the range!", 420);
+							new Message("The input is not valid.\nUse numbers only, within the allowed range.", 420);
 						}
 					}
 				}).start();

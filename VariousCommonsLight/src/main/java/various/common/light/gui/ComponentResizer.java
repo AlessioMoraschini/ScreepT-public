@@ -27,6 +27,9 @@ import javax.swing.SwingUtilities;
 /**
  *  The ComponentResizer allows you to resize a component by dragging a border
  *  of the component.
+ *
+ * Based on ComponentResizer by Rob Camick (Java Tips Weblog, https://github.com/tips4java/tips4java),
+ * Copyright (c) 2023 Rob Camick, MIT License, modified: see THIRD_PARTY_LICENSES.txt.
  */
 public class ComponentResizer extends MouseAdapter
 {

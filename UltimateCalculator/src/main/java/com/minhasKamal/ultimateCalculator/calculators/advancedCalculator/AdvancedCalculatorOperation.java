@@ -47,7 +47,7 @@ public class AdvancedCalculatorOperation {
 			
 			else return "";
 		}catch(Exception e){
-			new Message("Math Error! \nOr, invalid input! \nPlease input correctly.", 420);
+			new Message("This expression cannot be calculated.\nCheck what you typed.", 420);
 			
 			return "";
 		}
@@ -74,7 +74,7 @@ public class AdvancedCalculatorOperation {
 			
 			else return "";
 		}catch(Exception e){
-			new Message("Math Error! \n   Input correctly.", 420);
+			new Message("This expression cannot be calculated.\nCheck what you typed.", 420);
 			
 			return "";
 		}
@@ -111,7 +111,7 @@ public class AdvancedCalculatorOperation {
 		if(b!=0){
 			r= ""+(a/b);
 		}else{
-			new Message("Cannot divide by Zero!", 420);
+			new Message("Cannot divide by zero.", 420);
 		}
 		
 		return r;
@@ -131,7 +131,7 @@ public class AdvancedCalculatorOperation {
 		if(a>=0){
 			r = ""+Math.sqrt(a);
 		}else{
-			new Message("There is no square-root of \nnegative number!", 420);
+			new Message("A negative number has no real square root.", 420);
 		}
 		
 		return r;
@@ -148,7 +148,7 @@ public class AdvancedCalculatorOperation {
 		double b=Double.parseDouble(operand2);
 			
 		if(a<0 || b<0 || a<b){
-			new Message("In valid input. \nhere- a<0 || b<0 || a<b", 420);
+			new Message("The input is not valid.\nBoth numbers must be positive or zero,\nand the first cannot be smaller than the second.", 420);
 		}else{
 			r = divide( factorial(operand1), factorial( substract(operand1, operand2) ) );
 		}
@@ -162,7 +162,7 @@ public class AdvancedCalculatorOperation {
 		double b=Double.parseDouble(operand2);
 			
 		if(a<0 || b<0 || a<b){
-			new Message("In valid input. \nhere- a<0 || b<0 || a<b", 420);
+			new Message("The input is not valid.\nBoth numbers must be positive or zero,\nand the first cannot be smaller than the second.", 420);
 		}else{
 			r = divide(factorial(operand1), multiply( (factorial( substract(operand1, operand2) )), factorial(operand2) ));
 		}

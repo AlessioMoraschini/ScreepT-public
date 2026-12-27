@@ -93,7 +93,6 @@
 		<apache.commons.version>3.9</apache.commons.version>
 		<apache.commons.net.version>3.6</apache.commons.net.version>
 		<apache.commons.io.version>2.6</apache.commons.io.version>
-		<jnativehoook.version>2.1.0</jnativehoook.version>
 		<jackson.version>2.9.8</jackson.version>
 		<jfontchooser.version>1.0.5-3</jfontchooser.version>
 		<javax.validation.api.version>2.0.1.Final</javax.validation.api.version>

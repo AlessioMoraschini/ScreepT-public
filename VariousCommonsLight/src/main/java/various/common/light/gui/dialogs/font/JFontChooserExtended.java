@@ -65,6 +65,10 @@ import javax.swing.text.Position;
 
 import various.common.light.gui.GuiUtils;
 
+/**
+ * Based on JFontChooser (https://github.com/rover12421/JFontChooser), Copyright 2004-2005, 2007-2008 Masahiko SAWAI,
+ * MIT License, modified: see THIRD_PARTY_LICENSES.txt.
+ */
 public class JFontChooserExtended extends JComponent {
 	private static final long serialVersionUID = 2985427256723426264L;
 	
