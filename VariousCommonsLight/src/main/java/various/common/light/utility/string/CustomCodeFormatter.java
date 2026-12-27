@@ -26,16 +26,25 @@ public class CustomCodeFormatter {
 
 	public static final String ERROR = "ERROR :(";
 
-	public JsRunner jsRunner;
+	private final String jsLibFolder;
+	/** Created by the first formatting: the JavaScript engine takes memory and time that most sessions never need */
+	private JsRunner jsRunner;
 	public int indentSize = 3; // default
 
 
 	public CustomCodeFormatter(String jsLibFolder) {
-		jsRunner = new JsRunner();
+		this.jsLibFolder = jsLibFolder;
+	}
 
-		if (jsLibFolder != null) {
-			jsRunner.initRunnerFromFolderLib(jsLibFolder);
+	private synchronized JsRunner jsRunner() {
+		if (jsRunner == null) {
+			JsRunner runner = new JsRunner();
+			if (jsLibFolder != null) {
+				runner.initRunnerFromFolderLib(jsLibFolder);
+			}
+			jsRunner = runner;
 		}
+		return jsRunner;
 	}
 
 
@@ -56,17 +65,17 @@ public class CustomCodeFormatter {
 	 * @throws NoSuchMethodException **/
 	public String jsFormatJSLIB(String source, int indentSize) throws NoSuchMethodException, ScriptException {
 		this.indentSize = indentSize;
-		return (String)jsRunner.invokeFunction("js_beautify", source, new JsFormatParams(indentSize));
+		return (String)jsRunner().invokeFunction("js_beautify", source, new JsFormatParams(indentSize));
 	}
 
 	public String htmlFormatJSLIB(String source, int indentSize) throws NoSuchMethodException, ScriptException {
 		this.indentSize = indentSize;
-		return (String)jsRunner.invokeFunction("style_html", source, new JsFormatParams(indentSize));
+		return (String)jsRunner().invokeFunction("style_html", source, new JsFormatParams(indentSize));
 	}
 
 	public String cssFormatJSLIB(String source, int indentSize) throws NoSuchMethodException, ScriptException {
 		this.indentSize = indentSize;
-		return (String)jsRunner.invokeFunction("css_beautify", source, new JsFormatParams(indentSize));
+		return (String)jsRunner().invokeFunction("css_beautify", source, new JsFormatParams(indentSize));
 	}
 
 	public String getJsParams() {

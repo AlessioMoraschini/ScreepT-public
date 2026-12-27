@@ -238,6 +238,20 @@ public class FileChangeMonitorTest {
 	}
 
 	@Test
+	public void aClosedMonitorReportsNothingAndNeverFails() throws Exception {
+		File a = new File(root, "a.txt");
+		FileChangeMonitor m = monitor(new ArrayList<File>(Collections.singletonList(a)));
+		assertFalse(m.isClosed());
+		m.close();
+		m.close();
+		assertTrue(m.isClosed());
+		assertFalse("the system watch is given back", m.watchKeyAll.isValid());
+		Files.write(a.toPath(), "x".getBytes(StandardCharsets.UTF_8));
+		assertTrue(m.checkForFile(a).addedFiles.isEmpty());
+		assertTrue(m.checkForEverithing().addedFiles.isEmpty());
+	}
+
+	@Test
 	public void canonicalFallsBackToTheAbsolutePath() {
 		assertEquals(new File("bad\u0000name").getAbsoluteFile(), FileChangeMonitor.canonical(new File("bad\u0000name")));
 		assertEquals(root, FileChangeMonitor.canonical(new File(root, "x/..")));

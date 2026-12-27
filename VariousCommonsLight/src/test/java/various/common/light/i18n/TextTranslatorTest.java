@@ -147,6 +147,15 @@ public class TextTranslatorTest {
 		assertEquals("plain", PackReader.unescape("plain"));
 	}
 
+	/** A short template ("{0} at {1}") must not take a longer text that only contains its words */
+	@Test
+	public void textInAnHtmlBodyIsLookedUpWhole() {
+		TextTranslator it = translator("when", "{0} at {1}", "{0} alle {1}", "beta", "Beta: use it at your own risk", "Beta: la usi a tuo rischio");
+		assertEquals("<html><body style='width:380px'>Beta: la usi a tuo rischio</body></html>",
+				it.translate("<html><body style='width:380px'>Beta: use it at your own risk</body></html>"));
+		assertEquals("Monday alle 10:00", it.translate("Monday at 10:00"));
+	}
+
 	@Test
 	public void packLines() throws Exception {
 		Map<String, String> map = PackReader.parse(new StringReader("# comment\n\n a.b = x=y\n=novalue\nnoequal\nc=\n"));

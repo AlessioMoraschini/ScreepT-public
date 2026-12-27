@@ -48,16 +48,36 @@ final class TextTranslator {
 
 	/** A pack key with {0}, {1}...: "Replace every {0} spaces with a tab" matches any number */
 	private static final class Template {
-		final Pattern regex;
+		/** Fixed text before the first and after the last placeholder: most texts are excluded by these, without the regex */
+		final String head;
+		final String tail;
+		final String regex;
 		final String translation;
 		final int[] numbers;
 		final int keyLength;
+		private volatile Pattern pattern;
 
-		Template(Pattern regex, String translation, int[] numbers, int keyLength) {
+		Template(String head, String tail, String regex, String translation, int[] numbers, int keyLength) {
+			this.head = head;
+			this.tail = tail;
 			this.regex = regex;
 			this.translation = translation;
 			this.numbers = numbers;
 			this.keyLength = keyLength;
+		}
+
+		/** The match of the whole text, null when it does not match */
+		Matcher match(String text) {
+			if (text.length() <= head.length() + tail.length() || !text.startsWith(head) || !text.endsWith(tail)) {
+				return null;
+			}
+			Pattern compiled = pattern;
+			if (compiled == null) {
+				compiled = Pattern.compile(regex, Pattern.DOTALL);
+				pattern = compiled;
+			}
+			Matcher matcher = compiled.matcher(text);
+			return matcher.matches() ? matcher : null;
 		}
 	}
 
@@ -98,8 +118,12 @@ final class TextTranslator {
 		List<Integer> numbers = new ArrayList<Integer>();
 		int last = 0;
 		int literal = 0;
+		String head = null;
 		while (m.find()) {
 			literal += m.start() - last;
+			if (head == null) {
+				head = key.substring(0, m.start());
+			}
 			regex.append(Pattern.quote(key.substring(last, m.start()))).append("(.+?)");
 			numbers.add(Integer.parseInt(m.group(1)));
 			last = m.end();
@@ -113,7 +137,7 @@ final class TextTranslator {
 		for (int i = 0; i < order.length; i++) {
 			order[i] = numbers.get(i);
 		}
-		return new Template(Pattern.compile(regex.toString(), Pattern.DOTALL), translation, order, key.length());
+		return new Template(head, key.substring(last), regex.toString(), translation, order, key.length());
 	}
 
 	boolean isEmpty() {
@@ -156,10 +180,18 @@ final class TextTranslator {
 		return found == null ? text : text.substring(0, a) + found + text.substring(b);
 	}
 
+	/** {@code <html><body style=...>text</body></html>}: the text is looked up whole, before a short template such as "{0} at {1}" takes it */
+	private static final Pattern HTML_BODY = Pattern.compile("(?is)(<html>\\s*<body[^>]*>)(.*)(</body>\\s*</html>)");
+
 	/** {@code <html>text</html>} with the same text in the pack */
 	private String translateHtmlWrapped(String core) {
 		if (!core.regionMatches(true, 0, "<html>", 0, 6)) {
 			return null;
+		}
+		Matcher body = HTML_BODY.matcher(core);
+		if (body.matches()) {
+			String found = lookup(body.group(2).trim());
+			return found == null ? null : body.group(1) + found + body.group(3);
 		}
 		String inner = core.substring(6);
 		String closing = "";
@@ -174,8 +206,8 @@ final class TextTranslator {
 	/** The variable parts are kept (and translated, if they are texts of the pack) */
 	private String translateTemplate(String core) {
 		for (Template template : templates) {
-			Matcher m = template.regex.matcher(core);
-			if (m.matches()) {
+			Matcher m = template.match(core);
+			if (m != null) {
 				String result = template.translation;
 				for (int i = 0; i < template.numbers.length; i++) {
 					result = result.replace("{" + template.numbers[i] + "}", translate(m.group(i + 1)));

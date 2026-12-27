@@ -53,6 +53,7 @@ public class FileChangeMonitor {
 	public WatchKey watchKeyAll;
 	public ArrayList<File> monitoredFileList = new ArrayList<File>();
 	public File rootMonitorDir;
+	private volatile boolean closed;
 
 	/**
 	 * @param rootMonitorFolder the folder whose children are watched
@@ -96,6 +97,22 @@ public class FileChangeMonitor {
 		} catch (Exception e) {
 			logger.error("Cannot watch " + rootMonitorDir, e);
 		}
+	}
+
+	/** Gives back the thread and the folder handle of the system watch: after this no change is reported any more */
+	public void close() {
+		closed = true;
+		try {
+			if (watchService != null) {
+				watchService.close();
+			}
+		} catch (IOException e) {
+			logger.warn("Cannot close the watch of " + rootMonitorDir, e);
+		}
+	}
+
+	public boolean isClosed() {
+		return closed;
 	}
 
 	/** Adds the files and sub folders inside the folder, recursively (nothing for a file or an unreadable folder) */

@@ -135,6 +135,7 @@ public class ShellReadWritePanel extends ParentPanel {
 	private Runnable afterSaveAction;
 
 	private ShellShortcutsListener shortcutsListener;
+	private boolean listeningShortcuts;
 
 	private LimitedConcurrentList<String> lastInteractiveCommands;
 
@@ -163,7 +164,25 @@ public class ShellReadWritePanel extends ParentPanel {
 		});
 
 		shortcutsListener = new ShellShortcutsListener(this);
-		KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(shortcutsListener);
+	}
+
+	/** The shortcuts are listened only while the panel is in a window: the listener is global, it would keep a closed shell in memory */
+	@Override
+	public void addNotify() {
+		super.addNotify();
+		if (!listeningShortcuts) {
+			listeningShortcuts = true;
+			KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(shortcutsListener);
+		}
+	}
+
+	@Override
+	public void removeNotify() {
+		if (listeningShortcuts) {
+			listeningShortcuts = false;
+			KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(shortcutsListener);
+		}
+		super.removeNotify();
 	}
 
 	public void darker() {
