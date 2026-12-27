@@ -49,6 +49,10 @@ public final class GuideAnchors {
 	/** How the Secure chat works and how to use it (one to one and groups) */
 	public static final String SECURE_CHAT = "funcSecureChat";
 
+	/** The two pages of the speech studio */
+	public static final String SPEECH_TO_AUDIO = "speechToAudio";
+	public static final String SPEECH_TO_TEXT = "speechToText";
+
 	private GuideAnchors() {
 	}
 

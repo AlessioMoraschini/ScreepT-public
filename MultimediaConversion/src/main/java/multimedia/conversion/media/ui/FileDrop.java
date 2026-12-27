@@ -26,13 +26,13 @@ import java.util.function.Consumer;
 import javax.swing.TransferHandler;
 
 /** Accepts files dragged from the system */
-class FileDrop extends TransferHandler {
+public class FileDrop extends TransferHandler {
 
 	private static final long serialVersionUID = 1L;
 
 	private final transient Consumer<List<File>> target;
 
-	FileDrop(Consumer<List<File>> target) {
+	public FileDrop(Consumer<List<File>> target) {
 		this.target = target;
 	}
 

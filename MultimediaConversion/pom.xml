@@ -92,13 +92,6 @@
 		</dependency>
 
 		<dependency>
-			<groupId>net.sf.sociaal</groupId>
-			<artifactId>freetts</artifactId>
-			<version>${freetts.version}</version>
-			<scope>compile</scope>
-		</dependency>
-
-		<dependency>
 			<groupId>org.icepdf.os</groupId>
 			<artifactId>icepdf-core</artifactId>
 			<version>${icepdf.version}</version>

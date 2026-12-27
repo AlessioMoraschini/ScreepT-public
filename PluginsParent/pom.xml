@@ -56,6 +56,10 @@
 		<media.plugin.export.name>MEDIA_FFMPEG</media.plugin.export.name>
 		<media.plugin.export.destination>${export.plugins.folder}/${media.plugin.export.name}/${plugin.common.root.dir}/${media.plugin.export.name}</media.plugin.export.destination>
 
+		<!-- The zip is still TextToSpeech.zip: it replaces the old plugin -->
+		<speech.plugin.export.name>TEXT_TO_SPEECH</speech.plugin.export.name>
+		<speech.plugin.export.destination>${export.plugins.folder}/${speech.plugin.export.name}/${plugin.common.root.dir}/${speech.plugin.export.name}</speech.plugin.export.destination>
+
 		<hacks.project.export.skip>false</hacks.project.export.skip>
 		<hacks.project.export.name>Tricks_Project</hacks.project.export.name>
 		<hacks.project.export.destination>${export.plugins.folder}/${hacks.project.export.name}/${plugin.common.root.dir}/${hacks.project.export.name}</hacks.project.export.destination>
@@ -77,6 +81,7 @@
 		<module>${common.local.repository.folder}/Hacks_Project</module>
 		<module>${common.local.repository.folder}/MultimediaConversion</module>
 		<module>${common.local.repository.folder}/MediaPlugin</module>
+		<module>${common.local.repository.folder}/SpeechPlugin</module>
 	</modules>
 
 	<build>
@@ -97,6 +102,7 @@
 								<mkdir dir="${hacks.project.export.destination}" />
 								<mkdir dir="${markdown.viewer.export.destination}" />
 								<mkdir dir="${media.plugin.export.destination}" />
+								<mkdir dir="${speech.plugin.export.destination}" />
 							</tasks>
 						</configuration>
 						<goals>

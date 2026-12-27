@@ -21,6 +21,7 @@ package initializer.configs.impl;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.Color;
@@ -45,6 +46,7 @@ import initializer.configs.impl.om.FileOptions;
 import initializer.configs.impl.om.GenericOption;
 import initializer.configs.impl.om.GuiOption;
 import initializer.configs.impl.om.ImgConverterOption;
+import initializer.configs.impl.om.SpeechOption;
 import initializer.configs.impl.om.SteganOption;
 import initializer.configs.impl.om.TextEditorOption;
 import initializer.configs.impl.om.UiSizePreset;
@@ -208,6 +210,13 @@ public class INItializerRoundTripTest {
 		c.setAlgorithm(ScalingAlgorithm.values()[ScalingAlgorithm.values().length - 1]);
 
 		fillTextEditor(w.getTextEditorOpt());
+		w.getSpeechOpt().speed = 125;
+		w.getSpeechOpt().setVoice("it", "it-serena");
+		w.getSpeechOpt().setVoice("en", "en-norman");
+		w.getSpeechOpt().output = "Casse; à = 1";
+		w.getSpeechOpt().setNewLine("it", "a capo; punto = riga");
+		w.getSpeechOpt().setNewLine("zh", "\u6362\u884c");
+		w.getSpeechOpt().setNewLine("en", "");
 		w.writeCurrentConfigIniFile();
 
 		INItializer r = open();
@@ -279,6 +288,14 @@ public class INItializerRoundTripTest {
 		assertEquals(c.getAlgorithm(), rc.getAlgorithm());
 
 		assertTextEditorRestored(r.getTextEditorOpt());
+		assertEquals(125, r.getSpeechOpt().speed);
+		assertEquals("it-serena", r.getSpeechOpt().voiceOf("it"));
+		assertEquals("en-norman", r.getSpeechOpt().voiceOf("en"));
+		assertEquals("Casse; à = 1", r.getSpeechOpt().output);
+		assertEquals("a capo punto riga", r.getSpeechOpt().newLineOf("it"));
+		assertEquals("\u6362\u884c", r.getSpeechOpt().newLineOf("zh"));
+		assertEquals("none wanted", "", r.getSpeechOpt().newLineOf("en"));
+		assertNull("never changed", r.getSpeechOpt().newLineOf("fr"));
 		assertNotNull(r.toStringa());
 		assertTrue(r.toStringa().contains("tester"));
 	}
@@ -301,7 +318,6 @@ public class INItializerRoundTripTest {
 		t.setAutosaveTempFiles(false);
 		t.setInlinedTabs(false);
 		t.setMargin(33);
-		t.setVoiceRate(7);
 		t.setTabSize(8);
 		t.setDividerBottomPosRatio(0.55D);
 		t.setDividerFileTreePosX(111);
@@ -382,7 +398,6 @@ public class INItializerRoundTripTest {
 		assertFalse(t.isAutosaveTempFiles());
 		assertFalse(t.isInlinedTabs());
 		assertEquals(33, t.getMargin());
-		assertEquals(7, t.getVoiceRate());
 		assertEquals(8, t.getTabSize());
 		assertEquals(Double.valueOf(0.55D), t.getDividerBottomPosRatio());
 		assertEquals(111, t.getDividerFileTreePosX());
@@ -482,7 +497,7 @@ public class INItializerRoundTripTest {
 		wini.put(INItializer.IMAGE_CONVERTER_OPT, "quality", "high");
 		wini.put(INItializer.GEN_OPT, "generalVolume", "loud");
 		wini.put(INItializer.TEXT_EDITOR_OPT, "margin", "m");
-		wini.put(INItializer.TEXT_EDITOR_OPT, "voiceRate", "fast");
+		wini.put(INItializer.SPEECH_OPT, "speed", "fast");
 		wini.put(INItializer.TEXT_EDITOR_OPT, "tabSize", "tab");
 		wini.put(INItializer.TEXT_EDITOR_OPT, "interline", "z");
 		wini.put(INItializer.TEXT_EDITOR_OPT, "dividerBottomPosRatio", "half");
@@ -502,7 +517,7 @@ public class INItializerRoundTripTest {
 		assertEquals(GenericOption.DEFAULT_VOLUME, r.getGenOpt().getGeneralVolume(), 0.0001f);
 		TextEditorOption t = r.getTextEditorOpt();
 		assertEquals(TextEditorOption.DEFAULT_MARGIN, t.getMargin());
-		assertEquals(TextEditorOption.DEFAULT_VOICE_RATE, t.getVoiceRate());
+		assertEquals(100, r.getSpeechOpt().speed);
 		assertEquals(TextEditorOption.DEFAULT_TAB_SIZE, t.getTabSize());
 		assertEquals(TextEditorOption.DEF_interline, t.getInterline());
 		assertEquals(TextEditorOption.DEF_dividerBottomPosRatio, t.getDividerBottomPosRatio());
@@ -667,6 +682,30 @@ public class INItializerRoundTripTest {
 	}
 
 	// ------------------------------------------------------------------ robustness and dump
+
+	/** Who updates has a file written before the section of the voice existed */
+	@Test
+	public void aSectionMissingFromAnOldFileIsAddedWhenSaved() throws IOException {
+		open().writeCurrentConfigIniFile();
+		Wini old = new Wini(iniFile);
+		old.remove(INItializer.SPEECH_OPT);
+		old.put(INItializer.TEXT_EDITOR_OPT, "tabSize", "7");
+		old.store();
+
+		INItializer w = open();
+		w.readConfigIniFile();
+		assertEquals(new SpeechOption().speed, w.getSpeechOpt().speed);
+		w.getSpeechOpt().speed = 130;
+		w.getSpeechOpt().voices = "it=it-serena";
+		w.writeSpeechOptions();
+		w.store();
+
+		INItializer r = open();
+		r.readConfigIniFile();
+		assertEquals(130, r.getSpeechOpt().speed);
+		assertEquals("it=it-serena", r.getSpeechOpt().voices);
+		assertEquals(7, r.getTextEditorOpt().getTabSize());
+	}
 
 	@Test
 	public void emptyIniLoadsEveryDefault() throws IOException {

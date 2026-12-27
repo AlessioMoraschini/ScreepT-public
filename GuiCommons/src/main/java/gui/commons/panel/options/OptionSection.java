@@ -64,6 +64,7 @@ public class OptionSection extends JPanel {
 	private static final int COMBO_MAX_WIDTH = 480;
 	private static final int TEXT_MAX_WIDTH = 640;
 
+	private final String title;
 	private final String searchableTitle;
 	private final int level;
 	private final JLabel arrowLabel = new JLabel(EXPANDED_ICON);
@@ -76,15 +77,20 @@ public class OptionSection extends JPanel {
 	private final List<OptionSection> subsections = new ArrayList<>();
 	private int checkColumns = 1;
 	private boolean collapsed;
+	private final JPanel header;
+	/** Something of this section answers to the search */
+	private boolean matching = true;
 
 	OptionSection(String title, String description, int level) {
 
 		super(new MigLayout("wrap 1, fillx, insets 0, gapy 8, hidemode 3", "[grow,fill]"));
 		setOpaque(false);
 		this.level = level;
+		this.title = title;
 		searchableTitle = OptionsPanel.normalize(title + " " + (description == null ? "" : description));
 
-		add(createHeader(title, description), "growx");
+		header = createHeader(title, description);
+		add(header, "growx");
 
 		rowsPanel.setOpaque(false);
 		checksPanel.setOpaque(false);
@@ -197,19 +203,70 @@ public class OptionSection extends JPanel {
 		boolean showAll = !searching || searchableTitle.contains(query);
 
 		boolean anyVisible = false;
+		boolean anyMatch = false;
 		for (Item item : items) {
-			boolean visible = showAll || item.searchText.contains(query);
-			item.setVisible(visible);
-			anyVisible |= visible;
+			boolean match = item.searchText.contains(query);
+			item.setVisible(showAll || match);
+			anyVisible |= showAll || match;
+			anyMatch |= match;
 		}
 		for (OptionSection subsection : subsections) {
-			anyVisible |= subsection.filter(showAll && searching ? "" : query);
+			anyMatch |= subsection.filter(query);
 		}
+		if (searching && showAll && !anyMatch) {
+			// only the title was found: everything it is about
+			for (OptionSection subsection : subsections) {
+				subsection.filter("");
+			}
+		}
+		anyVisible |= anyMatch;
 
 		contentPanel.setVisible(searching ? anyVisible : !collapsed);
 		arrowLabel.setText(contentPanel.isVisible() ? EXPANDED_ICON : COLLAPSED_ICON);
-		setVisible(anyVisible || showAll);
-		return anyVisible || showAll;
+		matching = anyVisible || showAll;
+		setVisible(matching);
+		return matching;
+	}
+
+	String title() {
+		return title;
+	}
+
+	boolean isMatching() {
+		return matching;
+	}
+
+	List<OptionSection> subsections() {
+		return subsections;
+	}
+
+	/** After {@link #filter}: leaves in view only the page of the selected section, or this one as its container */
+	void showPage(OptionSection selected, boolean insideSelected) {
+		boolean inside = insideSelected || this == selected;
+		boolean container = !inside && leadsTo(selected);
+		setVisible(matching && (inside || container));
+		header.setVisible(!container);
+		rowsPanel.setVisible(!container);
+		checksPanel.setVisible(!container);
+		if (container || this == selected && collapsed) {
+			collapsed &= container;
+			contentPanel.setVisible(true);
+			arrowLabel.setText(EXPANDED_ICON);
+		}
+		if (inside || container) {
+			for (OptionSection subsection : subsections) {
+				subsection.showPage(selected, inside);
+			}
+		} // else hidden with all it has: its preferred size is still that of the whole page
+	}
+
+	private boolean leadsTo(OptionSection section) {
+		for (OptionSection subsection : subsections) {
+			if (subsection == section || subsection.leadsTo(section)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private void updateCheckColumns() {

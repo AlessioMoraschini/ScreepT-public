@@ -41,7 +41,6 @@ public class TextEditorOption {
 	// DEFAULT VALUES (usfeul to keep valid object during iniLoad, in case of null read or exception)
 	public static final boolean DEF_firstTimeOpened = true;
 	public static final int DEFAULT_MARGIN = 18;
-	public static final int DEFAULT_VOICE_RATE = 3;
 	public static final boolean DEFAULT_TAB_INLINE = true;
 	public static final Font DEFAULT_FONT = new Font("Segoe UI", Font.PLAIN, 16);
 	public static final Color DEFAULT_BACKGROUND_COL = new Color(250,250,250);
@@ -130,7 +129,6 @@ public class TextEditorOption {
 	/** Ids of the plugin viewers already seen ("|id|id|"; empty = the list was never started): a viewer that appears later is a new plugin */
 	public String pluginViewersSeen = "";
 	public int margin;
-	public int voiceRate;
 	public boolean inlinedTabs;
 	public Font font;
 	public Color filePanelBackCol;
@@ -251,7 +249,6 @@ public class TextEditorOption {
 		lastSearchTerms = DEF_lastSearchTerms;
 		lastTagsUsed = DEF_lastTagsUsed;
 		margin = DEFAULT_MARGIN;
-		voiceRate = DEFAULT_VOICE_RATE;
 		inlinedTabs = DEFAULT_TAB_INLINE;
 		font = DEFAULT_FONT;
 		filePanelBackCol = DEFAULT_FILE_PANEL_BACKGROUND_COL;
@@ -729,14 +726,6 @@ public class TextEditorOption {
 
 	public void setFilePanelBackCol(Color filePanelBackCol) {
 		this.filePanelBackCol = filePanelBackCol;
-	}
-
-	public int getVoiceRate() {
-		return voiceRate;
-	}
-
-	public void setVoiceRate(int voiceRate) {
-		this.voiceRate = voiceRate;
 	}
 
 

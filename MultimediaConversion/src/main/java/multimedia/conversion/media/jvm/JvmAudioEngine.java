@@ -156,7 +156,7 @@ public class JvmAudioEngine implements MediaEngine {
 	}
 
 	/** The file as 16 bit signed PCM, little endian, same rate and channels */
-	static AudioInputStream openPcm(File file) throws IOException {
+	public static AudioInputStream openPcm(File file) throws IOException {
 		try {
 			AudioInputStream stream = AudioSystem.getAudioInputStream(file);
 			AudioFormat in = stream.getFormat();

@@ -36,7 +36,8 @@ git clone https://github.com/AlessioMoraschini/ScreepT-public.git
 | `UpdaterModule` | In-app updater: manifests, hashes, download and install of updates and plugins |
 | `ExternalPluginInterface` | Interface the external plugins implement |
 | `CodeComparator`, `MarkdownViewer`, `Hacks_Project` | External plugins, installed from the app |
-| `MultimediaConversion` | PDF viewing and editing (ICEpdf), text to speech, text from images |
+| `MultimediaConversion` | PDF viewing and editing (ICEpdf), text from images, interface of the speech engine |
+| `SpeechPlugin` | Reading aloud and dictation, all on the PC (sherpa-onnx, Piper voices, Whisper, eSpeak NG) |
 | `UltimateCalculator` | Calculator (based on Minhas Kamal's Ultimate Calculator, see its README) |
 | `AM_Rkanoid` | Puppynoid, the built-in game |
 | `ValidationFwk` | Input validation |

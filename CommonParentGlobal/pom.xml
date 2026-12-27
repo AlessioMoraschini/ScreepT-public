@@ -77,7 +77,6 @@
 		<miglayout.version>3.7.4</miglayout.version>
 		<jgoodies.version>2.2.2</jgoodies.version>
 		<tess4j.version>4.3.1</tess4j.version>
-		<freetts.version>1.2.2</freetts.version>
 		<icepdf.version>6.2.2</icepdf.version>
 		<pdfbox.version>2.0.37</pdfbox.version>
 		<oshi.version>3.13.0</oshi.version>

@@ -18,6 +18,7 @@
  */
 package gui.commons.panel.options;
 
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Insets;
 import java.awt.Rectangle;
@@ -26,9 +27,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import javax.swing.BorderFactory;
+import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JSplitPane;
 import javax.swing.RootPaneContainer;
 import javax.swing.Scrollable;
 import javax.swing.SwingConstants;
@@ -38,7 +43,8 @@ import net.miginfocom.swing.MigLayout;
 import various.common.light.gui.GuiUtils;
 
 /**
- * Vertical list of option sections, meant to be shown in a JScrollPane, with text filtering.
+ * Option sections with text filtering: one under the other in a JScrollPane, or a page at a time chosen in the tree on the
+ * left (see {@link #withTree}).
  * Only presentation: options components keep their own models and listeners, filtering just hides them.
  */
 public class OptionsPanel extends JPanel implements Scrollable {
@@ -46,12 +52,24 @@ public class OptionsPanel extends JPanel implements Scrollable {
 	private static final long serialVersionUID = 6178563262913485711L;
 
 	private static final int SCROLL_UNIT = 16;
+	private static final Insets PAGE_MARGINS = new Insets(12, 18, 18, 18);
 	/** Room for the vertical scroll bar, in case the window gets smaller than its content */
 	private static final int FIT_EXTRA_WIDTH = 24;
+	/** The longest page scrolls instead of making a tall window, empty with all the others */
+	private static final int PAGE_MAX_HEIGHT = 620;
+	private static final int TREE_WIDTH = 230;
+	private static final int TREE_MIN_WIDTH = 140;
 	private static final Insets DEFAULT_FRAME_INSETS = new Insets(39, 8, 8, 8);
 
 	private final List<OptionSection> sections = new ArrayList<>();
 	private final JLabel noResults = new JLabel("No options match the search", SwingConstants.CENTER);
+
+	/** Null when the sections are shown all together */
+	private OptionsTree tree;
+	private String query = "";
+	/** Chosen by the user: it comes back when a search that hides it is over */
+	private OptionSection chosen;
+	private OptionSection shown;
 
 	public OptionsPanel() {
 		super(new MigLayout("wrap 1, fillx, insets 12 18 18 18, gapy 22, hidemode 3", "[grow,fill]"));
@@ -80,14 +98,62 @@ public class OptionsPanel extends JPanel implements Scrollable {
 	 * Shows only the options matching the given text (case insensitive, on labels, texts, tooltips and section titles)
 	 */
 	public void filter(String text) {
-		String query = normalize(text);
+		query = normalize(text);
+		refresh();
+	}
+
+	/** The tree of the sections on the left, the page of the selected one on the right: call it when all the sections are there */
+	public JComponent withTree() {
+		tree = new OptionsTree(this::select);
+		refresh();
+
+		JScrollPane page = scroller(this);
+		page.getVerticalScrollBar().setUnitIncrement(SCROLL_UNIT);
+		JScrollPane index = scroller(tree);
+		index.setMinimumSize(new Dimension(TREE_MIN_WIDTH, 0));
+		index.setPreferredSize(new Dimension(Math.max(TREE_WIDTH, tree.getPreferredSize().width + FIT_EXTRA_WIDTH), 0));
+		JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, true, index, page);
+		split.setBorder(BorderFactory.createEmptyBorder());
+		split.setResizeWeight(0);
+		return split;
+	}
+
+	private static JScrollPane scroller(Component view) {
+		JScrollPane scroller = new JScrollPane(view);
+		scroller.setBorder(BorderFactory.createEmptyBorder());
+		return scroller;
+	}
+
+	/** Shows the page of a section or of a subsection */
+	public void select(OptionSection section) {
+		chosen = section;
+		refresh();
+	}
+
+	private void refresh() {
 		boolean anyVisible = false;
 		for (OptionSection section : sections) {
 			anyVisible |= section.filter(query);
 		}
 		noResults.setVisible(!anyVisible);
+		if (tree != null) {
+			showPage();
+		}
 		revalidate();
 		repaint();
+	}
+
+	private void showPage() {
+		OptionSection page = chosen != null && chosen.isMatching() ? chosen
+				: sections.stream().filter(OptionSection::isMatching).findFirst().orElse(null);
+		for (OptionSection section : sections) {
+			section.showPage(page, false);
+		}
+		tree.show(sections, page);
+		if (page != shown) {
+			shown = page;
+			scrollRectToVisible(new Rectangle(0, 0, 1, 1));
+		}
 	}
 
 	/**
@@ -114,7 +180,17 @@ public class OptionsPanel extends JPanel implements Scrollable {
 
 	@Override
 	public Dimension getPreferredScrollableViewportSize() {
-		return getPreferredSize();
+		Dimension size = getPreferredSize();
+		if (tree != null) {
+			// room for the biggest page: the window keeps its size from one to the other
+			for (OptionSection section : sections) {
+				Dimension page = section.getPreferredSize();
+				size.width = Math.max(size.width, page.width + PAGE_MARGINS.left + PAGE_MARGINS.right);
+				size.height = Math.max(size.height, page.height + PAGE_MARGINS.top + PAGE_MARGINS.bottom);
+			}
+			size.height = Math.min(size.height, PAGE_MAX_HEIGHT);
+		}
+		return size;
 	}
 
 	@Override

@@ -37,6 +37,7 @@ import initializer.configs.impl.om.FileOptions;
 import initializer.configs.impl.om.GenericOption;
 import initializer.configs.impl.om.GuiOption;
 import initializer.configs.impl.om.ImgConverterOption;
+import initializer.configs.impl.om.SpeechOption;
 import initializer.configs.impl.om.SteganOption;
 import initializer.configs.impl.om.TextEditorOption;
 import initializer.configs.impl.om.UiSizePreset;
@@ -73,9 +74,10 @@ public class INItializer extends INItializerParent {
 	public final static String GUI_OPT = "GUI_OPTIONS";
 	public final static String TEXT_EDITOR_OPT = "TEXT_EDITOR";
 	public final static String IMAGE_CONVERTER_OPT = "IMAGE_CONVERTER";
+	public final static String SPEECH_OPT = "SPEECH";
 
 	/** Order of the sections in the file and in the dump */
-	private static final String[] SECTIONS = { AES_OPT, FILE_OPT, GEN_OPT, GUI_OPT, STEGA_OPT, TEXT_EDITOR_OPT, IMAGE_CONVERTER_OPT };
+	private static final String[] SECTIONS = { AES_OPT, FILE_OPT, GEN_OPT, GUI_OPT, STEGA_OPT, TEXT_EDITOR_OPT, IMAGE_CONVERTER_OPT, SPEECH_OPT };
 
 	/** Reader of the keys loaded together with another one (see {@link #readUiSize(String)}) */
 	private static final Consumer<String> READ_WITH_OTHER_KEY = raw -> { };
@@ -86,6 +88,7 @@ public class INItializer extends INItializerParent {
 	private final GuiOption guiOpt = new GuiOption();
 	private final SteganOption steganOpt = new SteganOption();
 	private final ImgConverterOption imageConvertOption = new ImgConverterOption();
+	private final SpeechOption speechOpt = new SpeechOption();
 	private final TextEditorOption textEditorOpt;
 
 	private final List<IniKey> keys = new ArrayList<IniKey>();
@@ -142,6 +145,7 @@ public class INItializer extends INItializerParent {
 	public void writeGeneralOptions() { writeSection(GEN_OPT); }
 	public void writeImgConverterOptions() { writeSection(IMAGE_CONVERTER_OPT); }
 	public void writeTxtEditOptions() { writeSection(TEXT_EDITOR_OPT); }
+	public void writeSpeechOptions() { writeSection(SPEECH_OPT); }
 
 	private void loadSection(String section) {
 		for (IniKey key : keys) {
@@ -197,6 +201,7 @@ public class INItializer extends INItializerParent {
 		declareSteganoKeys();
 		declareTextEditorKeys();
 		declareImageConverterKeys();
+		declareSpeechKeys();
 	}
 
 	private void declareAesKeys() {
@@ -336,7 +341,6 @@ public class INItializer extends INItializerParent {
 		integer(TEXT_EDITOR_OPT, "margin", TextEditorOption.DEFAULT_MARGIN, () -> te.margin, te::setMargin);
 		integer(TEXT_EDITOR_OPT, "tabSize", TextEditorOption.DEFAULT_TAB_SIZE, () -> te.tabSize, te::setTabSize);
 		integer(TEXT_EDITOR_OPT, "interline", TextEditorOption.DEF_interline, () -> te.interline, te::setInterline);
-		integer(TEXT_EDITOR_OPT, "voiceRate", TextEditorOption.DEFAULT_VOICE_RATE, () -> te.voiceRate, te::setVoiceRate);
 		integer(TEXT_EDITOR_OPT, "maxFileSizeMb", TextEditorOption.DEF_maxFileSizeMb, () -> te.maxFileSizeMb, te::setMaxFileSizeMb);
 
 		// texts
@@ -430,6 +434,27 @@ public class INItializer extends INItializerParent {
 		key(IMAGE_CONVERTER_OPT, "algorithm",
 				raw -> imageConvertOption.setAlgorithm(ScalingAlgorithm.isValidString(raw) ? ScalingAlgorithm.valueOf(raw) : ImgConverterOption.DEFAULT_ALGORITHM),
 				() -> imageConvertOption.algorithm);
+	}
+
+	private void declareSpeechKeys() {
+		SpeechOption sp = speechOpt;
+		SpeechOption def = new SpeechOption();
+		freeText(SPEECH_OPT, "language", () -> sp.language, value -> sp.language = value);
+		freeText(SPEECH_OPT, "voices", () -> sp.voices, value -> sp.voices = value);
+		integer(SPEECH_OPT, "speed", def.speed, () -> sp.speed, value -> sp.speed = SpeechOption.limit(value, SpeechOption.MIN_SPEED, SpeechOption.MAX_SPEED));
+		integer(SPEECH_OPT, "volume", def.volume, () -> sp.volume, value -> sp.volume = SpeechOption.limit(value, 0, SpeechOption.MAX_LEVEL));
+		integer(SPEECH_OPT, "expression", def.expression, () -> sp.expression, value -> sp.expression = SpeechOption.limit(value, 0, SpeechOption.MAX_LEVEL));
+		integer(SPEECH_OPT, "pause", def.pause, () -> sp.pause, value -> sp.pause = SpeechOption.limit(value, 0, SpeechOption.MAX_PAUSE));
+		flag(SPEECH_OPT, "write", def.write, () -> sp.write, value -> sp.write = value);
+		flag(SPEECH_OPT, "noises", def.noises, () -> sp.noises, value -> sp.noises = value);
+		freeText(SPEECH_OPT, "newLines", () -> sp.newLines, value -> sp.newLines = value);
+		flag(SPEECH_OPT, "follow", def.follow, () -> sp.follow, value -> sp.follow = value);
+		freeText(SPEECH_OPT, "output", () -> sp.output, value -> sp.output = value);
+		freeText(SPEECH_OPT, "input", () -> sp.input, value -> sp.input = value);
+		integer(SPEECH_OPT, "gain", def.gain, () -> sp.gain, value -> sp.gain = SpeechOption.limit(value, 0, SpeechOption.MAX_GAIN));
+		text(SPEECH_OPT, "model", def.model, () -> sp.model, value -> sp.model = value);
+		integer(SPEECH_OPT, "autoStop", def.autoStop, () -> sp.autoStop, value -> sp.autoStop = SpeechOption.limit(value, 0, SpeechOption.MAX_AUTO_STOP));
+		integer(SPEECH_OPT, "idleMinutes", def.idleMinutes, () -> sp.idleMinutes, value -> sp.idleMinutes = SpeechOption.limit(value, 1, SpeechOption.MAX_IDLE_MINUTES));
 	}
 
 	// ------------------------------------------------------------------ key declaration helpers
@@ -608,5 +633,9 @@ public class INItializer extends INItializerParent {
 
 	public ImgConverterOption getImageConvertionOpt() {
 		return imageConvertOption;
+	}
+
+	public SpeechOption getSpeechOpt() {
+		return speechOpt;
 	}
 }
