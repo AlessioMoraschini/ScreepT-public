@@ -565,15 +565,28 @@ public class GuiUtils {
 				if (isWindows()) {
 					openInFileSystemWin(destination);
 				} else if (destination.isDirectory()) {
-					Desktop.getDesktop().open(destination);
+					openWithDesktop(destination);
 				} else {
-					Desktop.getDesktop().open(destination.getParentFile());
+					openWithDesktop(destination.getAbsoluteFile().getParentFile());
 				}
 				logger.debug(destination.getAbsolutePath() + " Opened in system explorer");
 
 			} catch (IOException e1) {
 				logger.error("Error opening folder in system explorer !", e1);
 			}
+		}
+	}
+
+	/** Some Linux desktops have no support for {@link Desktop} (it throws unchecked exceptions too): there xdg-open does the same */
+	private static void openWithDesktop(File destination) throws IOException {
+		try {
+			Desktop.getDesktop().open(destination);
+		} catch (IOException | RuntimeException e) {
+			if (!System.getProperty("os.name", "generic").toLowerCase(Locale.ENGLISH).contains("linux")) {
+				throw e;
+			}
+			logger.debug("Desktop not available, trying xdg-open: " + e.getMessage());
+			new ProcessBuilder("xdg-open", destination.getAbsolutePath()).start();
 		}
 	}
 
@@ -599,7 +612,7 @@ public class GuiUtils {
 	public static void openWithSystemDefault(File destination) {
 		if (destination != null && destination.exists()) {
 			try {
-				Desktop.getDesktop().open(destination);
+				openWithDesktop(destination);
 				logger.debug(destination.getAbsolutePath() + " Opened with default application");
 
 			} catch (IOException e1) {

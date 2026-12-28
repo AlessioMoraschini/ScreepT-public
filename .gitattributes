@@ -1,0 +1,2 @@
+# Linux does not start a script with Windows line endings
+/run_tests.sh text eol=lf

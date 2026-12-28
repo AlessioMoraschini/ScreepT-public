@@ -341,7 +341,8 @@ public class SysUtils {
 			return true;
 		} catch (Exception e) {
 			logger.error("Error opening multiplatform browser.\n\n", e);
-			return false;
+			// on Linux the desktop support can be there without the one for the browser
+			return OS_INFO_LAZY.isLinux() && openUrlInBrowserNative(URL);
 		}
 	}
 
