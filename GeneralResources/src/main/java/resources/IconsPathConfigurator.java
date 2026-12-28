@@ -71,6 +71,7 @@ public class IconsPathConfigurator {
 		// preferences submenu
 	public static final String ICON_GUI_OPT = GeneralConfig.RESOURCES_DIR + "Icons/Menu_Icons/graphics.png";
 	public static final String ICON_GEN_OPT = GeneralConfig.RESOURCES_DIR + "Icons/Menu_Icons/options.png";
+	public static final String ICON_LAUNCHER_SETTINGS = GeneralConfig.RESOURCES_DIR + "Icons/Menu_Icons/launcherSettings.png";
 
 		// Screept submenu
 	public static final String ICON_FILE_CRYPTER = GeneralConfig.RESOURCES_DIR + "Icons/Menu_Icons/crypter.png";

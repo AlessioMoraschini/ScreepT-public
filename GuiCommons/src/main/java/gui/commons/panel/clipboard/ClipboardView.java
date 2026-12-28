@@ -149,7 +149,7 @@ public class ClipboardView extends JPanel implements Scrollable {
 		JPanel header = new JPanel(new MigLayout("insets 0", "[grow][]", "[]"));
 		header.setOpaque(false);
 		JLabel title = new JLabel(I18n.t("clip.title"));
-		title.setFont(ToolStyle.font(3f, java.awt.Font.BOLD));
+		title.setFont(ToolStyle.font(0f, java.awt.Font.BOLD));
 		header.add(title);
 		header.add(badge);
 		add(header);

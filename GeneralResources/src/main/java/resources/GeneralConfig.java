@@ -187,8 +187,6 @@ public class GeneralConfig {
 			 * Used in launcher to choose right type of launch command for system
 			 */
 			public static boolean FLAG_LAUNCH_JAR_COMMAND;
-			public static String MAIN_GENERAL_CLASSPATH_WIN = "\"" + getExternalPluginsClasspath() + "./*;./Resources_ScreepT/lib/*\" ";
-			public static String MAIN_GENERAL_CLASSPATH_UNIX = "\"" + getExternalPluginsClasspath() + "./*:./Resources_ScreepT/lib/*\" ";
 			public static String MAIN_GENERAL_STARTER_PACKAGE;
 
 			// LAUNCHER DEFAULTS
@@ -280,9 +278,6 @@ public class GeneralConfig {
 			public static boolean PRELOAD_TXT_EDITOR_FLAG;
 			public static Font TXT_EDITOR_MINIMAP_FONT_DEFAULT;
 			public static Font TXT_EDITOR_MINIMAP_FONT;
-
-			public static Font TXT_EDITOR_CLIPBOARD_FONT_DEFAULT;
-			public static Font TXT_EDITOR_CLIPBOARD_FONT;
 
 			public static boolean TEXT_EDITOR_BACKUP_BEFORE_SWITCH_ENABLED;
 
@@ -386,6 +381,11 @@ public class GeneralConfig {
 				});
 
 				return clipboards;
+			}
+
+			/** Classpath of the application, read from the disk at every call: the launcher can install a plugin just before starting it */
+			public static String getMainClasspath() {
+				return "\"" + getExternalPluginsClasspath() + (new OSinfo().isWindows() ? "./*;" : "./*:") + "./Resources_ScreepT/lib/*\" ";
 			}
 
 			public static String getExternalPluginsClasspath() {
@@ -574,9 +574,6 @@ public class GeneralConfig {
 					PRELOAD_TXT_EDITOR_FLAG = Boolean.valueOf(resourcesFilePathsMappings.getProperty("PRELOAD_TXT_EDITOR_FLAG"));
 					TXT_EDITOR_MINIMAP_FONT_DEFAULT =  new Font("Segoe UI", Font.PLAIN, 5);
 					TXT_EDITOR_MINIMAP_FONT = resourcesFilePathsMappings.getFontFromString("TXT_EDITOR_MINIMAP_FONT", TXT_EDITOR_MINIMAP_FONT_DEFAULT);
-
-					TXT_EDITOR_CLIPBOARD_FONT_DEFAULT =  new Font("Segoe UI", Font.PLAIN, 12);
-					TXT_EDITOR_CLIPBOARD_FONT =  resourcesFilePathsMappings.getFontFromString("TXT_EDITOR_CLIPBOARD_FONT", TXT_EDITOR_CLIPBOARD_FONT_DEFAULT);
 
 					TEXT_EDITOR_BACKUP_BEFORE_SWITCH_ENABLED = Boolean.valueOf(resourcesFilePathsMappings.getProperty("TEXT_EDITOR_BACKUP_BEFORE_SWITCH_ENABLED"));
 

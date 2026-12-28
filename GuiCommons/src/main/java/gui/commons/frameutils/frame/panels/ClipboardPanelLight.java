@@ -19,18 +19,19 @@
 package gui.commons.frameutils.frame.panels;
 
 import java.awt.Dimension;
+import java.awt.Font;
 import java.awt.Rectangle;
 import java.io.IOException;
 
 import javax.swing.JTextArea;
 import javax.swing.Scrollable;
 
+import gui.commons.frameutils.frame.arch.ToolStyle;
 import gui.commons.frameutils.frame.panels.arch.IParentPanel;
 import gui.commons.frameutils.frame.panels.arch.ParentPanel;
 import gui.commons.panel.clipboard.ClipboardView;
 import initializer.configs.impl.om.TextEditorOption;
 import net.miginfocom.swing.MigLayout;
-import resources.GeneralConfig;
 
 /**
  * Clipboard of the Clipboard frame: the shared {@link ClipboardView} with a plain text area
@@ -71,9 +72,7 @@ public class ClipboardPanelLight extends ParentPanel implements IParentPanel, Sc
 	}
 
 	private void styleArea() {
-		if (GeneralConfig.TXT_EDITOR_CLIPBOARD_FONT != null) {
-			txtAreaClipboard.setFont(GeneralConfig.TXT_EDITOR_CLIPBOARD_FONT);
-		}
+		txtAreaClipboard.setFont(ToolStyle.font(0f, Font.PLAIN)); // same font as the rest of the panel
 	}
 
 	@Override
