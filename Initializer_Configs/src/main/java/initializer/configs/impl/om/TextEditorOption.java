@@ -48,24 +48,13 @@ public class TextEditorOption {
 		return new Font(Font.MONOSPACED, Font.PLAIN, size);
 	}
 
-	/** As big as the text of Windows Terminal: 12 points on this screen (16 pixels at 100%, 20 at 125%) */
-	private static int terminalSize() {
-		int dpi = 96;
-		try {
-			dpi = java.awt.Toolkit.getDefaultToolkit().getScreenResolution();
-		} catch (java.awt.HeadlessException | java.awt.AWTError e) {
-			// no screen: 100%
-		}
-		return Math.max(14, Math.min(32, Math.round(12 * dpi / 72f)));
-	}
-
 	// DEFAULT VALUES (usfeul to keep valid object during iniLoad, in case of null read or exception)
 	public static final boolean DEF_firstTimeOpened = true;
 	public static final int DEFAULT_MARGIN = 18;
 	public static final boolean DEFAULT_TAB_INLINE = true;
-	/** Monospaced fonts from the best one: the first is the one of Windows Terminal, strokes a little fuller than the others and soft */
-	private static final String[] FONT_FAMILIES = {"Cascadia Mono", "Source Code Pro Medium", "JetBrains Mono", "Consolas", "Menlo", "DejaVu Sans Mono", "Liberation Mono"};
-	public static final Font DEFAULT_FONT = firstInstalledFont(terminalSize());
+	/** Monospaced fonts from the best one: the first is on every Windows, the others for Mac and Linux */
+	private static final String[] FONT_FAMILIES = {"Consolas", "Menlo", "DejaVu Sans Mono", "Liberation Mono"};
+	public static final Font DEFAULT_FONT = firstInstalledFont(20);
 	public static final Color DEFAULT_BACKGROUND_COL = new Color(250,250,250);
 	public static final Color DEFAULT_FILE_PANEL_BACKGROUND_COL = new Color(20,20,20);
 	public static final Color DEFAULT_FOREGROUND_COL = Color.BLACK;
