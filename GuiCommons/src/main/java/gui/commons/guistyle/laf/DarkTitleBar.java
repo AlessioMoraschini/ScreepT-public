@@ -50,7 +50,7 @@ final class DarkTitleBar {
 	private static final int DWMWA_CAPTION_COLOR = 35;
 	private static final int DWMWA_COLOR_DEFAULT = 0xFFFFFFFF;
 
-	// COLORREF is 0x00BBGGRR: #2B2D30 caption, #393B40 border (same as ScreepTDarkLaf.properties)
+	// COLORREF is 0x00BBGGRR: #2B2D30 caption, #393B40 border, when the theme does not say
 	private static final int CAPTION_COLOR = 0x00302D2B;
 	private static final int BORDER_COLOR = 0x00403B39;
 
@@ -116,11 +116,16 @@ final class DarkTitleBar {
 				setAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1, dark ? 1 : 0);
 			}
 			// not supported before Windows 11: the call just fails
-			setAttribute(hwnd, DWMWA_CAPTION_COLOR, dark ? CAPTION_COLOR : DWMWA_COLOR_DEFAULT);
-			setAttribute(hwnd, DWMWA_BORDER_COLOR, dark ? BORDER_COLOR : DWMWA_COLOR_DEFAULT);
+			setAttribute(hwnd, DWMWA_CAPTION_COLOR, dark ? themeColor("MenuBar.background", CAPTION_COLOR) : DWMWA_COLOR_DEFAULT);
+			setAttribute(hwnd, DWMWA_BORDER_COLOR, dark ? themeColor("Separator.foreground", BORDER_COLOR) : DWMWA_COLOR_DEFAULT);
 		} catch (Throwable e) {
 			logger.debug("Cannot update title bar of " + window.getName(), e);
 		}
+	}
+
+	private static int themeColor(String key, int fallback) {
+		java.awt.Color color = UIManager.getColor(key);
+		return color == null ? fallback : color.getBlue() << 16 | color.getGreen() << 8 | color.getRed();
 	}
 
 	private static int setAttribute(Pointer hwnd, int attribute, int value) {

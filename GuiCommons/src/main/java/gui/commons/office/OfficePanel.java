@@ -50,6 +50,8 @@ import javax.swing.JViewport;
 import javax.swing.KeyStroke;
 import javax.swing.Scrollable;
 import javax.swing.SwingConstants;
+import javax.swing.UIManager;
+import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.table.TableCellRenderer;
@@ -58,6 +60,7 @@ import javax.swing.text.html.HTMLEditorKit;
 import javax.swing.text.html.StyleSheet;
 
 import various.common.light.gui.ShortcutKeys;
+import gui.commons.guistyle.laf.DarkColorAdapter;
 import gui.commons.frameutils.frame.arch.ToolStyle;
 import various.common.light.i18n.I18n;
 
@@ -159,26 +162,52 @@ final class OfficePanel extends JPanel {
 	/** Remembered while the application runs */
 	static boolean wrapDocuments = true;
 
+	/** The colors follow the look and feel, also when it changes with the document open: a page as dark as the window has light text */
 	static final class Desk extends JPanel implements Scrollable {
 		private static final long serialVersionUID = 1L;
 		static final int GAP = 18;
 		static final int MAX_PAGE_WIDTH = 920;
 
 		final JEditorPane page;
+		private final String html;
 		private boolean wrap;
 
 		Desk(String html) {
 			super(null);
-			setBackground(ToolStyle.isDark() ? new Color(30, 31, 34) : new Color(222, 225, 230));
+			this.html = html;
 			page = new JEditorPane();
+			page.putClientProperty(DarkColorAdapter.EXCLUDE_PROPERTY, Boolean.TRUE); // its colors are already the right ones
+			putClientProperty(DarkColorAdapter.EXCLUDE_PROPERTY, Boolean.TRUE);
+			page.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.FALSE);
+			page.setEditable(false);
+			applyColors();
+			add(page);
+			wrap = wrapDocuments;
+		}
+
+		@Override
+		public void updateUI() {
+			super.updateUI();
+			if (page != null) {
+				SwingUtilities.invokeLater(this::applyColors); // after the page too has the new look and feel
+			}
+		}
+
+		private void applyColors() {
+			boolean dark = ToolStyle.isDark();
+			Color content = UIManager.getColor("TextField.background");
+			Color paper = !dark ? Color.WHITE : content != null && ToolStyle.luminance(content) < 0.2 ? content : new Color(30, 31, 34);
+			Color ink = dark ? new Color(223, 225, 229) : new Color(35, 39, 46);
+			Color title = dark ? new Color(134, 182, 245) : new Color(31, 78, 121);
+			setBackground(dark ? blend(paper, Color.WHITE, 0.09f) : new Color(222, 225, 230));
 			HTMLEditorKit kit = new HTMLEditorKit();
 			StyleSheet css = new StyleSheet();
 			css.addStyleSheet(kit.getStyleSheet());
-			css.addRule("body { font-family: Segoe UI; font-size: 12pt; color: #23272e; }");
+			css.addRule("body { font-family: Segoe UI; font-size: 12pt; color: " + hex(ink) + "; }");
 			css.addRule("p { margin-top: 3px; margin-bottom: 7px; }");
-			css.addRule("h1 { font-size: 20pt; color: #1f4e79; }");
-			css.addRule("h2 { font-size: 16pt; color: #1f4e79; }");
-			css.addRule("h3 { font-size: 14pt; color: #2e6da4; }");
+			css.addRule("h1 { font-size: 20pt; color: " + hex(title) + "; }");
+			css.addRule("h2 { font-size: 16pt; color: " + hex(title) + "; }");
+			css.addRule("h3 { font-size: 14pt; color: " + hex(title) + "; }");
 			css.addRule("td { padding: 4px; }");
 			HTMLEditorKit styled = new HTMLEditorKit() {
 				private static final long serialVersionUID = 1L;
@@ -189,15 +218,16 @@ final class OfficePanel extends JPanel {
 				}
 			};
 			page.setEditorKit(styled);
-			page.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.FALSE);
 			page.setText(html);
-			page.setEditable(false);
 			page.setCaretPosition(0);
-			page.setBackground(Color.WHITE);
-			page.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(0, 0, 0, 40)),
+			page.setBackground(paper);
+			page.setForeground(ink); // also the borders of the tables
+			page.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(ToolStyle.withAlpha(ink, 40)),
 					BorderFactory.createEmptyBorder(30, 46, 40, 46)));
-			add(page);
-			wrap = wrapDocuments;
+		}
+
+		private static String hex(Color color) {
+			return String.format("#%06x", color.getRGB() & 0xFFFFFF);
 		}
 
 		void setWrap(boolean value) {
@@ -262,9 +292,16 @@ final class OfficePanel extends JPanel {
 	private static JComponent withNote(JComponent main, String note) {
 		JPanel panel = new JPanel(new BorderLayout());
 		panel.add(main, BorderLayout.CENTER);
-		JLabel label = new JLabel(note);
+		JLabel label = new JLabel(note) {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void updateUI() {
+				super.updateUI();
+				setForeground(ToolStyle.muted());
+			}
+		};
 		label.setBorder(BorderFactory.createEmptyBorder(3, 8, 3, 8));
-		label.setEnabled(false);
 		panel.add(label, BorderLayout.SOUTH);
 		return panel;
 	}
@@ -283,9 +320,19 @@ final class OfficePanel extends JPanel {
 			private static final long serialVersionUID = 1L;
 
 			@Override
+			public void updateUI() {
+				super.updateUI();
+				setGridColor(blend(getBackground(), getForeground(), 0.18f));
+				setRowHeight(Math.max(getRowHeight(), getFontMetrics(getFont()).getHeight() + 6));
+			}
+
+			@Override
 			public Component prepareRenderer(TableCellRenderer renderer, int row, int column) {
 				Component cell = super.prepareRenderer(renderer, row, column);
-				if (!isCellSelected(row, column)) {
+				if (isCellSelected(row, column)) {
+					cell.setForeground(getSelectionForeground());
+				} else {
+					cell.setForeground(getForeground());
 					Color base = getBackground();
 					cell.setBackground(row % 2 == 0 ? base : blend(base, getForeground(), 0.05f));
 				}
@@ -294,12 +341,11 @@ final class OfficePanel extends JPanel {
 		};
 		// a cell is a text also when it starts with <html>: as a page it could download images
 		((JComponent) grid.getDefaultRenderer(Object.class)).putClientProperty("html.disable", Boolean.TRUE);
+		((JComponent) grid.getDefaultRenderer(Object.class)).putClientProperty(DarkColorAdapter.EXCLUDE_PROPERTY, Boolean.TRUE);
 		grid.setShowGrid(true);
-		grid.setGridColor(blend(grid.getBackground(), grid.getForeground(), 0.14f));
 		grid.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
 		grid.setCellSelectionEnabled(true);
 		grid.getTableHeader().setReorderingAllowed(false);
-		grid.setRowHeight(Math.max(grid.getRowHeight(), grid.getFontMetrics(grid.getFont()).getHeight() + 6));
 		for (int i = 0; i < grid.getColumnCount(); i++) {
 			grid.getColumnModel().getColumn(i).setPreferredWidth(120);
 		}
@@ -329,7 +375,7 @@ final class OfficePanel extends JPanel {
 				int height = grid.getRowHeight();
 				FontMetrics fm = g.getFontMetrics(grid.getFont());
 				g.setFont(grid.getFont());
-				g.setColor(blend(grid.getBackground(), grid.getForeground(), 0.45f));
+				g.setColor(blend(grid.getBackground(), grid.getForeground(), 0.7f));
 				for (int row = Math.max(0, clip.y / height); row < grid.getRowCount() && row * height < clip.y + clip.height; row++) {
 					String label = String.valueOf(row + 1);
 					g.drawString(label, getWidth() - 9 - fm.stringWidth(label), row * height + (height + fm.getAscent() - fm.getDescent()) / 2);

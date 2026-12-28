@@ -232,4 +232,37 @@ public class OfficeTest {
 		assertFalse(implementor.canOpen(tmp.newFile("a.txt")));
 		assertFalse(implementor.canOpen(new File(tmp.getRoot(), "missing.csv")));
 	}
+
+	/** The dark themes turned the white page dark and left the dark text on it */
+	@Test
+	public void documentsAndMainButtonsAreReadableInEveryTheme() throws Exception {
+		javax.swing.LookAndFeel before = javax.swing.UIManager.getLookAndFeel();
+		try {
+			javax.swing.SwingUtilities.invokeAndWait(() -> {
+				try {
+					OfficePanel.Desk desk = null;
+					for (javax.swing.LookAndFeel laf : new javax.swing.LookAndFeel[] {new gui.commons.guistyle.laf.ScreepTDarkLaf(),
+							new gui.commons.guistyle.laf.ScreepTLightLaf(), new gui.commons.guistyle.laf.ScreepTNeonLaf()}) {
+						javax.swing.UIManager.setLookAndFeel(laf);
+						for (String key : new String[] {"Button.default.background", "Button.default.focusedBackground", "Button.default.startBackground"}) {
+							java.awt.Color behind = javax.swing.UIManager.getColor(key);
+							assertTrue(laf.getName() + " " + key, behind == null || gui.commons.frameutils.frame.arch.ToolStyle
+									.contrast(javax.swing.UIManager.getColor("Button.default.foreground"), behind) >= 4);
+						}
+						desk = new OfficePanel.Desk("<html><body><h1>Title</h1><p>text</p></body></html>");
+						javax.swing.text.html.StyleSheet css = ((javax.swing.text.html.HTMLDocument) desk.page.getDocument()).getStyleSheet();
+						for (String tag : new String[] {"body", "h1", "h2", "h3"}) {
+							java.awt.Color ink = css.getForeground(css.getRule(tag));
+							double contrast = gui.commons.frameutils.frame.arch.ToolStyle.contrast(ink, desk.page.getBackground());
+							assertTrue(laf.getName() + " " + tag + " " + contrast, contrast >= 4.5);
+						}
+					}
+				} catch (javax.swing.UnsupportedLookAndFeelException e) {
+					throw new IllegalStateException(e);
+				}
+			});
+		} finally {
+			javax.swing.UIManager.setLookAndFeel(before);
+		}
+	}
 }

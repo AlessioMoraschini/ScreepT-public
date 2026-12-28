@@ -38,11 +38,34 @@ public class TextEditorOption {
 
 	INItializer parentConfig;
 
+	private static Font firstInstalledFont(int size) {
+		for (String family : FONT_FAMILIES) {
+			Font font = new Font(family, Font.PLAIN, size);
+			if (family.equalsIgnoreCase(font.getFamily(java.util.Locale.ENGLISH))) {
+				return font;
+			}
+		}
+		return new Font(Font.MONOSPACED, Font.PLAIN, size);
+	}
+
+	/** As big as the text of Windows Terminal: 12 points on this screen (16 pixels at 100%, 20 at 125%) */
+	private static int terminalSize() {
+		int dpi = 96;
+		try {
+			dpi = java.awt.Toolkit.getDefaultToolkit().getScreenResolution();
+		} catch (java.awt.HeadlessException | java.awt.AWTError e) {
+			// no screen: 100%
+		}
+		return Math.max(14, Math.min(32, Math.round(12 * dpi / 72f)));
+	}
+
 	// DEFAULT VALUES (usfeul to keep valid object during iniLoad, in case of null read or exception)
 	public static final boolean DEF_firstTimeOpened = true;
 	public static final int DEFAULT_MARGIN = 18;
 	public static final boolean DEFAULT_TAB_INLINE = true;
-	public static final Font DEFAULT_FONT = new Font("Segoe UI", Font.PLAIN, 16);
+	/** Monospaced fonts from the best one: the first is the one of Windows Terminal, strokes a little fuller than the others and soft */
+	private static final String[] FONT_FAMILIES = {"Cascadia Mono", "Source Code Pro Medium", "JetBrains Mono", "Consolas", "Menlo", "DejaVu Sans Mono", "Liberation Mono"};
+	public static final Font DEFAULT_FONT = firstInstalledFont(terminalSize());
 	public static final Color DEFAULT_BACKGROUND_COL = new Color(250,250,250);
 	public static final Color DEFAULT_FILE_PANEL_BACKGROUND_COL = new Color(20,20,20);
 	public static final Color DEFAULT_FOREGROUND_COL = Color.BLACK;
@@ -65,6 +88,8 @@ public class TextEditorOption {
 	public static final boolean DEF_bottomViewActive = false;
 	public static final boolean DEF_mapViewActive = false;
 	public static final boolean DEF_clipboardViewActive = false;
+	public static final boolean DEF_structureViewActive = true;
+	public static final boolean DEF_checkDataFiles = true;
 	public static final boolean DEF_clipboardSyncStyle = false;
 	public static final int DEFAULT_DIVIDER_POS_X = 230;
 	public static final Double DEF_dividerBottomPosRatio = 0.8D;
@@ -177,6 +202,11 @@ public class TextEditorOption {
 	public boolean bottomViewActive;
 	public boolean mapViewActive;
 	public boolean clipboardViewActive;
+	/** Structure panel (classes, functions, titles) beside the text */
+	public boolean structureViewActive = DEF_structureViewActive;
+	public int structureWidth;
+	/** JSON and XML: the first error is underlined while writing */
+	public boolean checkDataFiles = DEF_checkDataFiles;
 	public boolean clipboardSyncStyle;
 	public boolean treeLocked;
 	public boolean workspaceViewSelected;
@@ -269,6 +299,8 @@ public class TextEditorOption {
 		fileTreeActive = DEFAULT_FTREE_ACTIVE;
 		bottomViewActive = DEF_bottomViewActive;
 		clipboardViewActive = DEF_clipboardViewActive;
+		structureViewActive = DEF_structureViewActive;
+		checkDataFiles = DEF_checkDataFiles;
 		clipboardSyncStyle = DEF_clipboardSyncStyle;
 		mapViewActive = DEF_mapViewActive;
 		treeLocked = DEFAULT_TREE_LOCKED;

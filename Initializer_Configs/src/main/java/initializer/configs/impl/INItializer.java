@@ -255,6 +255,9 @@ public class INItializer extends INItializerParent {
 		flag(GEN_OPT, "firstAccess", GenericOption.DEF_firstAccess, genOpt::isFirstAccess, genOpt::setFirstAccess);
 		flag(GEN_OPT, "exceptionAdvicesEnabled", GenericOption.DEF_exceptionAdvicesEnabled, genOpt::isExceptionAdvicesEnabled, genOpt::setExceptionAdvicesEnabled);
 		flag(GEN_OPT, "startupSound", GenericOption.DEF_startupSound, genOpt::isStartupSound, genOpt::setStartupSound);
+		flag(GEN_OPT, "hintsEnabled", true, () -> genOpt.hintsEnabled, value -> genOpt.hintsEnabled = value);
+		freeText(GEN_OPT, "featureUses", () -> genOpt.featureUses, value -> genOpt.featureUses = value);
+		freeText(GEN_OPT, "hintsSeen", () -> genOpt.hintsSeen, value -> genOpt.hintsSeen = value);
 		integer(GEN_OPT, "chatAutosaveEvery", GenericOption.DEF_chatAutosaveEvery, genOpt::getChatAutosaveEvery, genOpt::setChatAutosaveEvery);
 		flag(GEN_OPT, "automaticUpdateOn", GenericOption.DEF_automaticUpdateOn, genOpt::isAutomaticUpdateOn, genOpt::setAutomaticUpdateOn);
 		flag(GEN_OPT, "automaticPluginUpdateOn", GenericOption.DEF_automaticPluginUpdateOn, genOpt::isAutomaticPluginUpdateOn, genOpt::setAutomaticPluginUpdateOn);
@@ -362,6 +365,9 @@ public class INItializer extends INItializerParent {
 		flag(TEXT_EDITOR_OPT, "fileTreeActive", TextEditorOption.DEFAULT_FTREE_ACTIVE, () -> te.fileTreeActive, te::setFileTreeActive);
 		flag(TEXT_EDITOR_OPT, "isTreeLocked", TextEditorOption.DEFAULT_TREE_LOCKED, () -> te.treeLocked, te::setTreeLocked);
 		flag(TEXT_EDITOR_OPT, "clipboardViewActive", TextEditorOption.DEF_clipboardViewActive, () -> te.clipboardViewActive, te::setClipboardViewActive);
+		flag(TEXT_EDITOR_OPT, "structureViewActive", TextEditorOption.DEF_structureViewActive, () -> te.structureViewActive, value -> te.structureViewActive = value);
+		integer(TEXT_EDITOR_OPT, "structureWidth", 0, () -> te.structureWidth, value -> te.structureWidth = value);
+		flag(TEXT_EDITOR_OPT, "checkDataFiles", TextEditorOption.DEF_checkDataFiles, () -> te.checkDataFiles, value -> te.checkDataFiles = value);
 		flag(TEXT_EDITOR_OPT, "mapViewActive", TextEditorOption.DEF_mapViewActive, () -> te.mapViewActive, te::setMapViewActive);
 		flag(TEXT_EDITOR_OPT, "bottomViewActive", TextEditorOption.DEF_bottomViewActive, () -> te.bottomViewActive, te::setBottomViewActive);
 		flag(TEXT_EDITOR_OPT, "workspaceViewSelected", false, () -> te.workspaceViewSelected, te::setWorkspaceViewSelected);

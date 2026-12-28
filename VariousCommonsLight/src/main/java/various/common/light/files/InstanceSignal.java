@@ -43,6 +43,12 @@ public final class InstanceSignal {
 
 	private static final String ALIVE = ".alive";
 	private static final String TURN = ".turn";
+	private static final String AT_START = ".open";
+	/** Left by a start that failed long ago: nobody is waiting for those files any more */
+	private static final long AT_START_MAX_AGE_MS = 2 * 60 * 1000L;
+	/** When the first launcher left its files: for this time its application is surely about to take also the ones of the others */
+	private static final String SINCE = "since";
+	private static final long STARTING_MS = 5 * 1000L;
 
 	/** Never closed: the lock lasts as long as the process */
 	private static RandomAccessFile heldFile;
@@ -91,34 +97,89 @@ public final class InstanceSignal {
 	public static void sendFiles(File signal, String keyPrefix, File... files) throws IOException {
 		try (RandomAccessFile turn = new RandomAccessFile(signal.getPath() + TURN, "rw"); FileLock lock = turn.getChannel().lock()) {
 			Properties content = read(signal);
-			int free = 0;
-			for (File file : files) {
-				while (content.getProperty(keyPrefix + free) != null) {
-					free++;
-				}
-				content.setProperty(keyPrefix + free, file.getCanonicalPath());
-			}
+			add(content, keyPrefix, files);
 			write(content, signal);
+		}
+	}
+
+	private static void add(Properties content, String keyPrefix, File... files) throws IOException {
+		int free = 0;
+		for (File file : files) {
+			while (content.getProperty(keyPrefix + free) != null) {
+				free++;
+			}
+			content.setProperty(keyPrefix + free, file.getCanonicalPath());
 		}
 	}
 
 	/** The files to open, removed from the signal file; empty if there are none */
 	public static List<File> takeFiles(File signal, String keyPrefix) throws IOException {
-		List<File> files = new ArrayList<>();
+		List<File> files;
 		try (RandomAccessFile turn = new RandomAccessFile(signal.getPath() + TURN, "rw"); FileLock lock = turn.getChannel().lock()) {
 			Properties content = read(signal);
-			for (int i = 0; content.getProperty(keyPrefix + i) != null; i++) {
-				String path = content.getProperty(keyPrefix + i).trim();
-				content.remove(keyPrefix + i);
-				if (!path.isEmpty()) {
-					files.add(new File(path));
-				}
-			}
+			files = take(content, keyPrefix);
 			if (!files.isEmpty()) {
 				write(content, signal);
 			}
 		}
 		return files;
+	}
+
+	private static List<File> take(Properties content, String keyPrefix) {
+		List<File> files = new ArrayList<>();
+		for (int i = 0; content.getProperty(keyPrefix + i) != null; i++) {
+			String path = content.getProperty(keyPrefix + i).trim();
+			content.remove(keyPrefix + i);
+			if (!path.isEmpty()) {
+				files.add(new File(path));
+			}
+		}
+		return files;
+	}
+
+	/**
+	 * The launcher leaves here the files for the application it is starting: no command line, so any name is fine and the starter stays the same.
+	 * True if another launcher left its own a moment ago (a selection opened from the file manager): its application takes these too, no need for a second one.
+	 */
+	public static boolean leaveForStart(File signal, String keyPrefix, File... files) throws IOException {
+		File parent = signal.getAbsoluteFile().getParentFile();
+		if (parent != null) {
+			parent.mkdirs();
+		}
+		File left = new File(signal.getPath() + AT_START);
+		try (RandomAccessFile turn = new RandomAccessFile(left.getPath() + TURN, "rw"); FileLock lock = turn.getChannel().lock()) {
+			dropIfOld(left);
+			long now = System.currentTimeMillis();
+			Properties content = read(left);
+			boolean starting = now - Long.parseLong(content.getProperty(SINCE, "0")) < STARTING_MS;
+			if (!starting) {
+				content.setProperty(SINCE, String.valueOf(now));
+			}
+			add(content, keyPrefix, files);
+			write(content, left);
+			return starting;
+		}
+	}
+
+	/** The files left by the launchers for this start, only once; empty if there are none */
+	public static List<File> takeForStart(File signal, String keyPrefix) throws IOException {
+		File left = new File(signal.getPath() + AT_START);
+		if (!left.exists()) {
+			return new ArrayList<>();
+		}
+		// removed before leaving the turn: a file added in the meantime would be lost
+		try (RandomAccessFile turn = new RandomAccessFile(left.getPath() + TURN, "rw"); FileLock lock = turn.getChannel().lock()) {
+			dropIfOld(left);
+			List<File> files = take(read(left), keyPrefix);
+			left.delete();
+			return files;
+		}
+	}
+
+	private static void dropIfOld(File left) {
+		if (left.exists() && System.currentTimeMillis() - left.lastModified() > AT_START_MAX_AGE_MS) {
+			left.delete();
+		}
 	}
 
 	private static Properties read(File signal) throws IOException {

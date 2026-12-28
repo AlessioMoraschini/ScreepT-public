@@ -70,12 +70,20 @@ public class UpdaterUpdateScenario {
 		write("ScreepT_old.jar", "old");
 		write("keep_me.txt", "personal file");
 		write("updater.jar", "updater");
+		write("../Libraries_licenses/Removed_License.html", "old");
+		write("../Libraries_licenses/Kept_License.html", "old");
+		write("../Libraries_licenses/detailedReport/plugins/removed.html", "old");
+		write("../my_notes.html", "personal file");
 		if (!"missing".equals(mode)) {
 			java.util.Map<String, String> files = new java.util.LinkedHashMap<String, String>();
 			files.put("ScreepT_new.jar", "new");
 			files.put("resourcesFilePathsMappings.properties", PropertiesDTO.DEF_PROXY_CONFIG_KEY + "=\nOTHER=new\n");
 			files.put("lib/dep.jar", "dep");
 			files.put("ROOT_DIR_APP_FILES/license.txt", "license");
+			if (!"noini".equals(mode)) {
+				files.put("ROOT_DIR_APP_FILES/Libraries_licenses/Kept_License.html", "new");
+				files.put("ROOT_DIR_APP_FILES/Libraries_licenses/detailedReport/added.html", "new");
+			}
 			new File("UPDATES").mkdirs();
 			try (java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(Files.newOutputStream(new File("UPDATES/updates.zip").toPath()))) {
 				for (java.util.Map.Entry<String, String> e : files.entrySet()) {

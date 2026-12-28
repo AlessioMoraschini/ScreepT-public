@@ -68,6 +68,8 @@ final class ComponentTranslator {
 	private static final String LAST_PLACEHOLDER = "i18n.placeholder.last";
 	private static final String SOURCE_TABS = "i18n.tabs";
 	private static final String HOOKED = "i18n.hooked";
+	/** Set to TRUE on a component that shows content of the user (names, keys of a file): "name" must not become "nome" */
+	private static final String CONTENT = "i18n.content";
 	private static final String ORIGINAL_FONT = "i18n.font";
 	private static final String PLACEHOLDER = "JTextField.placeholderText";
 	private static final String[] CJK_FONTS = {"Microsoft YaHei UI", "Microsoft YaHei", "SimSun", "Noto Sans CJK SC", "PingFang SC", "WenQuanYi Micro Hei"};
@@ -148,6 +150,10 @@ final class ComponentTranslator {
 			}
 			if (component instanceof JComponent) {
 				JComponent c = (JComponent) component;
+				if (Boolean.TRUE.equals(c.getClientProperty(CONTENT))) {
+					fixFont(c, getText(c));
+					return;
+				}
 				translateText(c);
 				translateProperty(c, SOURCE_TIP, LAST_TIP, c.getToolTipText(), c::setToolTipText);
 				Object placeholder = c.getClientProperty(PLACEHOLDER);

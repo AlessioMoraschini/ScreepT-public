@@ -76,7 +76,12 @@ public class ScreepTDarkLaf extends FlatDarkLaf {
 	 * Sets this LAF as current one. Caller is in charge of refreshing already opened windows.
 	 */
 	public static void apply() throws UnsupportedLookAndFeelException {
+		prepareDark();
+		UIManager.setLookAndFeel(new ScreepTDarkLaf());
+	}
 
+	/** Dark title bars, and readable colors where the application sets its own */
+	static void prepareDark() {
 		prepareFlatLaf();
 
 		try {
@@ -85,8 +90,6 @@ public class ScreepTDarkLaf extends FlatDarkLaf {
 			logger.warn("Dark title bar not available", e);
 		}
 		DarkColorAdapter.install();
-
-		UIManager.setLookAndFeel(new ScreepTDarkLaf());
 	}
 
 	/** What both ScreepT themes need before they are set */

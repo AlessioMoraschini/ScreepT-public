@@ -87,4 +87,20 @@ public class InstanceSignalTest {
 		InstanceSignal.sendFiles(signal, "FILE_", b);
 		assertEquals(Collections.singletonList(b.getCanonicalFile()), InstanceSignal.takeFiles(signal, "FILE_"));
 	}
+
+	@Test
+	public void filesLeftForTheStartAreTakenOnce() throws Exception {
+		File dir = java.nio.file.Files.createTempDirectory("signal").toFile();
+		File signal = new File(dir, "not/yet/there.ScreepT");
+		File odd = new File(dir, "a & \u00e8 100% \u4e2d.txt");
+		assertFalse("the first one starts the application", InstanceSignal.leaveForStart(signal, "F_", odd));
+		assertTrue("the second one leaves its file to it", InstanceSignal.leaveForStart(signal, "F_", new File(dir, "b.txt")));
+		assertEquals(java.util.Arrays.asList(odd.getCanonicalFile(), new File(dir, "b.txt").getCanonicalFile()), InstanceSignal.takeForStart(signal, "F_"));
+		assertTrue("only once", InstanceSignal.takeForStart(signal, "F_").isEmpty());
+		assertTrue("the application is not running yet", !signal.exists());
+
+		assertFalse("the files were taken: another application is needed", InstanceSignal.leaveForStart(signal, "F_", odd));
+		assertTrue(new File(signal.getPath() + ".open").setLastModified(System.currentTimeMillis() - 10 * 60 * 1000L));
+		assertTrue("left by a start that failed", InstanceSignal.takeForStart(signal, "F_").isEmpty());
+	}
 }

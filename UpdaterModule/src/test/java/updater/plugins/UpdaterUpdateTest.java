@@ -131,6 +131,27 @@ public class UpdaterUpdateTest {
 	}
 
 	@Test
+	public void licensesAreThoseOfTheInstalledVersion() throws Exception {
+		ended("ok", 0);
+		File root = runs.get("ok").root;
+		File licenses = new File(root, "Libraries_licenses");
+		assertFalse(new File(licenses, "Removed_License.html").exists());
+		assertFalse(new File(licenses, "detailedReport/plugins/removed.html").exists());
+		assertEquals("new", text(new File(licenses, "Kept_License.html")));
+		assertEquals("new", text(new File(licenses, "detailedReport/added.html")));
+		assertEquals("only the licenses are aligned", "personal file", text(new File(root, "my_notes.html")));
+	}
+
+	@Test
+	public void licensesStayWhenTheUpdateHasNoneOrIsRefused() throws Exception {
+		for (String name : new String[] { "noini", "badhash" }) {
+			ended(name, 0);
+			assertEquals(name, "old", text(new File(runs.get(name).root, "Libraries_licenses/Removed_License.html")));
+			assertEquals(name, "old", text(new File(runs.get(name).root, "Libraries_licenses/Kept_License.html")));
+		}
+	}
+
+	@Test
 	public void refusedWhenTheHashDoesNotMatch() throws Exception {
 		ChildJvm r = ended("badhash", 0);
 		Run run = runs.get("badhash");

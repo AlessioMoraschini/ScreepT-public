@@ -53,6 +53,11 @@ public class GenericOption {
 	private boolean exceptionAdvicesEnabled;
 	/** Plays the 4 second startup theme */
 	private boolean startupSound;
+	/** Suggestions about features close to the ones in use */
+	public boolean hintsEnabled = true;
+	/** Which features were used ("find:3,save:9") and which suggestions were already shown: they never leave this file */
+	public String featureUses = "";
+	public String hintsSeen = "";
 	private int chatAutosaveEvery = DEF_chatAutosaveEvery;
 	private Class<?> lastPanelOpened;
 	private boolean automaticUpdateOn;

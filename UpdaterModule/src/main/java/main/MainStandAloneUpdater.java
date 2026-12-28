@@ -78,6 +78,7 @@ public class MainStandAloneUpdater {
 	// Properties file keys
 	public final static String KEY_DEFAULT_LAUNCHER_INI_PATH = "DEFAULT_LAUNCHER_INI_PATH";
 	private static final String KEY_ROOT_FILES_UPDATES_DIR = "ROOT_DIR_APP_FILES";
+	private static final String LICENSES_DIR = "Libraries_licenses";
 	private static final String KEY_FOLDER_ZIP_TO_ELABORATE = "RELEASE_FOLDER-OR-ZIP_TO_ELABORATE";
 	private static final String KEY_FOLDERS_TO_SKIP = "FOLDERS_TO_SKIP";
 	private static final String KEY_FOLDERS_TO_KEEP = "FOLDERS_TO_KEEP";
@@ -259,6 +260,7 @@ public class MainStandAloneUpdater {
 					try {
 						updateProgressMonitor.update(50, "Updating licenses and launcher...", true);
 						FileWorker.copyDirectoryContents(rootDirUpdates, mainRootDirectory);
+						removeOldLicenses(new File(rootDirUpdates, LICENSES_DIR), new File(mainRootDirectory, LICENSES_DIR));
 						boolean deleted = FileWorker.deleteDirContentInclRoot(rootDirUpdates);
 						if(deleted)
 							logger.info(rootDirUpdates.getAbsolutePath() + " copied and deleted.");
@@ -326,6 +328,22 @@ public class MainStandAloneUpdater {
 			}
 			logger.info("Exiting updater. Bie bie ;)");
 			System.exit(0);
+		}
+	}
+
+	/**
+	 * The licenses shown are those of the installed version: the files the update does not have belong to libraries no
+	 * longer used. An update without licenses changes nothing.
+	 */
+	static void removeOldLicenses(File updated, File installed) {
+		if (!updated.isDirectory() || !installed.isDirectory() || FileUtils.listFiles(updated, null, true).isEmpty()) {
+			return;
+		}
+		for (File license : FileUtils.listFiles(installed, null, true)) {
+			String path = installed.toPath().relativize(license.toPath()).toString();
+			if (!new File(updated, path).isFile()) {
+				logger.info("License no longer used: " + path + ", deleted: " + FileUtils.deleteQuietly(license));
+			}
 		}
 	}
 

@@ -51,6 +51,17 @@ public class ComponentTranslatorTest {
 	}
 
 	@Test
+	public void contentOfTheUserIsLeftAsItIs() throws Exception {
+		JLabel key = new JLabel("Save");
+		key.putClientProperty("i18n.content", Boolean.TRUE);
+		onEdt(() -> {
+			I18n.setLanguage("it");
+			ComponentTranslator.translateTree(key);
+		});
+		assertEquals("Save", key.getText());
+	}
+
+	@Test
 	public void componentsAreTranslatedAndComeBackToEnglish() throws Exception {
 		JPanel panel = new JPanel();
 		JLabel label = new JLabel("Save");

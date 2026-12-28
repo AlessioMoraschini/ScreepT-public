@@ -39,6 +39,7 @@ import com.jgoodies.looks.plastic.theme.LightGray;
 
 import gui.commons.guistyle.laf.ScreepTDarkLaf;
 import gui.commons.guistyle.laf.ScreepTLightLaf;
+import gui.commons.guistyle.laf.ScreepTNeonLaf;
 import gui.commons.treeutils.TreeUtils;
 import gui.commons.utils.ImageWorkerExtended;
 import initializer.configs.impl.om.GuiOption;
@@ -70,6 +71,11 @@ public class GUIStyleSettingsExtended extends GUIStyleSettings {
     		}
     		if (ScreepTLightLaf.isScreepTLight(style)) {
     			ScreepTLightLaf.apply();
+    			updateAllWindowsLaf();
+    			return true;
+    		}
+    		if (ScreepTNeonLaf.isScreepTNeon(style)) {
+    			ScreepTNeonLaf.apply();
     			updateAllWindowsLaf();
     			return true;
     		}
@@ -196,13 +202,15 @@ public class GUIStyleSettingsExtended extends GUIStyleSettings {
 		}
 		
 		LookAndFeelInfoCustom[] outList = new LookAndFeelInfoCustom
-				[2 + lookNFeelArrayList.size() + jtatooInfo.length + jgoodiesInfo.length]; // modify equals to custom's total
+				[3 + lookNFeelArrayList.size() + jtatooInfo.length + jgoodiesInfo.length]; // modify equals to custom's total
 		
 		int i = 0;
 		
 		outList[i] = ScreepTDarkLaf.getInfo();
 		i++;
 		outList[i] = ScreepTLightLaf.getInfo();
+		i++;
+		outList[i] = ScreepTNeonLaf.getInfo();
 		i++;
 
 		for(LookAndFeelInfo current : lookNFeelArrayList) {
