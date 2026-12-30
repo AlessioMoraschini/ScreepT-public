@@ -419,6 +419,7 @@ public class INItializer extends INItializerParent {
 		fileList(TEXT_EDITOR_OPT, "lastOpenedFiles", ",", te::getLastOpenedFiles);
 		fileList(TEXT_EDITOR_OPT, "lastOpenedShellFiles", ";", te::getLastOpenedShellFrameFiles);
 		fileList(TEXT_EDITOR_OPT, "lastSelectedWorkspaces", ",", () -> te.lastSelectedWorkspaces);
+		fileList(TEXT_EDITOR_OPT, "favouriteWorkspaces", ">", () -> te.favouriteWorkspaces); // no Windows name can hold it, a comma can be there
 		stringList(TEXT_EDITOR_OPT, "lastReplaceTerms", ",", te::getLastReplaceTerms);
 		stringList(TEXT_EDITOR_OPT, "lastSearchTerms", ",", te::getLastSearchTerms);
 		stringList(TEXT_EDITOR_OPT, "lastTagsUsed", ";", () -> te.lastTagsUsed);

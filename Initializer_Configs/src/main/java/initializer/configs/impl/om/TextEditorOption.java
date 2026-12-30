@@ -162,6 +162,8 @@ public class TextEditorOption {
 	public LimitedConcurrentList<FileNamed> lastOpenedFiles;
 	public LimitedConcurrentList<FileNamed> lastOpenedShellFiles;
 	public LimitedConcurrentList<FileNamed> lastSelectedWorkspaces;
+	/** Workspaces the user wants always at hand, in the order they were added */
+	public LimitedConcurrentList<FileNamed> favouriteWorkspaces = new LimitedConcurrentList<FileNamed>(GeneralConfig.MAX_WORKSPACE_LIST_SIZE);
 	public LimitedConcurrentList<String> lastReplaceTerms;
 	public LimitedConcurrentList<String> lastSearchTerms;
 	public LimitedConcurrentList<String> lastTagsUsed;
