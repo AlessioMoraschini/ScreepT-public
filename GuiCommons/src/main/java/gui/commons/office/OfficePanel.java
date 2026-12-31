@@ -339,6 +339,7 @@ final class OfficePanel extends JPanel {
 				return cell;
 			}
 		};
+		I18n.userContent(grid);
 		// a cell is a text also when it starts with <html>: as a page it could download images
 		((JComponent) grid.getDefaultRenderer(Object.class)).putClientProperty("html.disable", Boolean.TRUE);
 		((JComponent) grid.getDefaultRenderer(Object.class)).putClientProperty(DarkColorAdapter.EXCLUDE_PROPERTY, Boolean.TRUE);
@@ -391,7 +392,7 @@ final class OfficePanel extends JPanel {
 	}
 
 	private JComponent workbook(List<OfficeReader.Sheet> sheets) {
-		JTabbedPane tabs = new JTabbedPane(JTabbedPane.BOTTOM, JTabbedPane.SCROLL_TAB_LAYOUT);
+		JTabbedPane tabs = I18n.userContent(new JTabbedPane(JTabbedPane.BOTTOM, JTabbedPane.SCROLL_TAB_LAYOUT));
 		boolean truncated = false;
 		for (OfficeReader.Sheet sheet : sheets) {
 			truncated |= sheet.truncated;

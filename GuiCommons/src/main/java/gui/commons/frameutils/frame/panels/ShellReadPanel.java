@@ -14,6 +14,7 @@ import gui.commons.frameutils.utils.GuiUtilsExtended;
 import gui.commons.textarea.om.TextAreaOutputStream;
 import net.miginfocom.swing.MigLayout;
 import various.common.light.gui.ScreepTGuiFactory;
+import various.common.light.gui.Fonts;
 
 /**
  * This class implements a console that prints out every output from System.out/System.err streams
@@ -53,7 +54,7 @@ public class ShellReadPanel extends ParentPanel implements IParentPanel {
 		textArea = new JTextArea();
 		textArea.setSelectionColor(Color.GRAY);
 		textArea.setSelectedTextColor(Color.WHITE);
-		textArea.setFont(new Font("Segoe UI", Font.PLAIN, 18));
+		textArea.setFont(Fonts.of("Segoe UI", Font.PLAIN, 18));
 		currentScrollPane.setViewportView(textArea);
 		currentScrollPane.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
 		currentScrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);

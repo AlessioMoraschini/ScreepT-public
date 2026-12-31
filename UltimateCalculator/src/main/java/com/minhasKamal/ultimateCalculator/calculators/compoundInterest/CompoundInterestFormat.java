@@ -13,6 +13,7 @@
  */
 package com.minhasKamal.ultimateCalculator.calculators.compoundInterest;
 
+import static com.minhasKamal.ultimateCalculator.utils.CalculatorText.tr;
 import java.text.NumberFormat;
 
 /** Number formats of the compound interest view, following the locale of the system. */
@@ -54,10 +55,10 @@ final class CompoundInterestFormat {
 
 	static String years(double value) {
 		if (Double.isNaN(value) || Double.isInfinite(value)) {
-			return "never";
+			return tr("never");
 		}
 		NumberFormat format = NumberFormat.getNumberInstance();
 		format.setMaximumFractionDigits(1);
-		return format.format(value) + " years";
+		return String.format(tr("%s years"), format.format(value));
 	}
 }

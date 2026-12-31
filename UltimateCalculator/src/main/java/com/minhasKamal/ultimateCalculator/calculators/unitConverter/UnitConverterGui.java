@@ -19,6 +19,9 @@
 
 package com.minhasKamal.ultimateCalculator.calculators.unitConverter;
 
+import static com.minhasKamal.ultimateCalculator.utils.CalculatorText.tr;
+import static com.minhasKamal.ultimateCalculator.utils.CalculatorText.trAll;
+import com.minhasKamal.ultimateCalculator.utils.CalculatorTheme;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -86,25 +89,25 @@ public class UnitConverterGui extends JLabel {
 		//**
 		//Main combo box
 		jCBoxTypeSelection.setBounds(10, 10, 325, 35);
-		jCBoxTypeSelection.setBackground(new Color(154, 152, 151));
+		if(!CalculatorTheme.isDarkLaf()) jCBoxTypeSelection.setBackground(new Color(154, 152, 151));
 		jCBoxTypeSelection.setFont(new Font("Cambria", 0, 17));
-		jCBoxTypeSelection.setModel(new DefaultComboBoxModel(new String[]{"  Length", "  Weight", "  Temperature", 
-				"  Area", "  Volume", "  Time", "  Energy", "  Power"}));
+		jCBoxTypeSelection.setModel(new DefaultComboBoxModel(trAll("Length", "Weight", "Temperature", 
+				"Area", "Volume", "Time", "Energy", "Power")));
 
 		//loop for twins
 		for(int i=0; i<2; i++){
 			//Identification label
 			jlabelIdentifier[i]=new JLabel();
-			jlabelIdentifier[i].setBounds(12, 134+i*120, 52, 24);
+			jlabelIdentifier[i].setBounds(12, 134+i*120, 320, 24);
 			jlabelIdentifier[i].setFont(new Font("Vrinda", 1, 17));
 			
 			//combo boxes
 			jComboBoxType[i]=new JComboBox();
 			jComboBoxType[i].setBounds(10, 160+i*120, 140, 30);
-			jComboBoxType[i].setBackground(new Color(134, 132, 131));
-			jComboBoxType[i].setModel(new DefaultComboBoxModel(new String[] {"Angstrom", "Nanometer", "Micron", 
+			if(!CalculatorTheme.isDarkLaf()) jComboBoxType[i].setBackground(new Color(134, 132, 131));
+			jComboBoxType[i].setModel(new DefaultComboBoxModel(trAll("Angstrom", "Nanometer", "Micron", 
 					"Millimeter", "Centimeter", "Meter", "KiloMeter", "Inch", "Feet", "Yard", "Nautical Mile", "Mile",
-					"Rod"}));
+					"Rod")));
 			
 			//text fields
 			jTFieldIO[i]=new JTextField();
@@ -113,8 +116,8 @@ public class UnitConverterGui extends JLabel {
 			jTFieldIO[i].setBorder(new SoftBevelBorder(BevelBorder.LOWERED));
 //			jTFieldIO[i].setBackground(new Color(174, 172, 171));
 		}
-		jlabelIdentifier[0].setText("From");
-		jlabelIdentifier[1].setText("To");
+		jlabelIdentifier[0].setText(tr("Convert from"));
+		jlabelIdentifier[1].setText(tr("Convert to"));
 		jTFieldIO[1].setEditable(false);	//output is not editable
 		
 		//button

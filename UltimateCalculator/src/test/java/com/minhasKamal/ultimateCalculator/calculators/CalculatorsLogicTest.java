@@ -124,15 +124,43 @@ public class CalculatorsLogicTest {
 		assertEquals(14.0, Double.parseDouble(e.infixEvaluation("2 + 3 x 4 ")), 1e-9);
 	}
 
+	/** 8 - 3 - 2 gave 7 and 8 / 4 / 2 gave 4: equal operations were done starting from the last one */
+	@Test
+	public void equalOperationsGoFromLeftToRight() {
+		AdvancedCalculatorOperationsExecutor e = new AdvancedCalculatorOperationsExecutor();
+		String[][] cases = { { "8 - 3 - 2 ", "3" }, { "8 / 4 / 2 ", "1" }, { "10 - 4 + 3 - 2 ", "7" }, { "12 / 2 x 3 ", "18" }, { "2 x 9 mod 4 ", "2" },
+				{ "2 ^ 3 ^ 2 ", "512" }, { "- 5 + 3 ", "-2" }, { "2 x ( - 3 + 1 ) ", "-4" }, { "- 2 ^ 2 ", "-4" }, { "sin sqrt 900 ", "0.5" }, { "0.1 + 0.2 ", "0.3" },
+				{ "20 - 2 x 3 - 4 ", "10" }, { "30 sin ", "0.5" }, { "sin 180 ", "0" }, { "30 C 2 ", "435" }, { "25 P 2 ", "600" }, { "52 C 5 ", "2598960" } };
+		for (String[] c : cases) {
+			assertEquals(c[0], c[1], e.infixEvaluation(c[0]));
+		}
+		assertEquals(1.5511210043330986E25, Double.parseDouble(e.infixEvaluation("fact 25 ")), 1e12);
+		assertEquals("not an angle", Math.sinh(1), Double.parseDouble(e.infixEvaluation("sinh 1 ")), 1e-12);
+		java.util.Random random = new java.util.Random(5);
+		for (int i = 0; i < 2000; i++) { // against the same expression done with exact numbers
+			StringBuilder text = new StringBuilder();
+			java.math.BigDecimal sum = java.math.BigDecimal.ZERO;
+			for (int j = 0; j < 6; j++) {
+				int a = 1 + random.nextInt(99), b = 1 + random.nextInt(9);
+				boolean minus = j > 0 && random.nextBoolean(), product = random.nextBoolean();
+				text.append(j == 0 ? "" : minus ? "- " : "+ ").append(a).append(' ').append(product ? "x " + b + " " : "");
+				java.math.BigDecimal part = java.math.BigDecimal.valueOf(product ? a * b : a);
+				sum = minus ? sum.subtract(part) : sum.add(part);
+			}
+			assertEquals(text.toString(), sum.toPlainString(), e.infixEvaluation(text.toString()));
+		}
+	}
+
 	@Test
 	public void equationSolvers() {
 		EquationSovlerOperation e = new EquationSovlerOperation();
 		// x + y = 3, x - y = 1
-		assertArrayEquals(new String[] { "2.0", "1.0" }, e.AXBYC("1", "1", "3", "1", "-1", "1"));
-		// x^2 - 3x + 2 = 0
-		assertArrayEquals(new String[] { "2.0", "1.0" }, e.AX2BXC("1", "-3", "2"));
-		// x^2 + 1 = 0: complex roots
-		String[] complex = e.AX2BXC("1", "0", "1");
+		assertArrayEquals(new String[] { "2", "1" }, e.AXBYC("1", "1", "3", "1", "-1", "1"));
+		// the window shows ax2 + bx = c: x^2 - 3x = -2
+		assertArrayEquals(new String[] { "2", "1" }, e.AX2BXC("1", "-3", "-2"));
+		assertArrayEquals(new String[] { "1", "-3" }, e.AX2BXC("1", "2", "3"));
+		// x^2 = -1: complex roots
+		String[] complex = e.AX2BXC("1", "0", "-1");
 		assertEquals(2, complex.length);
 		assertTrue(complex[0].contains("i") && complex[1].contains("i"));
 		// the cubic form is ax^3 + bx^2 + cx = d: x^3 - 6x^2 + 11x = 6 has the roots 1, 2, 3
@@ -144,6 +172,41 @@ public class CalculatorsLogicTest {
 		assertEquals(java.util.Arrays.asList(1.0, 2.0, 3.0), found);
 		// without real solutions the answer says so
 		assertTrue(e.AX3BX2CXD("1", "0", "1", "-5")[0] != null);
+	}
+
+	/** Third degree: the solution was looked for in steps of 0.001, x^3 = 2 had "no real solution" */
+	@Test
+	public void everyThirdDegreeEquationHasItsSolutions() {
+		EquationSovlerOperation e = new EquationSovlerOperation();
+		String[] cube = e.AX3BX2CXD("1", "0", "0", "2");
+		assertEquals(Math.cbrt(2), com.minhasKamal.ultimateCalculator.utils.NumberText.parse(cube[0], '#'), 1e-9);
+		assertTrue(cube[1], cube[1].endsWith(" i"));
+		assertArrayEquals("one simple and two equal", new String[] { "-1", "2", "2" }, e.AX3BX2CXD("1", "-3", "0", "-4"));
+		assertArrayEquals(new String[] { "0", "0", "0" }, e.AX3BX2CXD("5", "0", "0", "0"));
+		assertArrayEquals("not of third degree", new String[] { "1", "-3", "" }, e.AX3BX2CXD("0", "1", "2", "3"));
+		java.util.Random random = new java.util.Random(3);
+		for (int i = 0; i < 2000; i++) {
+			int[] roots = { random.nextInt(41) - 20, random.nextInt(41) - 20, random.nextInt(41) - 20 };
+			int a = 1 + random.nextInt(5);
+			long b = -a * (roots[0] + roots[1] + roots[2]), c = a * (roots[0] * roots[1] + roots[1] * roots[2] + roots[0] * roots[2]);
+			long d = a * roots[0] * roots[1] * roots[2];
+			java.util.List<String> want = new java.util.ArrayList<String>(), got = new java.util.ArrayList<String>(java.util.Arrays.asList(e.AX3BX2CXD("" + a, "" + b, "" + c, "" + d)));
+			for (int root : roots) {
+				want.add("" + root);
+			}
+			java.util.Collections.sort(want);
+			java.util.Collections.sort(got);
+			assertEquals(a + "x3 + " + b + "x2 + " + c + "x = " + d, want, got);
+		}
+	}
+
+	/** A comma in the numbers and the exact fraction of a long result */
+	@Test
+	public void systemsShowNumbersAsTheyAreWritten() {
+		EquationSovlerOperation e = new EquationSovlerOperation();
+		assertArrayEquals(new String[] { "2", "1" }, e.AXBYC("0,5", "1", "2", "1", "-1", "1"));
+		String x = e.AXBYC("3", "0", "1", "0", "1", "2")[0];
+		assertTrue(x, x.endsWith("(1/3)"));
 	}
 
 	@Test
@@ -163,5 +226,23 @@ public class CalculatorsLogicTest {
 		assertTrue(same, same.contains("0Y"));
 		String r = d.Date(15, 6, 1990, 20, 7, 2020);
 		assertTrue(r, r.contains("30Y") && r.contains("1M"));
+	}
+
+	/** Months were taken as 30 days and a day was added: 7 answers out of 10 were wrong, the same date gave 1 month and 29 days */
+	@Test
+	public void dateDifferenceFollowsTheCalendar() {
+		DateCalculatorOperation d = new DateCalculatorOperation();
+		assertEquals("0Y, 0M, 0D.", d.Date(31, 12, 2026, 31, 12, 2026).trim());
+		assertEquals("0Y, 11M, 30D.", d.Date(1, 1, 2026, 31, 12, 2026).trim());
+		assertEquals("0Y, 0M, 2D.", d.Date(28, 2, 2024, 1, 3, 2024).trim());
+		assertEquals("in any order", "0Y, 0M, 1D.", d.Date(1, 1, 2027, 31, 12, 2026).trim());
+		java.util.Random random = new java.util.Random(7);
+		for (int i = 0; i < 2000; i++) {
+			java.time.LocalDate a = java.time.LocalDate.ofEpochDay(random.nextInt(40000));
+			java.time.LocalDate b = a.plusDays(random.nextInt(9000));
+			java.time.Period p = java.time.Period.between(a, b);
+			assertEquals(a + " " + b, p.getYears() + "Y, " + p.getMonths() + "M, " + p.getDays() + "D.",
+					d.Date(a.getDayOfMonth(), a.getMonthValue(), a.getYear(), b.getDayOfMonth(), b.getMonthValue(), b.getYear()).trim());
+		}
 	}
 }

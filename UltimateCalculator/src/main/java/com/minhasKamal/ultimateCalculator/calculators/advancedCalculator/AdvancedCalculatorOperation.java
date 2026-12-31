@@ -24,6 +24,7 @@ import com.minhasKamal.ultimateCalculator.notifications.message.Message;
 
 
 public class AdvancedCalculatorOperation {
+	private static final String BAD_NUMBERS="The input is not valid.\nThe numbers must be whole, positive or zero,\nand the first cannot be smaller than the second.";
 	
 	//constructor
 	public AdvancedCalculatorOperation() {
@@ -46,6 +47,8 @@ public class AdvancedCalculatorOperation {
 			else if(operator.equals("mod")) return modulus(operand1, operand2);
 			
 			else return "";
+		}catch(ArithmeticException e){	//already told
+			throw e;
 		}catch(Exception e){
 			new Message("This expression cannot be calculated.\nCheck what you typed.", 420);
 			
@@ -73,6 +76,8 @@ public class AdvancedCalculatorOperation {
 			else if(operator.equals("ln")) return logarithmE(operand);
 			
 			else return "";
+		}catch(ArithmeticException e){	//already told
+			throw e;
 		}catch(Exception e){
 			new Message("This expression cannot be calculated.\nCheck what you typed.", 420);
 			
@@ -111,7 +116,7 @@ public class AdvancedCalculatorOperation {
 		if(b!=0){
 			r= ""+(a/b);
 		}else{
-			new Message("Cannot divide by zero.", 420);
+			throw refused("Cannot divide by zero.");
 		}
 		
 		return r;
@@ -120,7 +125,7 @@ public class AdvancedCalculatorOperation {
 		double a=Double.parseDouble(operand1);
 		double b=Double.parseDouble(operand2);
 		
-		return ""+Math.pow(a, b);
+		return ""+finite(Math.pow(a, b));
 	}
 		
 	
@@ -131,7 +136,7 @@ public class AdvancedCalculatorOperation {
 		if(a>=0){
 			r = ""+Math.sqrt(a);
 		}else{
-			new Message("A negative number has no real square root.", 420);
+			throw refused("A negative number has no real square root.");
 		}
 		
 		return r;
@@ -143,31 +148,51 @@ public class AdvancedCalculatorOperation {
 	**/
 	
 	private String nPr(String operand1, String operand2){
-		String r="";
-		double a=Double.parseDouble(operand1);
-		double b=Double.parseDouble(operand2);
-			
-		if(a<0 || b<0 || a<b){
-			new Message("The input is not valid.\nBoth numbers must be positive or zero,\nand the first cannot be smaller than the second.", 420);
-		}else{
-			r = divide( factorial(operand1), factorial( substract(operand1, operand2) ) );
-		}
+		double a=whole(operand1);
+		double b=whole(operand2);
+		if(a<b) throw refused(BAD_NUMBERS);
 		
-		return r;
+		double r=1;
+		for(double i=0; i<b && r!=0 && !Double.isInfinite(r); i++){
+			r*=a-i;
+		}
+		return ""+finite(r);
 	}
 	
 	private String nCr(String operand1, String operand2){
-		String r="";
-		double a=Double.parseDouble(operand1);
-		double b=Double.parseDouble(operand2);
-			
-		if(a<0 || b<0 || a<b){
-			new Message("The input is not valid.\nBoth numbers must be positive or zero,\nand the first cannot be smaller than the second.", 420);
-		}else{
-			r = divide(factorial(operand1), multiply( (factorial( substract(operand1, operand2) )), factorial(operand2) ));
-		}
+		double a=whole(operand1);
+		double b=whole(operand2);
+		if(a<b) throw refused(BAD_NUMBERS);
 		
+		b=Math.min(b, a-b);
+		double r=1;
+		for(double i=1; i<=b && !Double.isInfinite(r); i++){
+			r=Math.rint(r*(a-b+i)/i);	//every step is a whole number
+		}
+		return ""+finite(r);
+	}
+	
+	/** A whole number, zero or more */
+	private static double whole(String operand){
+		double a=Double.parseDouble(operand);
+		if(a<0 || a!=Math.rint(a)) throw refused(BAD_NUMBERS);
+		return a;
+	}
+	
+	/** The sine of 180 degrees is zero, not 1.2E-16 */
+	private static double clean(double r){
+		return Math.abs(r)<1e-14 ? 0 : r;
+	}
+	
+	private static double finite(double r){
+		if(Double.isNaN(r) || Double.isInfinite(r)) throw refused("This expression cannot be calculated.");
 		return r;
+	}
+	
+	/** Tells it: who receives the exception has nothing to add */
+	private static ArithmeticException refused(String message){
+		new Message(message, 420);
+		return new ArithmeticException(message);
 	}
 	
 	private String modulus(String operand1, String operand2){
@@ -196,44 +221,51 @@ public class AdvancedCalculatorOperation {
 	}
 	
 	private String factorial(String operand){
-		long i=1;
-		double a=Double.parseDouble(operand);
+		double a=whole(operand);
 		
-		for(long j=1; j<=a; j++){
-			i *= j;
+		if(a>20){	//more than a long can hold
+			double r=1;
+			for(double j=2; j<=a && !Double.isInfinite(r); j++){
+				r*=j;
+			}
+			return ""+finite(r);
 		}
-		
+		long i=1;
+		for(long j=2; j<=a; j++){
+			i*=j;
+		}
 		return ""+i;
 	}
 	
 	//																		*************
 	private String sine(String operand){
 		double a=Double.parseDouble(operand);
-		String r="" + Math.sin((a * Math.PI)/180);
+		String r="" + clean(Math.sin((a * Math.PI)/180));
 		
 		return r;
 	}
 	private String asine(String operand){
 		double a=Double.parseDouble(operand);
-		String r="" + (Math.asin(a)*180)/Math.PI;
+		String r="" + (finite(Math.asin(a))*180)/Math.PI;
 		
 		return r;
 	}
 	private String cosine(String operand){
 		double a=Double.parseDouble(operand);
-		String r="" + Math.cos((a * Math.PI)/180);
+		String r="" + clean(Math.cos((a * Math.PI)/180));
 		
 		return r;
 	}
 	private String acosine(String operand){
 		double a=Double.parseDouble(operand);
-		String r="" + (Math.acos(a)*180)/Math.PI;
+		String r="" + (finite(Math.acos(a))*180)/Math.PI;
 		
 		return r;
 	}
 	private String tangent(String operand){
 		double a=Double.parseDouble(operand);
-		String r="" + Math.tan((a * Math.PI)/180);
+		if(clean(Math.cos((a * Math.PI)/180))==0) throw refused("This expression cannot be calculated.");	//90 degrees
+		String r="" + clean(Math.tan((a * Math.PI)/180));
 		
 		return r;
 	}
@@ -246,19 +278,19 @@ public class AdvancedCalculatorOperation {
 	
 	private String sineH(String operand){
 		double a=Double.parseDouble(operand);
-		String r="" + Math.sinh((a * Math.PI)/180);
+		String r="" + Math.sinh(a);
 		
 		return r;
 	}
 	private String cosineH(String operand){
 		double a=Double.parseDouble(operand);
-		String r="" + Math.cosh((a * Math.PI)/180);
+		String r="" + Math.cosh(a);
 		
 		return r;
 	}
 	private String tangentH(String operand){
 		double a=Double.parseDouble(operand);
-		String r="" + Math.tanh((a * Math.PI)/180);
+		String r="" + Math.tanh(a);
 		
 		return r;
 	}
@@ -266,14 +298,14 @@ public class AdvancedCalculatorOperation {
 	//																			***
 	private String logarithm10(String operand){
 		double a=Double.parseDouble(operand);
-		String r="" + Math.log10(a);
+		String r="" + finite(Math.log10(a));
 		
 		return r;
 	}
 	
 	private String logarithmE(String operand){
 		double a=Double.parseDouble(operand);
-		String r="" + Math.log(a);
+		String r="" + finite(Math.log(a));
 		
 		return r;
 	}

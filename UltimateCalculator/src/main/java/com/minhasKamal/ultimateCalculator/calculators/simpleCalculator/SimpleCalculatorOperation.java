@@ -20,6 +20,9 @@
 package com.minhasKamal.ultimateCalculator.calculators.simpleCalculator;
 
 
+import java.math.BigDecimal;
+import java.math.MathContext;
+
 import com.minhasKamal.ultimateCalculator.notifications.message.Message;
 
 /**
@@ -43,9 +46,9 @@ public class SimpleCalculatorOperation {
 				else if(operator.equals("x") || operator.equals("*")) return multiply(operand1, operand2);
 				else if(operator.equals("/")) return divide(operand1, operand2);
 				else if(operator.equals("^")) return power(operand1, operand2);
-				else return ""+Double.parseDouble(operand2);
+				else return format(Double.parseDouble(operand2));
 			}
-			else if(!operand2.equals("")) return ""+Double.parseDouble(operand2);	//when 0.999999999=1
+			else if(!operand2.equals("")) return format(Double.parseDouble(operand2));	//when 0.999999999=1
 			else return operand2;
 		}catch(Exception e){
 			new Message("The input is not valid.", 420);
@@ -59,19 +62,19 @@ public class SimpleCalculatorOperation {
 		double a=Double.parseDouble(operand1);
 		double b=Double.parseDouble(operand2);
 
-		return ""+(a+b);
+		return format(a+b);
 	}
 	private String substract(String operand1, String operand2) throws Exception{
 		double a=Double.parseDouble(operand1);
 		double b=Double.parseDouble(operand2);
 		
-		return ""+(a-b);
+		return format(a-b);
 	}
 	private String multiply(String operand1, String operand2) throws Exception{
 		double a=Double.parseDouble(operand1);
 		double b=Double.parseDouble(operand2);
 
-		return ""+(a*b);
+		return format(a*b);
 	}
 	private String divide(String operand1, String operand2) throws Exception{
 		String r="0";
@@ -79,7 +82,7 @@ public class SimpleCalculatorOperation {
 		double b=Double.parseDouble(operand2);
 		
 		if(b!=0){
-			r= ""+(a/b);
+			r= format(a/b);
 		}else{
 			new Message("Cannot divide by zero.", 420);
 		}
@@ -90,16 +93,28 @@ public class SimpleCalculatorOperation {
 		double a=Double.parseDouble(operand1);
 		double b=Double.parseDouble(operand2);
 		
-		return ""+Math.pow(a, b);
+		return format(Math.pow(a, b));
 	}
 		
 	
+	/** 56 and not 56.0, 0.3 and not 0.30000000000000004: 15 digits are the ones a double really has */
+	public static String format(double value){
+		double size=Math.abs(value);
+		if(Double.isNaN(value) || size>=1e15 || (size>0 && size<1e-9)){
+			return ""+value;
+		}
+		return value==0 ? "0" : new BigDecimal(value).round(new MathContext(15)).stripTrailingZeros().toPlainString();
+	}
+	
 	//sqrt method
 	public String sqrt(String operand1){
+		if(operand1.isEmpty()){
+			return "";
+		}
 		double a=Double.parseDouble(operand1);
 		
 		if(a>=0){
-			return ""+Math.pow(a, 0.5);
+			return format(Math.sqrt(a));
 		}else{
 			new Message("A negative number has no real square root.", 420);
 			return "";

@@ -84,7 +84,7 @@ public class BatchDialog extends JDialog {
 	private final ImageSettingsPanel settingsPanel;
 	private final ImageCanvas canvas = new ImageCanvas();
 	private final DefaultListModel<File> listModel = new DefaultListModel<File>();
-	private final JList<File> list = new JList<File>(listModel);
+	private final JList<File> list = I18n.userContent(new JList<File>(listModel));
 	private final JLabel lblCount = ToolStyle.mutedLabel(I18n.t("batch.0_images"));
 	private final JTextField fieldTarget = new JTextField();
 	private final JTextField fieldPattern = new JTextField("{name}_{n}");
@@ -574,11 +574,14 @@ public class BatchDialog extends JDialog {
 
 	/** Applies the settings to each image, one at a time (each step already uses every core) */
 	private class BatchWorker extends SwingWorker<int[], String> {
+		private static final int MAX_NAMES = 8;
 		private final List<File> sources;
 		private final File folder;
 		private final ImageSettings snapshot;
 		private final int collision;
 		private final Set<String> usedInRun = new HashSet<String>();
+		/** Names of the images that failed, for the final message */
+		private final List<String> failures = java.util.Collections.synchronizedList(new ArrayList<String>());
 		private volatile boolean stopped;
 
 		BatchWorker(List<File> sources, File folder, ImageSettings snapshot, int collision) {
@@ -610,6 +613,7 @@ public class BatchDialog extends JDialog {
 					}
 				} catch (Exception e) {
 					failed++;
+					failures.add(source.getName());
 					logger.error("Batch: cannot process " + source, e);
 				}
 				setProgress(0);
@@ -617,6 +621,11 @@ public class BatchDialog extends JDialog {
 				SwingUtilities.invokeLater(() -> progress.setValue(step));
 			}
 			return new int[] {done, skipped, failed};
+		}
+
+		private String failedNames() {
+			String names = "\n" + String.join("\n", failures.subList(0, Math.min(MAX_NAMES, failures.size())));
+			return failures.size() > MAX_NAMES ? names + "\n..." : names;
 		}
 
 		private File resolveTarget(File source, int index) {
@@ -655,7 +664,7 @@ public class BatchDialog extends JDialog {
 				String summary = r[0] + I18n.t("batch.written") + r[1] + I18n.t("batch.skipped") + r[2] + I18n.t("batch.failed") + (stopped ? I18n.t("batch.stopped") : "");
 				lblProgress.setText(summary + "  ->  " + folder.getAbsolutePath());
 				JOptionPane.showMessageDialog(BatchDialog.this, summary + I18n.t("batch.folder") + folder.getAbsolutePath()
-						+ (r[2] > 0 ? I18n.t("batch.some_images_failed_details_are_in") : ""), I18n.t("batch.batch_finished"),
+						+ (r[2] > 0 ? I18n.t("batch.some_images_failed_details_are_in") + failedNames() : ""), I18n.t("batch.batch_finished"),
 						r[2] > 0 ? JOptionPane.WARNING_MESSAGE : JOptionPane.INFORMATION_MESSAGE);
 			} catch (Exception e) {
 				logger.error("Batch failed", e);

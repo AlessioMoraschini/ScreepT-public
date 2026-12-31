@@ -19,6 +19,7 @@
 
 package com.minhasKamal.ultimateCalculator.calculators.simpleCalculator;
 
+import static com.minhasKamal.ultimateCalculator.utils.CalculatorText.tr;
 import java.awt.Dimension;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -262,7 +263,7 @@ public class SimpleCalculator extends UltimateCalculatorFrame{
 		
 		//**Setting Criterion of the Frame**//
 		super.gui.add(simpleCalcGui);
-		super.gui.setTitle("Simple Calculator");
+		super.gui.setTitle(tr("Simple Calculator"));
 		super.gui.setMinimumSize(new Dimension(276, 420));
 		super.gui.setLocationRelativeTo(CalculatorMainApp.parentCallerFrame);
 		com.minhasKamal.ultimateCalculator.utils.CalculatorKeyboard.install(super.gui, false);
@@ -283,8 +284,8 @@ public class SimpleCalculator extends UltimateCalculatorFrame{
 	//memory buttons
 	private void jButtonMemoryActionPerformed(ActionEvent evt){
 		if(evt.getActionCommand()=="M" || evt.getActionCommand().equals("m")){
-			if((number+memory).length()<23){
-				number=number+memory;
+			if((number+SimpleCalculatorOperation.format(memory)).length()<23){
+				number=number+SimpleCalculatorOperation.format(memory);
 			}
 			jLabelDisplay[0].setText(number);
 		}else if(evt.getActionCommand()=="MS" || evt.getActionCommand().equals("s")){
@@ -325,7 +326,7 @@ public class SimpleCalculator extends UltimateCalculatorFrame{
 			
 			operator="";
 		}else if(evt.getActionCommand()=="sqrt" || evt.getActionCommand().equals("r")){	
-			String ans = scOperation.sqrt(jLabelDisplay[1].getText());
+			String ans = scOperation.sqrt(number.isEmpty() ? jLabelDisplay[1].getText() : number);
 			jLabelDisplay[1].setText(ans);
 		}else{											//when operator is pressed
 			if(!number.isEmpty()){

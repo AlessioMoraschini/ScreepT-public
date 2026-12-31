@@ -22,7 +22,10 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 
+import java.awt.Component;
+
 import javax.swing.BorderFactory;
+import javax.swing.CellRendererPane;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JMenu;
@@ -30,6 +33,7 @@ import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JTabbedPane;
+import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
@@ -59,6 +63,47 @@ public class ComponentTranslatorTest {
 			ComponentTranslator.translateTree(key);
 		});
 		assertEquals("Save", key.getText());
+	}
+
+	@Test
+	public void theCellsOfTheUserAreLeftAsTheyAreAndTheHeaderIsTranslated() throws Exception {
+		String[][] cells = {{"Yes", "Notes"}, {"Save", "Close"}};
+		JTable content = I18n.userContent(new JTable(cells, new String[] {"Save", "Close"}));
+		JTable ofTheApp = new JTable(cells, new String[] {"Save", "Close"});
+		onEdt(() -> {
+			I18n.setLanguage("it");
+			for (JTable table : new JTable[] {content, ofTheApp}) {
+				for (int row = 0; row < 2; row++) {
+					// as when it is painted: the renderer enters the table after its text is set, and leaves it before the next one
+					Component cell = table.prepareRenderer(table.getCellRenderer(row, 0), row, 0);
+					CellRendererPane pane = new CellRendererPane();
+					table.add(pane);
+					pane.add(cell);
+					ComponentTranslator.translate(cell);
+					pane.removeAll();
+				}
+			}
+			assertEquals("Yes", ((JLabel) content.prepareRenderer(content.getCellRenderer(0, 0), 0, 0)).getText());
+			assertEquals("Close", ((JLabel) content.prepareRenderer(content.getCellRenderer(1, 1), 1, 1)).getText());
+			assertEquals("Chiudi", ((JLabel) ofTheApp.prepareRenderer(ofTheApp.getCellRenderer(1, 1), 1, 1)).getText());
+		});
+	}
+
+	@Test
+	public void theTooltipOfAContentIsTranslatedUnlessItIsTheContent() throws Exception {
+		JLabel file = I18n.userContent(new JLabel("Notes"));
+		file.setToolTipText("Close");
+		JLabel same = I18n.userContent(new JLabel("Notes"));
+		same.setToolTipText("Notes");
+		onEdt(() -> {
+			I18n.setLanguage("it");
+			ComponentTranslator.translateTree(file);
+			ComponentTranslator.translateTree(same);
+			file.setText("Save"); // another file in the same label
+		});
+		assertEquals("Save", file.getText());
+		assertEquals("Chiudi", file.getToolTipText());
+		assertEquals("Notes", same.getToolTipText());
 	}
 
 	@Test

@@ -13,6 +13,7 @@
  */
 package com.minhasKamal.ultimateCalculator.calculators.compoundInterest;
 
+import static com.minhasKamal.ultimateCalculator.utils.CalculatorText.tr;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -32,22 +33,22 @@ public final class CompoundInterestOperation {
 	/** Returns null when the plan is usable, otherwise the reason it is not */
 	public static String validate(CompoundInterestPlan plan) {
 		if (plan.getPrincipal() < 0 || plan.getContribution() < 0) {
-			return "amounts cannot be negative";
+			return tr("amounts cannot be negative");
 		}
 		if (plan.getYears() < 1 || plan.getYears() > MAX_YEARS) {
-			return "years: from 1 to " + MAX_YEARS;
+			return tr("years: from 1 to") + " " + MAX_YEARS;
 		}
 		if (plan.getAnnualRatePercent() < -50 || plan.getAnnualRatePercent() > 100) {
-			return "rate: from -50 to 100";
+			return tr("rate: from -50 to 100");
 		}
 		if (plan.getFeePercent() < 0 || plan.getFeePercent() > 20) {
-			return "fees: from 0 to 20";
+			return tr("fees: from 0 to 20");
 		}
 		if (plan.getInflationPercent() < -10 || plan.getInflationPercent() > 50) {
-			return "inflation: from -10 to 50";
+			return tr("inflation: from -10 to 50");
 		}
 		if (plan.getTaxPercent() < 0 || plan.getTaxPercent() > 100) {
-			return "tax: from 0 to 100";
+			return tr("tax: from 0 to 100");
 		}
 		return null;
 	}

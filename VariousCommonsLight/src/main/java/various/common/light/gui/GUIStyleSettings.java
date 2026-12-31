@@ -31,12 +31,16 @@ import java.util.List;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
+import javax.swing.JSpinner;
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
 import javax.swing.Painter;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.UIManager.LookAndFeelInfo;
 import javax.swing.UnsupportedLookAndFeelException;
 import javax.swing.plaf.ColorUIResource;
+import javax.swing.plaf.UIResource;
 
 import various.common.light.utility.log.SafeLogger;
 
@@ -56,11 +60,14 @@ public class GUIStyleSettings{
 	public static final String jtatooMintLNF = "com.jtattoo.plaf.noire.MintLookAndFeel";
 	public static final String jtatooLunaLNF = "com.jtattoo.plaf.luna.LunaLookAndFeel";
 	
+	private static final String SIZE_VARIANT = "JComponent.sizeVariant";
+	/** True when the font of the component came from the look and feel, not from the application, before Nimbus resized it */
+	private static final String LAF_FONT = "screept.nimbus.lafFont";
 	public static final Color nimbusProgBarColor = new Color(84,165,50);
 
 	public static int focusOpacity = 20;
 	
-	public static Font defaultButtonFont = new Font("Segoe UI", Font.PLAIN, 17);
+	public static Font defaultButtonFont = Fonts.of("Segoe UI", Font.PLAIN, 17);
 
     public static synchronized boolean setStyle(String style, int nimbusSize) {
     	try {
@@ -74,7 +81,7 @@ public class GUIStyleSettings{
     		UIManager.put("nimbusOrange", nimbusProgBarColor);
 			UIManager.put( "MenuBar.foreground", Color.black );
 			UIManager.put("ScrollBar.background", new Color(170,170,170));
-			UIManager.put("ToolTip.font", new Font("Segoe UI", Font.PLAIN, 18));
+			UIManager.put("ToolTip.font", Fonts.of("Segoe UI", Font.PLAIN, 18));
 			UIManager.put( "nimbusLightBackground", new Color( 240, 240, 240) );
 			UIManager.put( "nimbusSelectionBackground", new Color(57,105,138, 50));
 			UIManager.put( "nimbusSelectionForeground", new Color(10, 10, 10));
@@ -130,7 +137,7 @@ public class GUIStyleSettings{
 				for (Component curr : getAllComponents(currWin)) {
 					try {
 						if (curr instanceof JComponent && curr != null) {
-							((JComponent) curr).putClientProperty("JComponent.sizeVariant", level);
+							setNimbusSize((JComponent) curr, level);
 						}
 					} catch (Throwable e) {
 						logger.error("An error occurred!", e);
@@ -141,7 +148,7 @@ public class GUIStyleSettings{
 			for (Component curr : getAllComponents(targetFrame)) {
 				try {
 					if (curr instanceof JComponent && curr != null) {
-						((JComponent) curr).putClientProperty("JComponent.sizeVariant", level);
+						setNimbusSize((JComponent) curr, level);
 					}
 				} catch (Throwable e) {
 					logger.error("An error occurred!", e);
@@ -202,23 +209,62 @@ public class GUIStyleSettings{
 			for (Component curr : getAllComponents((Dialog)target)) {
 				try {
 					if (curr instanceof JComponent && curr != null) {
-						((JComponent) curr).putClientProperty("JComponent.sizeVariant", level);
+						setNimbusSize((JComponent) curr, level);
 					}
 				} catch (Throwable e) {
 					logger.error("An error occurred!", e);
 				}
 			} 
 		}else {
-			((JComponent) target).putClientProperty("JComponent.sizeVariant", level);
+			setNimbusSize((JComponent) target, level);
 		}
 		SwingUtilities.updateComponentTreeUI(target);
 	}
 	
     
+    private static void setNimbusSize(JComponent component, String level) {
+    	if (component.getClientProperty(LAF_FONT) == null) {
+    		component.putClientProperty(LAF_FONT, !(component instanceof JTextArea) // the editor has its own font and does not accept none
+    				&& (!component.isFontSet() || component.getFont() instanceof UIResource));
+    	}
+    	component.putClientProperty(SIZE_VARIANT, level);
+    }
+
+    /** What a look and feel leaves on the components as if the application had chosen it: the next one would keep it */
+    static void forgetPreviousLook(Component component) {
+    	if (component instanceof JComponent && !"Nimbus".equals(UIManager.getLookAndFeel().getName())) {
+    		JComponent c = (JComponent) component;
+    		// the sizes of Nimbus: the texts stayed tiny with every other look
+    		if (c.getClientProperty(LAF_FONT) != null) {
+    			if (Boolean.TRUE.equals(c.getClientProperty(LAF_FONT))) {
+    				c.setFont(null);
+    			}
+    			c.putClientProperty(LAF_FONT, null);
+    			c.putClientProperty(SIZE_VARIANT, null);
+    		}
+    	}
+    	if (component instanceof JSpinner && ((JSpinner) component).getEditor() instanceof JSpinner.DefaultEditor) {
+    		// FlatLaf colors the number of a spinner: light on light after a switch from the dark theme to Nimbus
+    		JTextField number = ((JSpinner.DefaultEditor) ((JSpinner) component).getEditor()).getTextField();
+    		number.setForeground(null);
+    		number.setBackground(null);
+    	}
+    	if (component instanceof Container) {
+    		for (Component child : ((Container) component).getComponents()) {
+    			forgetPreviousLook(child);
+    		}
+    	}
+    }
+
     public static synchronized void updateAllWindowsLaf() {
     	// update all windows
 		for(Window window: Window.getWindows()) {
 		    try {
+		    	try {
+		    		forgetPreviousLook(window);
+		    	} catch (RuntimeException e) {
+		    		logger.error("Something of the previous look is left", e); // the new one is applied anyway
+		    	}
 				SwingUtilities.updateComponentTreeUI(window);
 			} catch (Exception e) {
 				logger.error("", e);
@@ -397,7 +443,7 @@ public class GUIStyleSettings{
 			for (Component curr : getAllComponents(currWin)) {
 				try {
 					if (curr instanceof JComponent && curr != null) {
-						((JComponent) curr).putClientProperty("JComponent.sizeVariant", level);
+						setNimbusSize((JComponent) curr, level);
 					}
 				} catch (Exception e) {
 					logger.error("", e);
@@ -438,7 +484,7 @@ public class GUIStyleSettings{
 				break;
 			}
 		}
-		((JComponent) target).putClientProperty("JComponent.sizeVariant", level);
+		setNimbusSize((JComponent) target, level);
 		
 	}
 

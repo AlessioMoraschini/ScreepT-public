@@ -19,6 +19,7 @@
 
 package com.minhasKamal.ultimateCalculator.calculators.advancedCalculator;
 
+import static com.minhasKamal.ultimateCalculator.utils.CalculatorText.tr;
 import java.awt.Dimension;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -310,7 +311,7 @@ public class AdvancedCalculator extends UltimateCalculatorFrame{
 		//**Setting Criterion of the Frame**//
 		super.gui.add(AdvCalcGui);
 		super.gui.setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
-		super.gui.setTitle("Advanced Calculator");
+		super.gui.setTitle(tr("Advanced Calculator"));
 		super.gui.setResizable(false);
 		super.gui.setMinimumSize(new Dimension(500, 420));
 		super.gui.setLocationRelativeTo(CalculatorMainApp.parentCallerFrame);
@@ -426,8 +427,9 @@ public class AdvancedCalculator extends UltimateCalculatorFrame{
 	//memory buttons
 	private void jButtonMemoryActionPerformed(ActionEvent evt){
 		if(evt.getActionCommand()=="M" || evt.getActionCommand().equals("m")){
-			number=number+memory;
-			inputString=inputString+memory;
+			String stored=com.minhasKamal.ultimateCalculator.calculators.simpleCalculator.SimpleCalculatorOperation.format(memory);
+			number=number+stored;
+			inputString=inputString+stored;
 			jTextDisplay.setText(inputString);
 		}else if(evt.getActionCommand()=="MS" || evt.getActionCommand().equals("s")){
 			if(jLabelDisplay.getText().length()>0){

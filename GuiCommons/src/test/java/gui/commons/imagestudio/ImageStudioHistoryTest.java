@@ -43,6 +43,44 @@ public class ImageStudioHistoryTest {
 		method.invoke(panel);
 	}
 
+	/** The dark theme replaces light backgrounds: the white of a chosen color was shown as gray */
+	@Test
+	public void theChosenColorsAreShownAsTheyAreInTheDarkTheme() throws Exception {
+		javax.swing.LookAndFeel before = javax.swing.UIManager.getLookAndFeel();
+		File file = tmp.newFile("c.png");
+		ImageIO.write(new BufferedImage(60, 40, BufferedImage.TYPE_INT_RGB), "png", file);
+		java.util.List<javax.swing.JButton> swatches = new java.util.ArrayList<>();
+		try {
+			javax.swing.UIManager.setLookAndFeel(new gui.commons.guistyle.laf.ScreepTDarkLaf());
+			Method adapt = gui.commons.guistyle.laf.DarkColorAdapter.class.getDeclaredMethod("adaptTree", java.awt.Component.class);
+			adapt.setAccessible(true);
+			SwingUtilities.invokeAndWait(() -> {
+				panel = new ImageStudioPanel(file);
+				swatchesIn(panel, swatches);
+				swatches.forEach(swatch -> swatch.setBackground(java.awt.Color.WHITE)); // whatever the last used colors are
+				try {
+					adapt.invoke(null, panel);
+				} catch (ReflectiveOperationException e) {
+					throw new IllegalStateException(e);
+				}
+			});
+		} finally {
+			javax.swing.UIManager.setLookAndFeel(before);
+		}
+		assertEquals(3, swatches.size());
+		swatches.forEach(swatch -> assertEquals(java.awt.Color.WHITE.getRGB(), swatch.getBackground().getRGB()));
+	}
+
+	private static void swatchesIn(java.awt.Container parent, java.util.List<javax.swing.JButton> found) {
+		for (java.awt.Component child : parent.getComponents()) {
+			if (child instanceof javax.swing.JButton && "  ".equals(((javax.swing.JButton) child).getText())) {
+				found.add((javax.swing.JButton) child);
+			} else if (child instanceof java.awt.Container) {
+				swatchesIn((java.awt.Container) child, found);
+			}
+		}
+	}
+
 	/** While a control keeps moving (Animate) the preview must follow even on a small picture */
 	@Test
 	public void psychedeliaIsShownWhileTheControlsKeepMoving() throws Exception {

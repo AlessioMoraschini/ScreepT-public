@@ -20,6 +20,8 @@
 					<exclude>org/jmeld/ui/util/LookAndFeelManager.class</exclude>
 					<exclude>org/jmeld/ui/RevisionBar*.class</exclude>
 					<exclude>org/jmeld/ui/SavePanelDialog*.class</exclude>
+					<exclude>org/jmeld/ui/text/FileDocument.class</exclude>
+					<exclude>org/jmeld/util/CharsetDetector.class</exclude>
 					<!-- logging libraries are provided by the host application: the old copies bundled inside the JMeld 3.4 jar (slf4j 1.5.6, 2008) hid the newer ones and broke the PDF reader -->
 					<exclude>org/slf4j/**</exclude>
 					<exclude>org/apache/log4j/**</exclude>

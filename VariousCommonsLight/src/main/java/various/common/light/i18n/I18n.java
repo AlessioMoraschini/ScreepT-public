@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
 
 /**
@@ -117,17 +118,18 @@ public final class I18n {
 
 	/** Changes the language of the application, translating also the windows that are already open */
 	public static synchronized void setLanguage(String code) {
-		current = normalize(code);
+		String language = normalize(code);
 		Map<String, String> en = englishPack();
-		Map<String, String> pack = "en".equals(current) ? en : PackReader.load(current);
+		Map<String, String> pack = "en".equals(language) ? en : PackReader.load(language);
 		byId = pack;
 		for (Map.Entry<String, String> entry : pack.entrySet()) {
 			String master = en.get(entry.getKey());
-			if (master != null) {
+			if (master != null && !isOfASection(entry.getKey())) {
 				SOURCES.put(entry.getValue(), master);
 			}
 		}
-		translator = "en".equals(current) ? TextTranslator.NONE : new TextTranslator(en, pack);
+		translator = "en".equals(language) ? TextTranslator.NONE : new TextTranslator(en, pack);
+		current = language; // last: who sees the new language and redraws must find its texts
 		ComponentTranslator.translateOptionPaneTexts();
 		ComponentTranslator.install();
 		if (SwingUtilities.isEventDispatchThread()) {
@@ -146,9 +148,34 @@ public final class I18n {
 		return found != null ? found : id;
 	}
 
+	/**
+	 * The texts of the component are data of the user (names of files, cells of a table, words of a note): they are shown as they are, or
+	 * a file "Notes" would become "Note" in Italian. On a table, tree, list or combo box it is for its
+	 * cells (the header stays translated), on a tabbed pane for its titles.
+	 */
+	public static <T extends JComponent> T userContent(T component) {
+		ComponentTranslator.markContent(component);
+		return component;
+	}
+
 	/** Text translated in the current language starting from its English text (texts not migrated to ids), or the same text if it is not in the pack */
 	public static String tr(String english) {
 		return translate(english);
+	}
+
+	/** Words like "Time" or "None", right only in the calculator: found by {@link #trIn}, never starting from a text shown elsewhere */
+	static boolean isOfASection(String id) {
+		return id.startsWith("calc.");
+	}
+
+	/**
+	 * Like {@link #tr}, but the texts of the section come first: "Time" is an amount in the calculator and an hour elsewhere. The id is the
+	 * section and the English text with underscores ("Real value" of "calc" = calc.real_value)
+	 */
+	public static String trIn(String section, String english) {
+		String id = section + '.' + english.toLowerCase(java.util.Locale.ROOT).replace("(%)", "pct").replaceAll("[^a-z0-9]+", "_").replaceAll("^_|_$", "");
+		String found = t(id);
+		return found.equals(id) ? tr(english) : found;
 	}
 
 	/**

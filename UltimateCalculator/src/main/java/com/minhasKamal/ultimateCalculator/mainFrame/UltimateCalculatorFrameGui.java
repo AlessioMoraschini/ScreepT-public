@@ -125,6 +125,9 @@ public class UltimateCalculatorFrameGui extends JFrame {
 			jCBItemMode[4].setText("Unit Converter"); jCBItemMode[5].setText("Date Calculator");
 			jCBItemMode[6].setText("Prime Number");
 			jCBItemMode[7].setText("Compound Interest");
+		for(JCheckBoxMenuItem item : jCBItemMode) {
+			item.setActionCommand(item.getText()); // the text gets translated, the command says which calculator to open
+		}
 		
 		jMenuItemInstruction.setText("Instruction"); 
 		jMenuItemInstruction.setIcon(new ImageIcon(getClass().getResource("/res/imgs/InstructionIcon.png")));

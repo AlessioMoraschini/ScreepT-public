@@ -41,6 +41,7 @@ import javax.swing.JTabbedPane;
 
 import gui.commons.tabbedpaneutils.TabHeadPanel_Full.CurrentTabHeader;
 import resources.IconsPathConfigurator;
+import various.common.light.i18n.I18n;
 
 public class TabUtils {
 	
@@ -76,7 +77,7 @@ public class TabUtils {
 		pnlTab.setToolTipText(tooltip);
 
 		// tab title
-		JLabel lblTitle = new JLabel(title);
+		JLabel lblTitle = I18n.userContent(new JLabel(title)); // the name of a file, or words searched
 		
 		// image label
 		JLabel imageLbl = new JLabel();

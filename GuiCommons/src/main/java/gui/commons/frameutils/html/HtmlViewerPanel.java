@@ -151,6 +151,7 @@ public class HtmlViewerPanel extends JPanel {
 		xhtmlScroll.getVerticalScrollBar().setUnitIncrement(24);
 
 		tocList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+		I18n.userContent(tocList);
 		tocList.setCellRenderer(new DefaultListCellRenderer() {
 			private static final long serialVersionUID = 1L;
 

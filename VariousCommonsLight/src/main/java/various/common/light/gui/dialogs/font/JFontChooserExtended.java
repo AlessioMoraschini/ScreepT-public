@@ -64,6 +64,7 @@ import javax.swing.text.JTextComponent;
 import javax.swing.text.Position;
 
 import various.common.light.gui.GuiUtils;
+import various.common.light.gui.Fonts;
 
 /**
  * Based on JFontChooser (https://github.com/rover12421/JFontChooser), Copyright 2004-2005, 2007-2008 Masahiko SAWAI,
@@ -335,7 +336,7 @@ public class JFontChooserExtended extends JComponent {
 	 **/
 	public Font getSelectedFont()
 	{
-		Font font = new Font(getSelectedFontFamily(), getSelectedFontStyle(), getSelectedFontSize());
+		Font font = Fonts.of(getSelectedFontFamily(), getSelectedFontStyle(), getSelectedFontSize());
 		return font;
 	}
 
@@ -781,7 +782,7 @@ public class JFontChooserExtended extends JComponent {
 		dialogResultValue = ERROR_OPTION;
 		JDialog dialog = createDialog(parent);
 		GuiUtils.centerComponent(dialog, 1100, 450);
-		dialog.setFont(new Font("Segoe UI", Font.PLAIN, 18));
+		dialog.setFont(Fonts.of("Segoe UI", Font.PLAIN, 18));
 		dialog.addWindowListener(new WindowAdapter()
 		{
 			public void windowClosing(WindowEvent e)

@@ -46,6 +46,7 @@ import resources.GeneralConfig;
 import resources.IconsPathConfigurator;
 import various.common.light.om.EscapeType;
 import various.common.light.om.SelectionDtoFull;
+import various.common.light.gui.Fonts;
 
 public class EscapeReplacerFrame extends ParentFrame {
 	private static final long serialVersionUID = 2122717575417614868L;
@@ -105,7 +106,7 @@ public class EscapeReplacerFrame extends ParentFrame {
 		panel.add(lblEscapesHeader, "cell 1 0,alignx center");
 
 		textFieldTry = new JTextField();
-		textFieldTry.setFont(new Font("Segoe UI", Font.PLAIN, 15));
+		textFieldTry.setFont(Fonts.of("Segoe UI", Font.PLAIN, 15));
 		getContentPane().add(textFieldTry, "cell 0 1,growx");
 		textFieldTry.setColumns(10);
 
@@ -121,7 +122,7 @@ public class EscapeReplacerFrame extends ParentFrame {
 		btnTrySpecialTo = new JButton("Try special To escape");
 		btnTrySpecialTo.setMaximumSize(new Dimension(250, 30));
 		btnTrySpecialTo.setMinimumSize(new Dimension(148, 25));
-		btnTrySpecialTo.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+		btnTrySpecialTo.setFont(Fonts.of("Segoe UI", Font.PLAIN, 14));
 		btnTrySpecialTo.setToolTipText(tooltipTrySpecialToEscape);
 		btnTrySpecialTo.setCursor(GuiUtilsExtended.CURSOR_HAND);
 		getContentPane().add(btnTrySpecialTo, "cell 0 2,growx,aligny center");
@@ -130,7 +131,7 @@ public class EscapeReplacerFrame extends ParentFrame {
 		btnConvertSpecialToEsc.setMinimumSize(new Dimension(178, 30));
 		btnConvertSpecialToEsc.setCursor(GuiUtilsExtended.CURSOR_HAND);
 		btnConvertSpecialToEsc.setToolTipText(tooltipReplaceSpecToEscapes);
-		btnConvertSpecialToEsc.setFont(new Font("Segoe UI", Font.BOLD, 13));
+		btnConvertSpecialToEsc.setFont(Fonts.of("Segoe UI", Font.BOLD, 13));
 		getContentPane().add(btnConvertSpecialToEsc, "cell 1 2,growx");
 
 		btnTryEscapeTo = new JButton("Try escape To special");
@@ -138,12 +139,12 @@ public class EscapeReplacerFrame extends ParentFrame {
 		btnTryEscapeTo.setMinimumSize(new Dimension(148, 25));
 		btnTryEscapeTo.setCursor(GuiUtilsExtended.CURSOR_HAND);
 		btnTryEscapeTo.setToolTipText(tooltipTryEscapeToSpec);
-		btnTryEscapeTo.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+		btnTryEscapeTo.setFont(Fonts.of("Segoe UI", Font.PLAIN, 14));
 		getContentPane().add(btnTryEscapeTo, "cell 0 3,growx,aligny top");
 
 		btnConvertEscapesTo = new JButton("Convert escapes to Special");
 		btnConvertEscapesTo.setMinimumSize(new Dimension(178, 30));
-		btnConvertEscapesTo.setFont(new Font("Segoe UI", Font.BOLD, 13));
+		btnConvertEscapesTo.setFont(Fonts.of("Segoe UI", Font.BOLD, 13));
 		btnConvertEscapesTo.setToolTipText(tooltipReplaceEscapesToSpec);
 		btnConvertEscapesTo.setCursor(GuiUtilsExtended.CURSOR_HAND);
 		getContentPane().add(btnConvertEscapesTo, "cell 1 3,growx,aligny top");

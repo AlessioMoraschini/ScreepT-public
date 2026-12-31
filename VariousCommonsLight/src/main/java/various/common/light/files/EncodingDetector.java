@@ -25,6 +25,9 @@ public final class EncodingDetector {
 	/** Bytes looked at: the beginning of a big file tells enough */
 	private static final int SAMPLE = 512 * 1024;
 
+	/** What Java puts in place of the bytes that are not valid */
+	private static final char NOT_DECODED = 0xFFFD;
+
 	private EncodingDetector() {
 	}
 
@@ -91,6 +94,26 @@ public final class EncodingDetector {
 		byte[] bytes = text.getBytes(Charset.forName(encoding));
 		String next = autoDetect ? detect(bytes, Math.min(bytes.length, SAMPLE), fixed, bytes.length <= SAMPLE) : fixed;
 		return new String(bytes, Charset.forName(next)).equals(new String(bytes, Charset.forName(encoding))) ? null : next;
+	}
+
+	/** Text of some lines of a file whose encoding is not known: as UTF-8, or as ANSI when no accent of theirs is valid UTF-8 */
+	public static String decode(byte[] bytes, int from, int length) {
+		String text = new String(bytes, from, length, StandardCharsets.UTF_8);
+		if (text.indexOf(NOT_DECODED) < 0) {
+			return text;
+		}
+		for (int i = 0; i < text.length(); i++) {
+			if (text.charAt(i) > 127 && text.charAt(i) != NOT_DECODED) {
+				return text;
+			}
+		}
+		return new String(bytes, from, length, Charset.forName(LEGACY));
+	}
+
+	/** True when the first bytes (4 are enough) are the mark of a UTF-16 file: Windows registry, SQL Server scripts, output of PowerShell */
+	public static boolean isUtf16(byte[] head, int length) {
+		int mark = length < 4 ? 0 : (head[0] & 0xFF) << 8 | head[1] & 0xFF;
+		return mark == 0xFEFF || mark == 0xFFFE && (head[2] != 0 || head[3] != 0); // the last one is UTF-32
 	}
 
 	static boolean isValidUtf8(byte[] bytes, int length, boolean complete) {

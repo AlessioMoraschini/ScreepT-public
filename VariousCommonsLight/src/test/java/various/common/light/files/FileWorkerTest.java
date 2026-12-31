@@ -534,6 +534,16 @@ public class FileWorkerTest {
 		assertEquals(Arrays.asList("a.txt", "b.log", "sub"), sortedNames(root));
 	}
 
+	/** Found in a folder and not in another one: it was found */
+	@Test
+	public void anExtensionFoundInOneFolderOnlyIsNotReportedAsMissing() throws IOException {
+		File root = treeWithFilesAndFolders("del6b");
+		assertTrue(new File(root, "empty/deeper").mkdirs());
+		DeleteFilesByExtensionDTO result = FileWorker.emptyDirContentByExt(root, "txt, zzz");
+		assertFalse(result.isNothingFound());
+		assertEquals(Arrays.asList("zzz"), new java.util.ArrayList<String>(result.getNotFoundExtensionResult()));
+	}
+
 	@Test
 	public void emptyDirContentByExtensionSupportsListsWithSpaces() throws IOException {
 		File root = treeWithFilesAndFolders("del7");
@@ -725,5 +735,15 @@ public class FileWorkerTest {
 		assertFalse(root.exists());
 		assertEquals(Arrays.asList("a.txt", "b.log", "sub"), sortedNames(outside));
 		assertTrue(new File(outside, "sub/c.txt").exists());
+	}
+
+	@Test
+	public void theTextAreaGetsExactlyTheLinesOfTheFile() throws Exception {
+		String[][] cases = {{"a\nb", "a\nb"}, {"a\r\nb\r\n", "a\nb\n"}, {"a\rb\r\r\nc", "a\nb\n\nc"}, {"\n", "\n"}, {"", ""}, {"a\n\r\n", "a\n\n"}};
+		for (String[] one : cases) {
+			javax.swing.JTextArea area = new javax.swing.JTextArea();
+			FileWorker.appendFileTxtArea(write(new File(work, "area.txt"), one[0]), area, true, EOL.LF, "UTF-8");
+			assertEquals(one[1], area.getText());
+		}
 	}
 }

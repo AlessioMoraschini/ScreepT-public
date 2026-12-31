@@ -19,6 +19,7 @@
 
 package com.minhasKamal.ultimateCalculator.calculators.dateCalculator;
 
+import static com.minhasKamal.ultimateCalculator.utils.CalculatorText.tr;
 import java.awt.Color;
 import java.awt.Font;
 
@@ -81,7 +82,7 @@ public class DateCalculatorGui extends JLabel {
     	for(int i=0; i<2; i++){
     		jLabelFT[i]=new JLabel();
     		jLabelFT[i].setBounds(10, 45+i*75, 275, 40);
-        	jLabelFT[i].setFont(new Font("Calibri", 0, 18));
+        	jLabelFT[i].setFont(new Font("Calibri", 0, 17));
         	jLabelFT[i].setBorder(new SoftBevelBorder(BevelBorder.LOWERED));
     		
     		jTFieldDay[i]=new JTextField();
@@ -99,8 +100,8 @@ public class DateCalculatorGui extends JLabel {
         	jTFieldYear[i].setBounds(200, 48+i*75, 80, 35);
     		jTFieldYear[i].setBackground(new Color(244, 243, 241));
     	}
-    	jLabelFT[0].setText(" From                    -            -");
-    	jLabelFT[1].setText(" To                         -            -");
+    	jLabelFT[0].setText(" " + tr("From"));
+    	jLabelFT[1].setText(" " + tr("To"));
     	
     	//button
     	jButtonCalculate.setText("Calculate");
@@ -128,6 +129,11 @@ public class DateCalculatorGui extends JLabel {
     		add(jTFieldDay[i]);
     		add(jTFieldMonth[i]);    		
     		add(jTFieldYear[i]);    		
+    		for(int x=130; x<200; x+=55){
+    			JLabel dash=new JLabel("-", JLabel.CENTER);
+    			dash.setBounds(x, 48+i*75, 15, 35);
+    			add(dash);
+    		}
     	}
     	add(jButtonCalculate);
     	add(jLabelOutput);

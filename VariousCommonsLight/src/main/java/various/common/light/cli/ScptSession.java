@@ -69,6 +69,8 @@ public final class ScptSession {
 
 		File script = new File(sh, "scpt");
 		String shText = "#!/bin/sh\n"
+				// Git Bash in a console of Windows (the terminal of ScreepT): without it the accents are printed wrong
+				+ "command -v chcp.com >/dev/null 2>&1 && chcp.com 65001 >/dev/null 2>&1\n"
 				+ "MSYS2_ARG_CONV_EXCL='*' exec '" + java.replace('\\', '/').replace("'", "'\\''") + "' -Dfile.encoding=UTF-8 -XX:+UseParallelGC -XX:TieredStopAtLevel=1 -cp '"
 				+ cp.replace("'", "'\\''") + "' " + main + " \"$@\"\n";
 		Files.write(script.toPath(), shText.getBytes(StandardCharsets.UTF_8));
@@ -92,7 +94,11 @@ public final class ScptSession {
 				pathKey = key;
 		}
 		String path = System.getenv(pathKey);
-		env.put(pathKey, binFor(posixShell).getAbsolutePath() + (path == null || path.isEmpty() ? "" : File.pathSeparator + path));
+		String bin = binFor(posixShell).getAbsolutePath();
+		// cmd or PowerShell started from Git Bash find their own launcher first (Git Bash never sees scpt.cmd when it looks for scpt)
+		if (posixShell && File.separatorChar == '\\')
+			bin = binFor(false).getAbsolutePath() + File.pathSeparator + bin;
+		env.put(pathKey, bin + (path == null || path.isEmpty() ? "" : File.pathSeparator + path));
 	}
 
 	/** The class path of this JVM with absolute entries: the tools run in their own process, from another folder */

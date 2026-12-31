@@ -19,6 +19,8 @@
 
 package com.minhasKamal.ultimateCalculator.calculators.unitConverter;
 
+import static com.minhasKamal.ultimateCalculator.utils.CalculatorText.trAll;
+import static com.minhasKamal.ultimateCalculator.utils.CalculatorText.tr;
 import java.awt.Dimension;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -166,7 +168,7 @@ public class UnitConverter extends UltimateCalculatorFrame{
 		
 		//setting criterion of the frame
 		super.gui.setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
-		super.gui.setTitle("Unit Converter");		
+		super.gui.setTitle(tr("Unit Converter"));		
 		super.gui.setMinimumSize(new Dimension(350, 400));
 		super.gui.setLocationRelativeTo(CalculatorMainApp.parentCallerFrame);
 		super.gui.add(unitConvgui);
@@ -185,61 +187,61 @@ public class UnitConverter extends UltimateCalculatorFrame{
 		
 		if(SelectedIndex==1){
 			//Setting types
-			jComboBoxType[0].setModel(new DefaultComboBoxModel(new String[] {"Angstrom", "Nanometer", "Micron", 
+			jComboBoxType[0].setModel(new DefaultComboBoxModel(trAll("Angstrom", "Nanometer", "Micron", 
 					"Millimeter", "Centimeter", "Meter", "KiloMeter", "Inch", "Feet", "Yard", "Nautical Mile", "Mile",
-					"Rod"}));
-			jComboBoxType[1].setModel(new DefaultComboBoxModel(new String[] {"Angstrom", "Nanometer", "Micron", 
+					"Rod")));
+			jComboBoxType[1].setModel(new DefaultComboBoxModel(trAll("Angstrom", "Nanometer", "Micron", 
 					"Millimeter", "Centimeter", "Meter", "KiloMeter", "Inch", "Feet", "Yard", "Nautical Mile", "Mile",
-					"Rod"}));
+					"Rod")));
 			
 		}else if(SelectedIndex==2){
 			//Setting types
-			jComboBoxType[0].setModel(new DefaultComboBoxModel(new String[] {"Milligram", "Gram", "Kilogram",
-					"Tonne", "Ounce", "Pound", "Carat"}));
-			jComboBoxType[1].setModel(new DefaultComboBoxModel(new String[] {"Milligram", "Gram", "Kilogram",
-					"Tonne", "Ounce", "Pound", "Carat"}));
+			jComboBoxType[0].setModel(new DefaultComboBoxModel(trAll("Milligram", "Gram", "Kilogram",
+					"Tonne", "Ounce", "Pound", "Carat")));
+			jComboBoxType[1].setModel(new DefaultComboBoxModel(trAll("Milligram", "Gram", "Kilogram",
+					"Tonne", "Ounce", "Pound", "Carat")));
 			
 		}else if(SelectedIndex==3){
 			//Setting types
-			jComboBoxType[0].setModel(new DefaultComboBoxModel(new String[] {"Celsius", "Fahrenheit", "Kelvin"}));
-			jComboBoxType[1].setModel(new DefaultComboBoxModel(new String[] {"Celsius", "Fahrenheit", "Kelvin"}));
+			jComboBoxType[0].setModel(new DefaultComboBoxModel(trAll("Celsius", "Fahrenheit", "Kelvin")));
+			jComboBoxType[1].setModel(new DefaultComboBoxModel(trAll("Celsius", "Fahrenheit", "Kelvin")));
 			
 		}else if(SelectedIndex==4){
 			//Setting types
-			jComboBoxType[0].setModel(new DefaultComboBoxModel(new String[] {"Square Centimeter", "Square Meter",
+			jComboBoxType[0].setModel(new DefaultComboBoxModel(trAll("Square Centimeter", "Square Meter",
 					"Hectare", "Square Kilometer", "Square Inch", "Square Feet", "Square Yard", "Square Mile", "Katha", 
-					"Bigha", "Satak", "Acre"}));
-			jComboBoxType[1].setModel(new DefaultComboBoxModel(new String[] {"Square Centimeter", "Square Meter",
+					"Bigha", "Satak", "Acre")));
+			jComboBoxType[1].setModel(new DefaultComboBoxModel(trAll("Square Centimeter", "Square Meter",
 					"Hectare", "Square Kilometer", "Square Inch", "Square Feet", "Square Yard", "Square Mile", "Katha", 
-					"Bigha", "Satak", "Acre"}));
+					"Bigha", "Satak", "Acre")));
 			
 		}else if(SelectedIndex==5){
 			//Setting types
-			jComboBoxType[0].setModel(new DefaultComboBoxModel(new String[] {"Cubic Centimeter", "Cubic Meter",
-					"Cubic Inch", "Cubic Feet", "Cubic Yard", "Liter", "Gallon(UK)", "Gallon(US)"}));
-			jComboBoxType[1].setModel(new DefaultComboBoxModel(new String[] {"Cubic Centimeter", "Cubic Meter",
-					"Cubic Inch", "Cubic Feet", "Cubic Yard", "Liter", "Gallon(UK)", "Gallon(US)"}));
+			jComboBoxType[0].setModel(new DefaultComboBoxModel(trAll("Cubic Centimeter", "Cubic Meter",
+					"Cubic Inch", "Cubic Feet", "Cubic Yard", "Liter", "Gallon(UK)", "Gallon(US)")));
+			jComboBoxType[1].setModel(new DefaultComboBoxModel(trAll("Cubic Centimeter", "Cubic Meter",
+					"Cubic Inch", "Cubic Feet", "Cubic Yard", "Liter", "Gallon(UK)", "Gallon(US)")));
 			
 		}else if(SelectedIndex==6){
 			//Setting types
-			jComboBoxType[0].setModel(new DefaultComboBoxModel(new String[] {"Nanosecond", "Millisecond", 
-					"Second", "Minute", "Hour", "Day" , "Week"}));
-			jComboBoxType[1].setModel(new DefaultComboBoxModel(new String[] {"Nanosecond", "Millisecond", 
-					"Second", "Minute", "Hour", "Day" , "Week"}));
+			jComboBoxType[0].setModel(new DefaultComboBoxModel(trAll("Nanosecond", "Millisecond", 
+					"Second", "Minute", "Hour", "Day" , "Week")));
+			jComboBoxType[1].setModel(new DefaultComboBoxModel(trAll("Nanosecond", "Millisecond", 
+					"Second", "Minute", "Hour", "Day" , "Week")));
 			
 		}else if(SelectedIndex==7){
 			//Setting types
-			jComboBoxType[0].setModel(new DefaultComboBoxModel(new String[] {"Joule", "Kilojoule",
-					"Calorie", "Kilocalorie", "Electron-Volts", "Foot-Pound"}));
-			jComboBoxType[1].setModel(new DefaultComboBoxModel(new String[] {"Joule", "Kilojoule",
-					"Calorie", "Kilocalorie", "Electron-Volts", "Foot-Pound"}));
+			jComboBoxType[0].setModel(new DefaultComboBoxModel(trAll("Joule", "Kilojoule",
+					"Calorie", "Kilocalorie", "Electron-Volts", "Foot-Pound")));
+			jComboBoxType[1].setModel(new DefaultComboBoxModel(trAll("Joule", "Kilojoule",
+					"Calorie", "Kilocalorie", "Electron-Volts", "Foot-Pound")));
 			
 		}else if(SelectedIndex==8){
 			//Setting types
-			jComboBoxType[0].setModel(new DefaultComboBoxModel(new String[] {"Watt", "Kilowatt",
-					"Horsepower" }));
-			jComboBoxType[1].setModel(new DefaultComboBoxModel(new String[] {"Watt", "Kilowatt",
-					"Horsepower" }));
+			jComboBoxType[0].setModel(new DefaultComboBoxModel(trAll("Watt", "Kilowatt",
+					"Horsepower" )));
+			jComboBoxType[1].setModel(new DefaultComboBoxModel(trAll("Watt", "Kilowatt",
+					"Horsepower" )));
 
 		}
 		

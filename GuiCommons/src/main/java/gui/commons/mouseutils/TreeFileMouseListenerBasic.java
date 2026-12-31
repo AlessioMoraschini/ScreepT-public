@@ -146,7 +146,7 @@ public class TreeFileMouseListenerBasic {
 	        public void actionPerformed(ActionEvent arg0) {
 
 	            TreePath[] treeSelArr = tree.getSelectionPaths();
-            	if(treeSelArr.length!= 0 && new JOptionHelperExtended(null).yesOrNo(I18n.t("msg.delete_q"), I18n.t("msg.delete_title"))){	        		
+            	if(treeSelArr.length!= 0 && new JOptionHelperExtended(null).confirmDelete(I18n.t("msg.delete_q"), I18n.t("msg.delete_title"))){	        		
 		            for(TreePath tp : treeSelArr) {
 		            	
 	            		String path = tp.getLastPathComponent().toString();

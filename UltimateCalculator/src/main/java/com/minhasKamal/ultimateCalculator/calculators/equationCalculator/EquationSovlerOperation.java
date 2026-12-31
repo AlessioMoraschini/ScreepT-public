@@ -18,263 +18,151 @@
 
 package com.minhasKamal.ultimateCalculator.calculators.equationCalculator;
 
+import static com.minhasKamal.ultimateCalculator.utils.CalculatorText.tr;
+
 import com.minhasKamal.ultimateCalculator.notifications.message.Message;
+import com.minhasKamal.ultimateCalculator.utils.NumberText;
 
-
+/** Solves the four forms shown in the window: the last coefficient is always the one after the equal sign */
 public class EquationSovlerOperation {
-	
-	//solves the equation ax+by=c
-	public String[] AXBYC(String a1, String b1, String c1, String a2, String b2, String c2){	
-		String xy[] = new String[2];	//holds resulting values
-		
-		try{
-			double A1 = Double.parseDouble(a1);
-			double B1 = Double.parseDouble(b1);
-			double C1 = Double.parseDouble(c1);
-			double A2 = Double.parseDouble(a2);
-			double B2 = Double.parseDouble(b2);
-			double C2 = Double.parseDouble(c2);
-			
-			if((A1*B2-A2*B1)!=0){
-				xy[0]= "" + ( (C1*B2-C2*B1)/(A1*B2-A2*B1) );
-				xy[1]= "" + ( (A1*C2-A2*C1)/(A1*B2-A2*B1) );
-				
-				//For better understanding ignore double number
-				if((xy[0].indexOf(".")+4)<xy[0].length()){
-					double gcd=gcdFinder(C1*B2-C2*B1, A1*B2-A2*B1);
-					
-					xy[0]= "(" + (C1*B2-C2*B1)/gcd + ") / (" + (A1*B2-A2*B1)/gcd + ")";
-				}
-				if((xy[1].indexOf(".")+4)<xy[1].length()){
-					double gcd=gcdFinder(A1*C2-A2*C1, A1*B2-A2*B1);
-					
-					xy[1]= "(" + (A1*C2-A2*C1)/gcd + ") / (" + (A1*B2-A2*B1)/gcd + ")";
-				}
-			}else{
-				xy[0]= "No Answer!";
-				xy[1]= "No Answer!";
-			}
-		}catch(Exception e){
-			new Message("The input is not valid.\nUse numbers only.", 420);
+
+	/** Below this part of the numbers in play a value is only what the rounding left */
+	private static final double NOISE = 1e-11;
+
+	/** ax + by = c, two times */
+	public String[] AXBYC(String a1, String b1, String c1, String a2, String b2, String c2) {
+		double[] n = numbers(a1, b1, c1, a2, b2, c2);
+		if (n == null) {
+			return new String[2];
 		}
-		
-		return xy;
+		double divisor = n[0] * n[4] - n[3] * n[1];
+		if (divisor == 0) {
+			return new String[] { tr("No Answer!"), tr("No Answer!") };
+		}
+		return new String[] { ratio(n[2] * n[4] - n[5] * n[1], divisor), ratio(n[0] * n[5] - n[3] * n[2], divisor) };
 	}
-	
-	//solves the equation ax+by+cz=d
+
+	/** ax + by + cz = d, three times */
 	public String[] AXBYCZD(String a1, String b1, String c1, String d1, String a2, String b2, String c2, String d2, String a3,
-							String b3, String c3, String d3){	
-		String xyz[] = new String[3];	//holds resulting values
-		
-		try{
-			double A1 = Double.parseDouble(a1);
-			double B1 = Double.parseDouble(b1);
-			double C1 = Double.parseDouble(c1);
-			double D1 = Double.parseDouble(d1);
-			double A2 = Double.parseDouble(a2);
-			double B2 = Double.parseDouble(b2);
-			double C2 = Double.parseDouble(c2);
-			double D2 = Double.parseDouble(d2);
-			double A3 = Double.parseDouble(a3);
-			double B3 = Double.parseDouble(b3);
-			double C3 = Double.parseDouble(c3);
-			double D3 = Double.parseDouble(d3);
-			
-			
-			Double divisor = A1*(B2*C3-C2*B3) + B1*(C2*A3-A2*C3) + C1*(A2*B3-B2*A3);
-			
-			if(divisor!=0){
-				xyz[0]= "" + ( (D1*(B2*C3-C2*B3) + B1*(C2*D3-D2*C3) + C1*(D2*B3-B2*D3)) / divisor );
-				xyz[1]= "" + ( (A1*(D2*C3-C2*D3) + D1*(C2*A3-A2*C3) + C1*(A2*D3-D2*A3)) / divisor );
-				xyz[2]= "" + ( (A1*(B2*D3-D2*B3) + B1*(D2*A3-A2*D3) + D1*(A2*B3-B2*A3)) / divisor );
-				
-				//For better understanding ignore double number
-				if((xyz[0].indexOf(".")+4)<xyz[0].length()){
-					double gcd=gcdFinder(D1*(B2*C3-C2*B3) + B1*(C2*D3-D2*C3) + C1*(D2*B3-B2*D3), divisor);
-					
-					xyz[0]="(" + (D1*(B2*C3-C2*B3) + B1*(C2*D3-D2*C3) + C1*(D2*B3-B2*D3))/gcd + ") / (" + divisor/gcd + ")";
-				}
-				if((xyz[1].indexOf(".")+4)<xyz[1].length()){
-					double gcd=gcdFinder(A1*(D2*C3-C2*D3) + D1*(C2*A3-A2*C3) + C1*(A2*D3-D2*A3), divisor);
-					
-					xyz[1]="(" + (A1*(D2*C3-C2*D3) + D1*(C2*A3-A2*C3) + C1*(A2*D3-D2*A3))/gcd + ") / (" + divisor/gcd + ")";
-				}
-				if((xyz[2].indexOf(".")+4)<xyz[2].length()){
-					double gcd=gcdFinder(A1*(B2*D3-D2*B3) + B1*(D2*A3-A2*D3) + D1*(A2*B3-B2*A3), divisor);
-					
-					xyz[2]="(" + (A1*(B2*D3-D2*B3) + B1*(D2*A3-A2*D3) + D1*(A2*B3-B2*A3))/gcd + ") / (" + divisor/gcd + ")";
-				}
-			}else{
-				xyz[0]= "No Answer!";
-				xyz[1]= "No Answer!";
-				xyz[2]= "No Answer!";
-			}
-		}catch(Exception e){
-			new Message("The input is not valid.\nUse numbers only.", 420);
+			String b3, String c3, String d3) {
+		double[] n = numbers(a1, b1, c1, d1, a2, b2, c2, d2, a3, b3, c3, d3);
+		if (n == null) {
+			return new String[3];
 		}
-		
-		return xyz;
+		double divisor = determinant(n, 0, 1, 2);
+		if (divisor == 0) {
+			return new String[] { tr("No Answer!"), tr("No Answer!"), tr("No Answer!") };
+		}
+		return new String[] { ratio(determinant(n, 3, 1, 2), divisor), ratio(determinant(n, 0, 3, 2), divisor),
+				ratio(determinant(n, 0, 1, 3), divisor) };
 	}
-	
-	//solves the equation ax2+b2=c
-	public String[] AX2BXC(String a, String b, String c){
-		String[] x=new String[2];	//holds resulting values
-		
-		try{
-			double A = Double.parseDouble(a);
-			double B = Double.parseDouble(b);
-			double C = Double.parseDouble(c);
-			
-			double det = B*B - 4*A*C;		//determiner 
-			
-			if(det<0){	//unreal root
-				
-				x[0]=(-B)/(2*A) + " + i Sqrt(" + det/(4*A*A) + ")";
-				x[1]=(-B)/(2*A) + " - i Sqrt(" + det/(4*A*A) + ")";
-				
-				if(x[0].length()>35){
-					double gcd1=gcdFinder(-B, 2*A),
-						gcd2=gcdFinder(det, 4*A*A);
-					
-					x[0] = "(" + (-B)/gcd1 + "/" + (2*A)/gcd1 + ") + i Sqrt(" + det/gcd2 + "/" + (4*A*A)/gcd2 + ")";
-					x[1] = "(" + (-B)/gcd1 + "/" + (2*A)/gcd1 + ") - i Sqrt(" + det/gcd2 + "/" + (4*A*A)/gcd2 + ")";				
-				}
-				
-			}else{		//real root
-				double Sqrtd = Math.sqrt(det);
 
-				x[0]="" + ( (-B+Sqrtd)/(2*A) );
-				x[1]="" + ( (-B-Sqrtd)/(2*A) );
-				
-				if((x[0].indexOf(".")+4)<x[0].length()){
-					double gcd1=gcdFinder(-B, 2*A),
-							gcd2=gcdFinder(det, 4*A*A);
-					
-					x[0] = "(" + (-B)/gcd1 + "/" + (2*A)/gcd1 + ") + Sqrt(" + det/gcd2 + "/" + (4*A*A)/gcd2 + ")";
-					x[1] = "(" + (-B)/gcd1 + "/" + (2*A)/gcd1 + ") - Sqrt(" + det/gcd2 + "/" + (4*A*A)/gcd2 + ")";				
-				}
-			}
-			
-			
-		}catch(Exception e){
-			new Message("The input is not valid.\nUse numbers only.", 420);
-		}
-		
-		return x;
+	/** ax2 + bx = c */
+	public String[] AX2BXC(String a, String b, String c) {
+		double[] n = numbers(a, b, c);
+		return n == null ? new String[2] : quadratic(n[0], n[1], -n[2]);
 	}
-	
-	//solves the equation ax3+bx2+cx=d
-	public String[] AX3BX2CXD(String a, String b, String c, String d){
-		String x[] = new String[3];	//holds resulting values
-		
-		try{
-			double A = Double.parseDouble(a);
-			double B = Double.parseDouble(b);
-			double C = Double.parseDouble(c);
-			double D = Double.parseDouble(d);
-		
 
-			double result=0;		//The first real root
-			for(double i=0; i<=500; i=(i+0.001)){	//finds the first real root
-				
-				result=(A*i*i*i)+(B*i*i)+(C*i)-D;
-				
-				if(result<0.0001 && result>-0.0001){	//when root is positive
-					x[0] = ""+numberSimpleMaker(i);
-				}
-				else{									//when root is not positive
-					result=-(A*i*i*i)+(B*i*i)-(C*i)-D;
-					
-					if(result<0.0001 && result>-0.0001){
-						x[0] = ""+numberSimpleMaker(-i);
-					}
-				}
-			}
+	/** ax3 + bx2 + cx = d */
+	public String[] AX3BX2CXD(String a, String b, String c, String d) {
+		double[] n = numbers(a, b, c, d);
+		if (n == null) {
+			return new String[3];
+		}
+		if (n[0] == 0) {
+			String[] two = quadratic(n[1], n[2], -n[3]);
+			return new String[] { two[0], two[1], "" };
+		}
+		double b1 = n[1] / n[0], c1 = n[2] / n[0], d1 = -n[3] / n[0];
+		double root = realRoot(b1, c1, d1);
+		String[] others = quadratic(1, b1 + root, c1 + (b1 + root) * root);
+		return new String[] { NumberText.format(root), others[0], others[1] };
+	}
 
-			//finding the other two;
-			if(!x[0].equals(null)){
-				String[] rawX = new String[2];	//x of binary equation
-				
-				String rawA="" + ( Double.parseDouble(a) );
-				String rawB="" + ( Double.parseDouble(b)+(Double.parseDouble(a)*Double.parseDouble(x[0])) );
-				String rawC="" + (Double.parseDouble(c)+(Double.parseDouble(rawB)*Double.parseDouble(x[0]))) ;
-				
-				rawX=AX2BXC(rawA, rawB, rawC);	//AX2BXC() method call
-				
-				x[1]=rawX[0];
-				x[2]=rawX[1];
+	/** The solutions of ax2 + bx + c = 0; with a = 0 there is only one */
+	private static String[] quadratic(double a, double b, double c) {
+		if (a == 0) {
+			return new String[] { b == 0 ? tr("No Answer!") : ratio(-c, b), "" };
+		}
+		double discriminant = b * b - 4 * a * c;
+		if (Math.abs(discriminant) <= NOISE * (b * b + Math.abs(4 * a * c))) {
+			discriminant = 0; // two equal solutions
+		}
+		double middle = -b / (2 * a);
+		double distance = Math.sqrt(Math.abs(discriminant)) / Math.abs(2 * a);
+		if (discriminant < 0) {
+			String real = middle == 0 ? "" : NumberText.format(middle);
+			String imaginary = NumberText.format(distance) + " i";
+			return new String[] { real.isEmpty() ? imaginary : real + " + " + imaginary, real.isEmpty() ? "-" + imaginary : real + " - " + imaginary };
+		}
+		return new String[] { shown(middle + distance, distance), shown(middle - distance, distance) };
+	}
+
+	/** A real solution of x3 + bx2 + cx + d = 0 (there is always one), never one of two equal ones: those lose half of the digits */
+	private static double realRoot(double b, double c, double d) {
+		double p = c - b * b / 3;
+		double q = 2 * b * b * b / 27 - b * c / 3 + d;
+		double discriminant = q * q / 4 + p * p * p / 27;
+		double t;
+		if (discriminant > 0) {
+			double larger = Math.cbrt(-q / 2 - Math.signum(q) * Math.sqrt(discriminant));
+			t = q == 0 ? 0 : larger - p / (3 * larger);
+		} else if (p == 0) {
+			t = 0;
+		} else {
+			double radius = Math.sqrt(-p / 3);
+			t = (q > 0 ? -2 : 2) * radius * Math.cos(Math.acos(Math.min(1, Math.abs(q) / (2 * radius * radius * radius))) / 3);
+		}
+		double x = t - b / 3;
+		for (int i = 0; i < 4; i++) { // the last digits
+			double slope = (3 * x + 2 * b) * x + c;
+			double step = slope == 0 ? 0 : (((x + b) * x + c) * x + d) / slope;
+			if (Math.abs(step) < 1e-6 * (1 + Math.abs(x))) {
+				x -= step;
 			}
-			
-		}catch(NumberFormatException e){
+		}
+		double whole = Math.rint(x);
+		return Math.abs(x - whole) <= NOISE * (1 + Math.abs(b) + Math.abs(x)) ? whole : x;
+	}
+
+	private static String shown(double value, double scale) {
+		return NumberText.format(Math.abs(value) <= NOISE * scale ? 0 : value);
+	}
+
+	/** The number and, when it is not a short one and comes from whole numbers, the fraction: 0.3333333333 (1/3) */
+	private static String ratio(double above, double below) {
+		double value = above / below;
+		String text = NumberText.format(value);
+		boolean isShort = Math.abs(value * 1000 - Math.rint(value * 1000)) < NOISE;
+		if (isShort || above != Math.rint(above) || below != Math.rint(below) || Math.max(Math.abs(above), Math.abs(below)) > 1e6) {
+			return text;
+		}
+		long top = Math.abs((long) above), bottom = Math.abs((long) below), a = top, b = bottom;
+		while (b != 0) {
+			long rest = a % b;
+			a = b;
+			b = rest;
+		}
+		return text + " (" + (value < 0 ? "-" : "") + top / a + "/" + bottom / a + ")";
+	}
+
+	/** Of the columns i, j, k of the three rows of four numbers */
+	private static double determinant(double[] n, int i, int j, int k) {
+		return n[i] * (n[4 + j] * n[8 + k] - n[4 + k] * n[8 + j]) - n[j] * (n[4 + i] * n[8 + k] - n[4 + k] * n[8 + i])
+				+ n[k] * (n[4 + i] * n[8 + j] - n[4 + j] * n[8 + i]);
+	}
+
+	/** null, after telling it, when a text is not a number */
+	private static double[] numbers(String... texts) {
+		double[] numbers = new double[texts.length];
+		try {
+			for (int i = 0; i < texts.length; i++) {
+				numbers[i] = NumberText.parse(texts[i]);
+			}
+			return numbers;
+		} catch (NumberFormatException e) {
 			new Message("The input is not valid.\nUse numbers only.", 420);
-		}catch(Exception e){
-			//when result is not real
-			for(int n=0; n<3; n++){	
-				if(x[n]==null) x[n]="Does not have a real solution!";
-			}
+			return null;
 		}
-		
-		
-		
-		
-		return x;
-	}
-	
-	//private methods//
-	
-	//takes a number and makes it simpler
-	private float numberSimpleMaker(double d){	//eg: takes 2.99987767 and returns 3
-		int sign=1;
-		if(d<0){	//if 'd' is negative makes 'd' positive
-			d=-d;
-			sign = -1;
-		}
-		float result=(float) d;
-		
-		int i= (int) Math.floor(d);
-		
-		for(float f=i; f<=(i+1); f=(float) (f+0.5)){
-			if((d>f && d-f<0.001) || (d<f && f-d<0.001)){
-				result = f;
-				break;
-			}
-		}
-		
-		return result*sign;
-	}
-	
-	//takes two number and finds the g.c.d
-	private double gcdFinder(double a, double b){
-		double gcd=1;
-		boolean neg=false;
-		
-		long A=(long)a;
-		long B=(long)b;
-		
-		if(A!=a || B!=b){
-			//do nothing
-		}else{
-			if(A<0 && B<0) neg=true;	//both are negative
-			
-			if(A<0) A=A*(-1);	//make positive
-			if(B<0) B=B*(-1);
-			
-			if(A>B){	//make A smaller
-				A=A+B;
-				B=A-B;
-				A=A-B;
-			}
-			
-			for(long i=1; i<=A; i++){
-				if(A%i==0 && B%i==0)
-					gcd=i;
-			}
-			
-			if(neg) gcd=gcd*(-1);
-		}
-		
-		return gcd;
 	}
 }
-
-

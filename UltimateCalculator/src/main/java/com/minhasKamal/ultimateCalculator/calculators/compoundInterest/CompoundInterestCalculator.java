@@ -13,6 +13,7 @@
  */
 package com.minhasKamal.ultimateCalculator.calculators.compoundInterest;
 
+import static com.minhasKamal.ultimateCalculator.utils.CalculatorText.tr;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.GraphicsEnvironment;
@@ -48,7 +49,7 @@ public class CompoundInterestCalculator extends UltimateCalculatorFrame {
 		CompoundInterestPanel panel = new CompoundInterestPanel();
 		frame.getContentPane().setLayout(new BorderLayout());
 		frame.getContentPane().add(panel, BorderLayout.CENTER);
-		frame.setTitle("Compound Interest");
+		frame.setTitle(tr("Compound Interest"));
 		frame.setResizable(true);
 		panel.addPropertyChangeListener("level", event -> fitWindow(frame, panel, false));
 		fitWindow(frame, panel, true);

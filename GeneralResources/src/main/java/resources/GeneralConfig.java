@@ -34,6 +34,7 @@ import os.commons.utils.SysUtils;
 import resources.om.FilePojo;
 import various.common.light.files.CustomFileFilters;
 import various.common.light.files.FileWorker;
+import various.common.light.gui.Fonts;
 import various.common.light.utility.manipulation.ConversionUtils;
 import various.common.light.utility.properties.PropertiesManager;
 
@@ -44,7 +45,7 @@ public class GeneralConfig {
 	public static PropertiesManager resourcesFilePathsMappings = new PropertiesManager(resourcesMappingDefPath);
 	public static Properties linkedMappings = resourcesFilePathsMappings.getDynamicFileBindingsDef();
 
-	public static SimpleDateFormat GENERIC_FORMATTER = new SimpleDateFormat("yyyy/MM/dd - hh:mm:ss");
+	public static SimpleDateFormat GENERIC_FORMATTER = new SimpleDateFormat("yyyy/MM/dd - HH:mm:ss");
 
 	// TEST ERROR CATCH
 	public static boolean FLAG_THROW_ERROR_TEST_ON;
@@ -540,7 +541,7 @@ public class GeneralConfig {
 					/**	GUI PROPERTIES **/
 
 					// MENU CUSTOM FONTS
-					MENU_LASTFILES_DEFAULT_FONT =  new Font("Segoe UI", Font.PLAIN, 15);
+					MENU_LASTFILES_DEFAULT_FONT =  Fonts.of("Segoe UI", Font.PLAIN, 15);
 					MENU_LASTFILES_FONT =  resourcesFilePathsMappings.getFontFromString("MENU_LASTFILES_FONT", MENU_LASTFILES_DEFAULT_FONT);
 
 
@@ -554,9 +555,9 @@ public class GeneralConfig {
 					TOOLTIP_DELAY = resourcesFilePathsMappings.getIntVarFromProps("TOOLTIP_DELAY", 400);
 					TOOLTIP_TIMEOUT = resourcesFilePathsMappings.getIntVarFromProps("TOOLTIP_TIMEOUT", 30000);
 					TOOLTIP_RESHOW_DELAY = resourcesFilePathsMappings.getIntVarFromProps("TOOLTIP_RESHOW_DELAY", 2000);
-					TOOLTIP_FONT = resourcesFilePathsMappings.getFontFromString("TOOLTIP_FONT", new Font("Segoe UI", Font.PLAIN, 18));
-					DEFAULT_POP_UP_MENUS_FONT = resourcesFilePathsMappings.getFontFromString("DEFAULT_POP_UP_MENUS_FONT", new Font("Segoe UI", Font.PLAIN, 16));
-					DIALOG_BTN_FONT = resourcesFilePathsMappings.getFontFromString("DIALOG_BTN_FONT", new Font("Segoe UI", Font.BOLD, 16));
+					TOOLTIP_FONT = resourcesFilePathsMappings.getFontFromString("TOOLTIP_FONT", Fonts.of("Segoe UI", Font.PLAIN, 18));
+					DEFAULT_POP_UP_MENUS_FONT = resourcesFilePathsMappings.getFontFromString("DEFAULT_POP_UP_MENUS_FONT", Fonts.of("Segoe UI", Font.PLAIN, 16));
+					DIALOG_BTN_FONT = resourcesFilePathsMappings.getFontFromString("DIALOG_BTN_FONT", Fonts.of("Segoe UI", Font.BOLD, 16));
 
 					// FILE CHOOSER DIALOG
 					DEFAULT_FILE_CHOOSER_SIZE = new Dimension(800, 600);
@@ -572,7 +573,7 @@ public class GeneralConfig {
 					DEFAULT_TREE_ROW_HEIGHT = resourcesFilePathsMappings.getIntVarFromProps("DEFAULT_TREE_ROW_HEIGHT", 14);
 					RECTANGULAR_TXT_SELECTION_ALLOWED = Boolean.valueOf(resourcesFilePathsMappings.getProperty("RECTANGULAR_TXT_SELECTION_ALLOWED"));
 					PRELOAD_TXT_EDITOR_FLAG = Boolean.valueOf(resourcesFilePathsMappings.getProperty("PRELOAD_TXT_EDITOR_FLAG"));
-					TXT_EDITOR_MINIMAP_FONT_DEFAULT =  new Font("Segoe UI", Font.PLAIN, 5);
+					TXT_EDITOR_MINIMAP_FONT_DEFAULT =  Fonts.of("Segoe UI", Font.PLAIN, 5);
 					TXT_EDITOR_MINIMAP_FONT = resourcesFilePathsMappings.getFontFromString("TXT_EDITOR_MINIMAP_FONT", TXT_EDITOR_MINIMAP_FONT_DEFAULT);
 
 					TEXT_EDITOR_BACKUP_BEFORE_SWITCH_ENABLED = Boolean.valueOf(resourcesFilePathsMappings.getProperty("TEXT_EDITOR_BACKUP_BEFORE_SWITCH_ENABLED"));
@@ -592,11 +593,11 @@ public class GeneralConfig {
 					XML_THEMES_CONTENT_MAP = getRefreshedThemesContentMap();
 
 					MINIMUM_BUTTON_SIZE = resourcesFilePathsMappings.getDimensionFromString("-", "MINIMUM_BUTTON_SIZE", new Dimension(18,24));
-					BUTTON_DEFAULT_FONT =  resourcesFilePathsMappings.getFontFromString("BUTTON_DEFAULT_FONT", new Font("Segoe UI", Font.BOLD, 12));
-					BUTTON_TAB_HEAD_FONT =  resourcesFilePathsMappings.getFontFromString("BUTTON_TAB_HEAD_FONT", new Font("Segoe UI", Font.PLAIN, 14));
+					BUTTON_DEFAULT_FONT =  resourcesFilePathsMappings.getFontFromString("BUTTON_DEFAULT_FONT", Fonts.of("Segoe UI", Font.BOLD, 12));
+					BUTTON_TAB_HEAD_FONT =  resourcesFilePathsMappings.getFontFromString("BUTTON_TAB_HEAD_FONT", Fonts.of("Segoe UI", Font.PLAIN, 14));
 					TAB_HEAD_HEIGHT =  resourcesFilePathsMappings.getIntVarFromProps("TAB_HEAD_HEIGHT", 24);
-					DEFAULT_FONT = resourcesFilePathsMappings.getFontFromString("DEFAULT_FONT", new Font("Segoe UI", Font.PLAIN, 16));
-					DEFAULT_DIALOGS_FONT = resourcesFilePathsMappings.getFontFromString("DEFAULT_DIALOGS_FONT", new Font("Segoe UI", Font.PLAIN, 16));
+					DEFAULT_FONT = resourcesFilePathsMappings.getFontFromString("DEFAULT_FONT", Fonts.of("Segoe UI", Font.PLAIN, 16));
+					DEFAULT_DIALOGS_FONT = resourcesFilePathsMappings.getFontFromString("DEFAULT_DIALOGS_FONT", Fonts.of("Segoe UI", Font.PLAIN, 16));
 					BUTTON_BCKG_COLOR_TXT_EDITOR = resourcesFilePathsMappings.getColorVarFromProps("BUTTON_BCKG_COLOR_TXT_EDITOR", new Color(120, 125, 140));
 					BUTTON_BCKG_COLOR_TXT_EDITOR_DARKER = resourcesFilePathsMappings.getColorVarFromProps("BUTTON_BCKG_COLOR_TXT_EDITOR_DARKER", new Color(71, 76, 84));
 					MAX_FILE_SIZE_TXT_EDITOR_KB = resourcesFilePathsMappings.getIntVarFromProps("MAX_FILE_SIZE_TXT_EDITOR_KB", 1024*20); // 20 MB default

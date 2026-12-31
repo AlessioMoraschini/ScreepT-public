@@ -105,10 +105,17 @@ public final class InstanceSignal {
 	private static void add(Properties content, String keyPrefix, File... files) throws IOException {
 		int free = 0;
 		for (File file : files) {
+			String path;
+			try {
+				path = file.getCanonicalPath();
+			} catch (IOException e) {
+				logger.error("Not a valid path, the other files are opened: " + file, e);
+				continue;
+			}
 			while (content.getProperty(keyPrefix + free) != null) {
 				free++;
 			}
-			content.setProperty(keyPrefix + free, file.getCanonicalPath());
+			content.setProperty(keyPrefix + free, path);
 		}
 	}
 

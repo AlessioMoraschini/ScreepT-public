@@ -19,6 +19,7 @@
 
 package com.minhasKamal.ultimateCalculator.help.instruction;
 
+import static com.minhasKamal.ultimateCalculator.utils.CalculatorText.tr;
 
 import java.awt.event.ActionEvent;
 import javax.swing.*;
@@ -123,7 +124,7 @@ public class Instruction extends JFrame {
 		//**Setting Criterion of the Frame**//
 		setIconImage(new ImageIcon(getClass().getResource("/res/imgs/InstructionIcon.png")).getImage());
 		setDefaultCloseOperation(DISPOSE_ON_CLOSE);
-		setTitle("Instruction");
+		setTitle(tr("Instruction"));
 		setMinimumSize(new Dimension(355, 435));
 		setLocationRelativeTo(CalculatorMainApp.parentCallerFrame);
 		getContentPane().setLayout(null);

@@ -70,6 +70,62 @@ public class ImageEngineQuickTest {
 		}
 	}
 
+	/** "Neon edges" gave a black picture whatever the photo was: here only the size was checked */
+	@Test
+	public void everyFilterShowsSomethingOfThePicture() {
+		BufferedImage photo = new BufferedImage(240, 160, BufferedImage.TYPE_INT_RGB);
+		java.awt.Graphics2D g = photo.createGraphics();
+		g.setPaint(new java.awt.GradientPaint(0, 0, new java.awt.Color(255, 150, 60), 240, 160, new java.awt.Color(30, 50, 140)));
+		g.fillRect(0, 0, 240, 160);
+		g.setColor(new java.awt.Color(40, 200, 90));
+		g.fillOval(30, 30, 80, 80);
+		g.setColor(java.awt.Color.WHITE);
+		g.fillRect(140, 60, 60, 50);
+		g.dispose();
+		for (ImageEdit.Filter filter : ImageEdit.Filter.values()) {
+			BufferedImage out = ImageEdit.filter(photo, filter);
+			java.util.Map<Integer, Integer> colors = new java.util.HashMap<>();
+			int changed = 0;
+			for (int y = 0; y < 160; y++) {
+				for (int x = 0; x < 240; x++) {
+					colors.merge(out.getRGB(x, y), 1, Integer::sum);
+					changed += out.getRGB(x, y) != photo.getRGB(x, y) ? 1 : 0;
+				}
+			}
+			assertTrue(filter + " gives one color only", colors.size() > 1);
+			assertTrue(filter + " changes nothing", changed > 0);
+			assertTrue(filter + " is almost empty: " + java.util.Collections.max(colors.values()), java.util.Collections.max(colors.values()) < 240 * 160 * 99 / 100);
+		}
+	}
+
+	/** Computed here and no more by ConvolveOp, which ran out of memory on big photos with half of it free */
+	@Test
+	public void sharpenAndBlurGiveTheExactValues() {
+		BufferedImage img = new BufferedImage(300, 200, BufferedImage.TYPE_INT_ARGB);
+		for (int y = 0; y < 200; y++) {
+			for (int x = 0; x < 300; x++) {
+				img.setRGB(x, y, 0xff646464);
+			}
+		}
+		img.setRGB(150, 100, 0xff786450); // 120, 100, 80 on a flat 100
+		BufferedImage sharp = ImageEdit.filter(img, ImageEdit.Filter.SHARPEN);
+		assertEquals(0xffc86400, sharp.getRGB(150, 100)); // 5 * 120 - 400, 100, 5 * 80 - 400
+		assertEquals(0xff506478, sharp.getRGB(151, 100));
+		assertEquals(0xff646464, sharp.getRGB(151, 101));
+		BufferedImage soft = ImageEdit.filter(img, ImageEdit.Filter.BLUR);
+		assertEquals(0xff69645f, soft.getRGB(150, 100)); // a quarter of the difference
+		BufferedImage softer = ImageEdit.filter(img, ImageEdit.Filter.BLUR_STRONG);
+		assertEquals("flat and opaque up to the edges", 0xff646464, softer.getRGB(0, 0));
+		assertEquals(0xff646464, softer.getRGB(299, 199));
+		assertEquals("smaller than the kernel", 0xff102030, ImageEdit.filter(dot(), ImageEdit.Filter.BLUR_STRONG).getRGB(0, 0));
+	}
+
+	private static BufferedImage dot() {
+		BufferedImage dot = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
+		dot.setRGB(0, 0, 0xff102030);
+		return dot;
+	}
+
 	@Test
 	public void identitySettingsChangeNothing() {
 		ImageSettings s = new ImageSettings();

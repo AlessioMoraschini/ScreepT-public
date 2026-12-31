@@ -34,6 +34,7 @@ import javax.swing.filechooser.FileSystemView;
 import net.miginfocom.swing.MigLayout;
 import various.common.light.gui.dnd.FileDropListener;
 import various.common.light.gui.dnd.FileDropListenerSingle;
+import various.common.light.i18n.I18n;
 import various.common.light.utility.log.SafeLogger;
 
 public class FileDropList extends JPanel implements DropTargetListener {
@@ -319,7 +320,7 @@ class FileListCellRenderer extends DefaultListCellRenderer {
     private JLabel label;
 
     FileListCellRenderer() {
-        label = new JLabel();
+        label = I18n.userContent(new JLabel());
         label.setOpaque(true);
         fileSystemView = FileSystemView.getFileSystemView();
     }

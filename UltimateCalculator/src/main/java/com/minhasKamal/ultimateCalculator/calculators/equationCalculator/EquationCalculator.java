@@ -19,6 +19,7 @@
 
 package com.minhasKamal.ultimateCalculator.calculators.equationCalculator;
 
+import static com.minhasKamal.ultimateCalculator.utils.CalculatorText.tr;
 import java.awt.Dimension;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -176,7 +177,7 @@ public class EquationCalculator extends UltimateCalculatorFrame{
 	    //**Setting Criterion of the Frame**//
 	    super.gui.add(equaCalcGui);
 	    super.gui.setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
-	    super.gui.setTitle("Equation Calculator");
+	    super.gui.setTitle(tr("Equation Calculator"));
 	    super.gui.setResizable(false);
 	    super.gui.setMinimumSize(new Dimension(276, 420));
 		super.gui.setLocationRelativeTo(CalculatorMainApp.parentCallerFrame);

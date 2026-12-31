@@ -48,21 +48,21 @@ public class ArithmeticCalculatorsGuiTest extends CalculatorWindowTestBase {
 		type(c, "3");
 		assertEquals("3", entry(c));
 		click(c, "=");
-		assertEquals("5.0", result(c));
+		assertEquals("5", result(c));
 
 		click(c, "AC");
 		type(c, "9");
 		click(c, "-");
 		type(c, "12");
 		click(c, "=");
-		assertEquals("-3.0", result(c));
+		assertEquals("-3", result(c));
 
 		click(c, "AC");
 		type(c, "6");
 		click(c, "x");
 		type(c, "7");
 		click(c, "=");
-		assertEquals("42.0", result(c));
+		assertEquals("42", result(c));
 
 		click(c, "AC");
 		type(c, "1");
@@ -79,15 +79,15 @@ public class ArithmeticCalculatorsGuiTest extends CalculatorWindowTestBase {
 		click(c, "+");
 		type(c, "3");
 		click(c, "+");
-		assertEquals("5.0", result(c));
+		assertEquals("5", result(c));
 		type(c, "4");
 		click(c, "=");
-		assertEquals("9.0", result(c));
+		assertEquals("9", result(c));
 		// an operator right after "=" works on the previous answer
 		click(c, "x");
 		type(c, "2");
 		click(c, "=");
-		assertEquals("18.0", result(c));
+		assertEquals("18", result(c));
 	}
 
 	@Test
@@ -97,9 +97,13 @@ public class ArithmeticCalculatorsGuiTest extends CalculatorWindowTestBase {
 		click(c, "^");
 		type(c, "10");
 		click(c, "=");
-		assertEquals("1024.0", result(c));
+		assertEquals("1024", result(c));
 		click(c, "sqrt");
-		assertEquals("32.0", result(c));
+		assertEquals("32", result(c));
+		// a number just typed, not only the last result
+		type(c, "9");
+		click(c, "sqrt");
+		assertEquals("3", result(c));
 	}
 
 	@Test
@@ -120,7 +124,7 @@ public class ArithmeticCalculatorsGuiTest extends CalculatorWindowTestBase {
 		click(c, "+");
 		type(c, "1");
 		click(c, "=");
-		assertEquals("8.0", result(c));
+		assertEquals("8", result(c));
 		click(c, "AC");
 		assertEquals("", entry(c));
 		assertEquals("", result(c));
@@ -136,11 +140,11 @@ public class ArithmeticCalculatorsGuiTest extends CalculatorWindowTestBase {
 		click(c, "MS");
 		click(c, "AC");
 		click(c, "M");
-		assertEquals("7.0", entry(c));
+		assertEquals("7", entry(c));
 		click(c, "+");
 		type(c, "1");
 		click(c, "=");
-		assertEquals("8.0", result(c));
+		assertEquals("8", result(c));
 	}
 
 	@Test
@@ -168,7 +172,7 @@ public class ArithmeticCalculatorsGuiTest extends CalculatorWindowTestBase {
 		assertTrue(pressKey(c.gui, KeyEvent.KEY_TYPED, KeyEvent.VK_UNDEFINED, '*'));
 		assertTrue(pressKey(c.gui, KeyEvent.KEY_TYPED, KeyEvent.VK_UNDEFINED, '5'));
 		assertTrue(pressKey(c.gui, KeyEvent.KEY_PRESSED, KeyEvent.VK_ENTER, '\n'));
-		assertEquals("40.0", result(c));
+		assertEquals("40", result(c));
 		assertTrue(pressKey(c.gui, KeyEvent.KEY_PRESSED, KeyEvent.VK_DELETE, (char) 127));
 		assertTrue(pressKey(c.gui, KeyEvent.KEY_TYPED, KeyEvent.VK_UNDEFINED, '9'));
 		assertTrue(pressKey(c.gui, KeyEvent.KEY_TYPED, KeyEvent.VK_UNDEFINED, '7'));
@@ -290,7 +294,7 @@ public class ArithmeticCalculatorsGuiTest extends CalculatorWindowTestBase {
 		click(c, "x");
 		type(c, "4");
 		click(c, "=");
-		assertEquals("14.0", text(field(c, "jLabelDisplay")));
+		assertEquals("14", text(field(c, "jLabelDisplay")));
 
 		click(c, "AC");
 		click(c, "(");
@@ -301,7 +305,7 @@ public class ArithmeticCalculatorsGuiTest extends CalculatorWindowTestBase {
 		click(c, "x");
 		type(c, "4");
 		click(c, "=");
-		assertEquals("20.0", text(field(c, "jLabelDisplay")));
+		assertEquals("20", text(field(c, "jLabelDisplay")));
 	}
 
 	@Test
@@ -310,18 +314,18 @@ public class ArithmeticCalculatorsGuiTest extends CalculatorWindowTestBase {
 		click(c, "sqre");
 		type(c, "9");
 		click(c, "=");
-		assertEquals("81.0", text(field(c, "jLabelDisplay")));
+		assertEquals("81", text(field(c, "jLabelDisplay")));
 		click(c, "C");
 		click(c, "Ans");
 		click(c, "+");
 		type(c, "1");
 		click(c, "=");
-		assertEquals("82.0", text(field(c, "jLabelDisplay")));
+		assertEquals("82", text(field(c, "jLabelDisplay")));
 		click(c, "C");
 		click(c, "cube");
 		type(c, "3");
 		click(c, "=");
-		assertEquals("27.0", text(field(c, "jLabelDisplay")));
+		assertEquals("27", text(field(c, "jLabelDisplay")));
 		click(c, "C");
 		type(c, "5");
 		click(c, "n!");
@@ -348,14 +352,14 @@ public class ArithmeticCalculatorsGuiTest extends CalculatorWindowTestBase {
 		click(c, "x");
 		type(c, "7");
 		click(c, "=");
-		assertEquals("42.0", text(field(c, "jLabelDisplay")));
+		assertEquals("42", text(field(c, "jLabelDisplay")));
 		click(c, "MS");
 		click(c, "AC");
 		assertEquals("", text(field(c, "jTextDisplay")));
 		click(c, "M");
-		assertEquals("42.0", text(field(c, "jTextDisplay")));
+		assertEquals("42", text(field(c, "jTextDisplay")));
 		click(c, "<B");
-		assertEquals("42.", text(field(c, "jTextDisplay")));
+		assertEquals("4", text(field(c, "jTextDisplay")));
 		click(c, "C");
 		click(c, "PI");
 		click(c, "E");

@@ -554,7 +554,7 @@ public class ClipboardView extends JPanel implements Scrollable {
 		if (loadedName == null) {
 			return;
 		}
-		if (!isMain(loadedName) && !dialogs.yesOrNo(I18n.fmt("clip.delete_confirm", loadedName), I18n.t("clip.title"))) {
+		if (!isMain(loadedName) && !dialogs.confirmDelete(I18n.fmt("clip.delete_confirm", loadedName), I18n.t("clip.title"))) {
 			return; // cancelled by user
 		}
 		String problem = delete();
@@ -594,7 +594,7 @@ public class ClipboardView extends JPanel implements Scrollable {
 		if (!area.isEditable() || area.getDocument().getLength() == 0) {
 			return;
 		}
-		if (dialogs.yesOrNo(I18n.fmt("clip.clear_confirm", loadedName), I18n.t("clip.title"))) {
+		if (dialogs.confirmDelete(I18n.fmt("clip.clear_confirm", loadedName), I18n.t("clip.title"))) {
 			area.setText("");
 		}
 	}

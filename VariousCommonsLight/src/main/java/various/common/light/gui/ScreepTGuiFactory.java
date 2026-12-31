@@ -33,8 +33,8 @@ public class ScreepTGuiFactory {
 
 	public static SafeLogger logger = new SafeLogger(ScreepTGuiFactory.class);
 
-	public static final Font DEFAULT_TEXT_AREA_FONT = new Font("Segoe UI", Font.PLAIN, 17);
-	public static final Font DEFAULT_BTN_FONT = new Font("Segoe UI", Font.PLAIN, 18);
+	public static final Font DEFAULT_TEXT_AREA_FONT = Fonts.of("Segoe UI", Font.PLAIN, 17);
+	public static final Font DEFAULT_BTN_FONT = Fonts.of("Segoe UI", Font.PLAIN, 18);
 
 	public static JRadioButton getRadioButton(String text, String tooltip, boolean opaque) {
 		JRadioButton checkBox = new JRadioButton();
@@ -133,7 +133,6 @@ public class ScreepTGuiFactory {
 	}
 
 	protected static String getStringSourcesSummary(List<File> selected) {
-		String outcome = I18n.t("ui.nothing_selected_drag_your_files_here");
 		int directories = 0;
 		int files = 0;
 		if(selected != null) {
@@ -145,11 +144,8 @@ public class ScreepTGuiFactory {
 			}
 		}
 
-		outcome = " Files selected: " + files + "\n";
-		outcome += " Directories selected: " + directories + "\n";
-		outcome += " (Hover this textArea to see details)";
-
-		return outcome;
+		return " " + I18n.fmt("ui.files_selected", files) + "\n " + I18n.fmt("ui.directories_selected", directories)
+				+ "\n " + I18n.t("ui.hover_this_textarea_to_see_details");
 	}
 
 	public static String nCellsLayoutStr(String layoutStr, int nTimes) {

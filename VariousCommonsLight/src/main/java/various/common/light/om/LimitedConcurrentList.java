@@ -311,6 +311,16 @@ public class LimitedConcurrentList <T>{
 		return builder.toString();
 	}
 
+	/** As {@link #toCharSeparatedString}, also for values that contain the separator: read it with {@link QuotedList#split} */
+	public String toQuotedString(String separator) {
+		List<String> values = new java.util.ArrayList<>();
+		for (T curr : getList()) {
+			values.add(curr instanceof File ? ((File) curr).getAbsolutePath()
+					: curr instanceof FileNamed ? ((FileNamed) curr).mFile.getAbsolutePath() : String.valueOf(curr));
+		}
+		return QuotedList.join(values, separator);
+	}
+
 	/**
 	 * Only for elements of type String[] or List<String> or Vector<String>
 	 * @param separator

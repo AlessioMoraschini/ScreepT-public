@@ -30,6 +30,7 @@ import java.util.Random;
 
 import javax.swing.JPanel;
 import javax.swing.Timer;
+import various.common.light.gui.Fonts;
 
 /**
  * Animated header of the user guide: teal pixel rain (the same language as the launcher and the home page),
@@ -107,7 +108,7 @@ public class GuideHeroPanel extends JPanel {
 	}
 
 	private static Font titleFont() {
-		Font f = new Font("Consolas", Font.BOLD, 46);
+		Font f = Fonts.of("Consolas", Font.BOLD, 46);
 		return f.getFamily().equalsIgnoreCase("Consolas") ? f : new Font(Font.MONOSPACED, Font.BOLD, 44);
 	}
 

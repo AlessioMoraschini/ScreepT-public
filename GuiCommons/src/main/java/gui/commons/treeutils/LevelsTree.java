@@ -53,6 +53,20 @@ public class LevelsTree extends JTree {
 	public void updateUI() {
 		super.updateUI();
 		adjustIndent();
+		keepSelectionReadable();
+	}
+
+	@Override
+	public void setBackground(Color background) {
+		super.setBackground(background);
+		keepSelectionReadable();
+	}
+
+	/** A light look on a dark tree (or the other way round) painted its own highlight under the text of the selected row: unreadable */
+	private void keepSelectionReadable() {
+		Color highlight = UIManager.getColor("Tree.selectionBackground");
+		boolean clash = highlight != null && getBackground() != null && TreeUtils.isDark(highlight) != TreeUtils.isDark(getBackground());
+		putClientProperty("JTree.paintSelection", clash ? Boolean.FALSE : null);
 	}
 
 	private void adjustIndent() {

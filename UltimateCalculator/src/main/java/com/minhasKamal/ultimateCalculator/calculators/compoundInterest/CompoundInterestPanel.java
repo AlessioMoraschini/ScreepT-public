@@ -13,6 +13,8 @@
  */
 package com.minhasKamal.ultimateCalculator.calculators.compoundInterest;
 
+import static com.minhasKamal.ultimateCalculator.utils.CalculatorText.tr;
+import static com.minhasKamal.ultimateCalculator.utils.CalculatorText.trAll;
 import static com.minhasKamal.ultimateCalculator.calculators.compoundInterest.CompoundInterestLevel.ADVANCED;
 import static com.minhasKamal.ultimateCalculator.calculators.compoundInterest.CompoundInterestLevel.BASIC;
 import static com.minhasKamal.ultimateCalculator.calculators.compoundInterest.CompoundInterestLevel.MEDIUM;
@@ -155,7 +157,7 @@ class CompoundInterestPanel extends JPanel {
 	private JPanel buildLevelBar() {
 
 		JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 6));
-		bar.add(new JLabel("Level:"));
+		bar.add(new JLabel(tr("Level:")));
 		ButtonGroup group = new ButtonGroup();
 		for (CompoundInterestLevel item : CompoundInterestLevel.values()) {
 			JToggleButton button = new JToggleButton(item.getLabel(), item == BASIC);
@@ -176,7 +178,7 @@ class CompoundInterestPanel extends JPanel {
 			table.setDefaultRenderer(Object.class, rightAligned());
 		}
 		tabs = new JTabbedPane();
-		tabs.addTab("Schedule", scrollWithHeader(schedule));
+		tabs.addTab(tr("Schedule"), scrollWithHeader(schedule));
 		sensitivityTab = scrollWithHeader(sensitivity);
 
 		JScrollPane leftScroll = new JScrollPane(buildLeftColumn(), ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
@@ -214,7 +216,7 @@ class CompoundInterestPanel extends JPanel {
 	private void updateSensitivityTab() {
 		int index = tabs.indexOfComponent(sensitivityTab);
 		if (level.includes(NERD) && index < 0) {
-			tabs.addTab("Sensitivity", sensitivityTab);
+			tabs.addTab(tr("Sensitivity"), sensitivityTab);
 		} else if (!level.includes(NERD) && index >= 0) {
 			tabs.removeTabAt(index);
 		}
@@ -232,7 +234,7 @@ class CompoundInterestPanel extends JPanel {
 		contributionFrequency = combo(CONTRIBUTION_FREQUENCIES, 0);
 		compounding = combo(COMPOUNDING_FREQUENCIES, 0);
 		timing = combo(new String[] { "End of period", "Start of period" }, 0);
-		continuous = new JCheckBox("Continuous compounding");
+		continuous = new JCheckBox(tr("Continuous compounding"));
 		continuous.addActionListener(event -> update());
 
 		JPanel inputs = new JPanel(new GridBagLayout());
@@ -412,7 +414,7 @@ class CompoundInterestPanel extends JPanel {
 		plan.setAnnualRatePercent(number(rate, "Annual rate"));
 		double yearsValue = number(years, "Years");
 		if (yearsValue != Math.rint(yearsValue)) {
-			throw new IllegalArgumentException("Years: whole number");
+			throw new IllegalArgumentException(tr("Years: whole number"));
 		}
 		plan.setYears((int) yearsValue);
 		if (is(Setting.CONTRIBUTION)) {
@@ -453,39 +455,39 @@ class CompoundInterestPanel extends JPanel {
 
 	private void showMessage(String text) {
 		message.setForeground(text.trim().isEmpty() ? UIManager.getColor("Label.foreground") : ERROR);
-		message.setText(text.trim().isEmpty() ? " " : "Check: " + text);
+		message.setText(text.trim().isEmpty() ? " " : tr("Check:") + " " + text);
 	}
 
 	private String assumptionsText() {
 		List<String> hidden = new ArrayList<String>();
 		if (!is(Setting.CONTRIBUTION)) {
-			hidden.add("no contributions");
+			hidden.add(tr("no contributions"));
 		}
 		if (!is(Setting.COMPOUNDING)) {
-			hidden.add("yearly compounding");
+			hidden.add(tr("yearly compounding"));
 		} else if (!is(Setting.CONTINUOUS)) {
-			hidden.add("no continuous compounding");
+			hidden.add(tr("no continuous compounding"));
 		}
 		if (!is(Setting.TIMING) && is(Setting.CONTRIBUTION)) {
-			hidden.add("contributions at the end of each period");
+			hidden.add(tr("contributions at the end of each period"));
 		}
 		if (!is(Setting.FEE)) {
-			hidden.add("no fees");
+			hidden.add(tr("no fees"));
 		}
 		if (!is(Setting.INFLATION)) {
-			hidden.add("no inflation");
+			hidden.add(tr("no inflation"));
 		}
 		if (!is(Setting.TAX)) {
-			hidden.add("no tax");
+			hidden.add(tr("no tax"));
 		}
-		return hidden.isEmpty() ? " " : "Assuming: " + String.join(", ", hidden) + ".";
+		return hidden.isEmpty() ? " " : tr("Assuming:") + " " + String.join(", ", hidden) + ".";
 	}
 
 	private void rebuildTableColumns() {
 		List<String> names = new ArrayList<String>();
 		for (Column column : Column.values()) {
 			if (level.includes(column.from)) {
-				names.add(column.label);
+				names.add(tr(column.label));
 			}
 		}
 		scheduleModel.setDataVector(new Object[0][0], names.toArray());
@@ -520,7 +522,7 @@ class CompoundInterestPanel extends JPanel {
 		int[] yearChoices = sensitivityYears(plan.getYears());
 		double[][] grid = CompoundInterestOperation.netBalanceGrid(plan, RATE_OFFSETS, yearChoices);
 		List<String> header = new ArrayList<String>();
-		header.add("Years");
+		header.add(tr("Years"));
 		for (double offset : RATE_OFFSETS) {
 			header.add(CompoundInterestFormat.percent(plan.getAnnualRatePercent() + offset));
 		}
@@ -602,7 +604,7 @@ class CompoundInterestPanel extends JPanel {
 		try {
 			return CompoundInterestOperation.parseDecimal(field.getText());
 		} catch (NumberFormatException e) {
-			throw new IllegalArgumentException(name + ": enter a number");
+			throw new IllegalArgumentException(tr(name) + tr(": enter a number"));
 		}
 	}
 
@@ -647,14 +649,14 @@ class CompoundInterestPanel extends JPanel {
 	}
 
 	private JComboBox<String> combo(String[] items, int selected) {
-		JComboBox<String> box = new JComboBox<String>(items);
+		JComboBox<String> box = new JComboBox<String>(trAll(items));
 		box.setSelectedIndex(selected);
 		box.addActionListener(event -> update());
 		return box;
 	}
 
 	private static JLabel label(String text) {
-		return new JLabel(text);
+		return new JLabel(tr(text));
 	}
 
 	private static JPanel beside(JComponent left, JComponent right) {

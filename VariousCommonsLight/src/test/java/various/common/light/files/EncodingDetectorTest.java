@@ -101,7 +101,7 @@ public class EncodingDetectorTest {
 		File f = file(TEXT.getBytes(Charset.forName("windows-1252")));
 		JTextArea area = new JTextArea();
 		assertTrue(FileWorker.appendFileTxtArea(f, area, true, EOL.LF, "windows-1252"));
-		assertEquals(TEXT + "\n", area.getText());
+		assertEquals(TEXT, area.getText());
 
 		File out = new File(tmp.getRoot(), "out.txt");
 		assertTrue(FileWorker.writeStringToFileEncoded(TEXT, out, true, "windows-1252"));

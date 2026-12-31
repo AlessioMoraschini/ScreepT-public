@@ -84,7 +84,7 @@ public class InstanceSignalTest {
 				new HashSet<>(InstanceSignal.takeFiles(signal, "FILE_")));
 		assertEquals("taken once", Collections.emptyList(), InstanceSignal.takeFiles(signal, "FILE_"));
 		assertTrue("the rest of the signal file stays", new String(Files.readAllBytes(signal.toPath()), "ISO-8859-1").contains("running=true"));
-		InstanceSignal.sendFiles(signal, "FILE_", b);
+		InstanceSignal.sendFiles(signal, "FILE_", new File("bad\0name.txt"), b); // a name that cannot be does not lose the others
 		assertEquals(Collections.singletonList(b.getCanonicalFile()), InstanceSignal.takeFiles(signal, "FILE_"));
 	}
 

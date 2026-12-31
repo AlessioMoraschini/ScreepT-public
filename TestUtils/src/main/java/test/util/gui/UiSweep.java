@@ -63,6 +63,15 @@ public final class UiSweep {
 	/** Class being built right now (named in the blocked-action log) */
 	private static volatile String current = "";
 
+	static {
+		try {
+			// a slow method is stopped by force: if Java was loading its ciphers there, they stay broken for the next tests of this JVM
+			javax.crypto.Cipher.getInstance("AES");
+		} catch (java.security.GeneralSecurityException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
 	public static final class Result {
 		public int tried;
 		public int built;

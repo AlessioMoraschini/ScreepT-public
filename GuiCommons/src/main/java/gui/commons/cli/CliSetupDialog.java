@@ -103,12 +103,12 @@ public class CliSetupDialog extends JDialog {
 		JPanel tools = new JPanel(new MigLayout("insets 0, gap 6 6, wrap 4", "[fill,sg][fill,sg][fill,sg][fill,sg]", ""));
 		tools.setOpaque(false);
 		for (CliTool tool : Scpt.tools()) {
-			JButton button = ToolStyle.button(tool.name(), null, tool.summary());
+			JButton button = I18n.userContent(ToolStyle.button(tool.name(), null, tool.summary())); // a word to type: "scpt search" in every language
 			button.addActionListener(e -> GuideHelp.open(getOwner(), GuideAnchors.cliTool(tool.name())));
 			tools.add(button);
 		}
 		// the Shell window itself, where this window is opened from
-		JButton shell = ToolStyle.button("shell", null, I18n.t("gui.interactive_terminal_a_real_shell_with"));
+		JButton shell = I18n.userContent(ToolStyle.button("shell", null, I18n.t("gui.interactive_terminal_a_real_shell_with")));
 		shell.addActionListener(e -> GuideHelp.open(getOwner(), GuideAnchors.SHELL));
 		tools.add(shell);
 		return tools;

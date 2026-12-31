@@ -125,6 +125,7 @@ class OptionsTree extends JTree {
 				setText(section(node).title());
 			}
 			setIcon(null);
+			setBackgroundNonSelectionColor(tree.getBackground()); // the one of a previous look can stay in the renderer
 			setFont(tree.getFont().deriveFont(node.getLevel() == 1 ? Font.BOLD : Font.PLAIN));
 			setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 8));
 			return this;

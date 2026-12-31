@@ -33,12 +33,15 @@ import javax.swing.tree.TreeCellRenderer;
 import org.apache.log4j.Logger;
 
 import gui.commons.general.MyFileView;
+import gui.commons.guistyle.scale.UiScaleManager;
 import gui.commons.treeutils.TreeUtils;
 import various.common.light.files.om.FileNamed;
+import various.common.light.gui.Fonts;
+import various.common.light.i18n.I18n;
 
 public class FileNameCellRenderer implements TreeCellRenderer {
 
-	public static Font fileFont = new Font("Segoe UI", Font.PLAIN, 14);
+	public static Font fileFont = Fonts.of("Segoe UI", Font.PLAIN, 14);
 
 	static Logger logger = Logger.getLogger(FileNameCellRenderer.class);
 
@@ -56,7 +59,8 @@ public class FileNameCellRenderer implements TreeCellRenderer {
 
 		treeRef = new JTree();
 
-		iconContainer = new JLabel();
+		iconContainer = I18n.userContent(new JLabel());
+		iconContainer.putClientProperty(UiScaleManager.EXCLUDE_PROPERTY, true); // scaled below, at every row
 		iconContainer.setForeground(Color.LIGHT_GRAY);
 		container.add(iconContainer);
     }
@@ -79,7 +83,7 @@ public class FileNameCellRenderer implements TreeCellRenderer {
 				iconContainer.setIcon(fileView.getIcon(selectedFile, directory));
 				String name = selectedFile.getName();
 				iconContainer.setText(name.isEmpty() ? selectedFile.getPath() : name);
-				iconContainer.setFont(fileFont);
+				iconContainer.setFont(UiScaleManager.scaled(fileFont));
 				container.setToolTipText(selectedFile.getAbsolutePath());
 
 			}

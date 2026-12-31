@@ -18,6 +18,7 @@
 
 package com.minhasKamal.ultimateCalculator.calculators.primeNumberHunter;
 
+import static com.minhasKamal.ultimateCalculator.utils.CalculatorText.tr;
 
 /**
  * My most improved version of haunting prime numbers. As finding prime number is very time consuming,
@@ -41,7 +42,7 @@ public class PrimeNumberHunterOperation {
 			result="2, ";
 		}
 		if(finish<2){
-			result="No Number Found!";
+			result=tr("No Number Found!");
 			return result;
 		}
 		
@@ -137,7 +138,7 @@ public class PrimeNumberHunterOperation {
 		    }
 	    }
 		 
-	    result=result + "End.";
+	    result=result + tr("End.");
 	    
 		return result;
 	}

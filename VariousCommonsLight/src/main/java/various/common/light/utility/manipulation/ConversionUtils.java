@@ -31,6 +31,7 @@ import javax.swing.text.JTextComponent;
 
 import various.common.light.om.HslColor;
 import various.common.light.utility.string.StringWorker;
+import various.common.light.gui.Fonts;
 
 public class ConversionUtils {
 
@@ -183,16 +184,16 @@ public class ConversionUtils {
 		int size;
 		try {
 			if (font.length != 3) {
-				return new Font("Segoe UI", Font.PLAIN, 18);
+				return Fonts.of("Segoe UI", Font.PLAIN, 18);
 			}
 			type = font[0];
 			style = Integer.parseInt(font[1]);
 			size = Integer.parseInt(font[2]);
 		} catch (Exception e) {
-			return new Font("Segoe UI", Font.PLAIN, 18);
+			return Fonts.of("Segoe UI", Font.PLAIN, 18);
 		}
 
-		return new Font(type, style, size);
+		return Fonts.of(type, style, size);
 	}
 
 	/**
@@ -214,7 +215,7 @@ public class ConversionUtils {
 			return defaultFont;
 		}
 
-		return new Font(type, style, size);
+		return Fonts.of(type, style, size);
 	}
 
 	/**

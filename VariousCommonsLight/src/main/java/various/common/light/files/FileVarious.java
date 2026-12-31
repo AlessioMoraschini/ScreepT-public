@@ -25,6 +25,8 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.nio.charset.Charset;
+import java.nio.charset.CharsetEncoder;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -576,13 +578,50 @@ public class FileVarious {
 		int j = 0;
 		for(String s : filePaths) {
 			if (!END_ARGS_SECTION.equals(s)) {
-				argumentsFiles[j] = new File(s);
+				argumentsFiles[j] = fileOfArgument(s);
 			}else {
 				break;
 			}
 			j++;
 		}
 		return argumentsFiles;
+	}
+
+	/**
+	 * A file received on the command line. On Windows Java gets a '?' in place of every character that is not in the code page of the
+	 * system (a Chinese name on an Italian PC arrives as "??.txt"): the real name is looked for in its folder, and used if only one can be.
+	 */
+	public static File fileOfArgument(String path) {
+		File file = new File(path);
+		if (path.indexOf('?') < 0 || path.startsWith("\\\\?") || file.exists()) {
+			return file;
+		}
+		File folder = file.getParentFile() == null ? null : fileOfArgument(file.getParent());
+		String[] names = (folder == null ? new File("").getAbsoluteFile() : folder).list();
+		String found = null;
+		for (String name : names == null ? new String[0] : names) {
+			if (looksLike(name, file.getName())) {
+				if (found != null) {
+					return file; // it could be more than one: better none than the wrong one
+				}
+				found = name;
+			}
+		}
+		return found == null ? new File(folder, file.getName()) : new File(folder, found);
+	}
+
+	private static boolean looksLike(String name, String received) {
+		if (name.length() != received.length()) {
+			return false;
+		}
+		CharsetEncoder codePage = Charset.forName(System.getProperty("sun.jnu.encoding", "US-ASCII")).newEncoder();
+		for (int i = 0; i < name.length(); i++) {
+			char c = name.charAt(i);
+			if (c != received.charAt(i) && (received.charAt(i) != '?' || codePage.canEncode(c))) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	public static List<String> getStringListFromFiles(List<File> filePaths){
@@ -716,6 +755,11 @@ public class FileVarious {
 	 * NB newExtension must not be preceeded by a dot
 	 * NB defaultExtension not must be preceeded by a dot
 	 */
+	/** The name typed by the user with the wanted extension added if it is not there: "Backup v1.5" is "Backup v1.5.zip", not "Backup v1.zip" */
+	public static File withExtension(File file, String extension) {
+		return file == null || file.getName().toLowerCase().endsWith(extension.toLowerCase()) ? file : new File(file.getAbsolutePath() + extension);
+	}
+
 	public static File changeExtensionForceDot(File file, String newExtension) {
 
 		if(newExtension == null || file == null) {
@@ -993,22 +1037,17 @@ public class FileVarious {
 	}
 
 	/**
-	 * Checks if the root of the given path is defined in current file system
+	 * Checks if the path is complete and its root (disk or shared folder) exists; "/" and "\", upper and lower case are the same on Windows
 	 * @param path
 	 * @return
 	 */
 	public static boolean isPathRootValid(String path) {
-		// Root path validation
-		boolean rootOK = false;
-		for (File curr : File.listRoots()) {
-			// check for every existing root until one matches
-			if (path.startsWith(curr.getAbsolutePath())) {
-				rootOK = true;
-				break;
-			}
+		try {
+			java.nio.file.Path complete = java.nio.file.Paths.get(path);
+			return complete.isAbsolute() && java.nio.file.Files.exists(complete.getRoot());
+		} catch (java.nio.file.InvalidPathException e) {
+			return false;
 		}
-
-		return rootOK;
 	}
 
 	public static boolean isFileSonOfDir(File file, File dir) {

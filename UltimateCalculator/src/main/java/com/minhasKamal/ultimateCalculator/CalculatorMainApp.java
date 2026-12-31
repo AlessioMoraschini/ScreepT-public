@@ -27,6 +27,7 @@ import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
 
 import com.minhasKamal.ultimateCalculator.calculators.simpleCalculator.SimpleCalculator;
+import com.minhasKamal.ultimateCalculator.mainFrame.UltimateCalculatorFrameGui;
 
 
 public class CalculatorMainApp extends Thread{
@@ -92,8 +93,20 @@ public class CalculatorMainApp extends Thread{
 	public static CalculatorMainApp getInstance(JFrame parentCaller) {
 		if(singletonInstance == null || !CalculatorMainApp.active)
 			singletonInstance = new CalculatorMainApp(parentCaller);
+		else
+			bringToFront();
 		
 		return singletonInstance;
+	}
+
+	/** Already open, maybe behind the other windows: asking for it again must show it */
+	private static void bringToFront() {
+		for (java.awt.Window w : java.awt.Window.getWindows()) {
+			if (w instanceof UltimateCalculatorFrameGui && w.isShowing()) {
+				((JFrame) w).setState(JFrame.NORMAL);
+				w.toFront();
+			}
+		}
 	}
 
 }

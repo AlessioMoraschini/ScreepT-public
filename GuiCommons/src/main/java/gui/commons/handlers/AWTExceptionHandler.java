@@ -23,6 +23,7 @@ import javax.swing.SwingUtilities;
 import gui.commons.dialogutils.JOptionHelperExtended;
 import initializer.configs.arch.InitOwner;
 import resources.GeneralConfig;
+import various.common.light.i18n.I18n;
 import various.common.light.runtime.IParametricRunnable;
 import various.common.light.runtime.ParametricExceptionThread;
 import various.common.light.utility.log.SafeLogger;
@@ -33,19 +34,22 @@ public class AWTExceptionHandler implements Thread.UncaughtExceptionHandler{
 		
 	public volatile static int N_OF_DIALOG_OPENED = 0;
 
-	public static final Object[] options = new Object[] { "Kill Application", "Continue" };
-	
 	public static final String ERROR_FILE_REASONS = " reasons could be that file does not exist or contains errors ";
 	public static final String CRITICAL_ERROR_MSG = "Critical error spotted: it's possible that Application won't behave normally, until next restart.\n ";
-	public static String DIALOG_USER_ERR_INFO;
 	
 	IParametricRunnable doAfterError;
 	Thread doAfterErrorThread;
 	InitOwner initOwner;
 	
-	public static void init() {
-		DIALOG_USER_ERR_INFO = "You can export Logs going under help menu -> export logs: export them on your pc and send them to the mail ("+GeneralConfig.MAIL_BUGS
-				+") if you want to signal this problem. You can find more infos on: " + GeneralConfig.WEBSITE + "\n\n";
+	/** Shows the error and asks what to do: true if the user wants to close ScreepT */
+	public static boolean askToClose(JOptionHelperExtended dialogs, Throwable t, boolean critical) {
+		Object[] options = { I18n.t("err.close_app"), I18n.t("err.go_on") };
+		String msg = (t instanceof OutOfMemoryError ? I18n.t("err.out_of_memory") + "\n\n" : "")
+				+ I18n.t(critical ? "err.critical" : "err.not_critical") + "\n\n"
+				+ I18n.fmt("err.report", GeneralConfig.MAIL_BUGS, GeneralConfig.WEBSITE) + "\n\n" + t.getClass().getCanonicalName();
+		Object choice = critical ? dialogs.errorScroll(msg, I18n.t("common.an_error_occurred"), t, options, JOptionHelperExtended.YES_OR_NO)
+				: dialogs.warnScroll(msg, I18n.t("common.an_error_occurred"), t, options, JOptionHelperExtended.YES_OR_NO);
+		return options[0].equals(choice);
 	}
 	
 	/**
@@ -102,36 +106,12 @@ public class AWTExceptionHandler implements Thread.UncaughtExceptionHandler{
 			
 			try {
 			
-				// Default: continue
-				Object res = options[1];
-				
-				if (ParametricExceptionThread.isCriticalError(t)) {
-
-					String outOfMemoryPreamble = t instanceof OutOfMemoryError ? 
-							"Not Enough RAM memory allocated to this process, to solve this you can increase the max memory option in launcher panel.\n\n" : "";
-					res = new JOptionHelperExtended(null).errorScroll(
-							outOfMemoryPreamble + CRITICAL_ERROR_MSG + DIALOG_USER_ERR_INFO + t.getClass().getCanonicalName(), 
-							"Critical Error",
-							t, 
-							options, 
-							JOptionHelperExtended.YES_OR_NO);
-					
-				}else{
-					if (initOwner.getInitializer().getGenOpt().isExceptionAdvicesEnabled()) {
-						res = new JOptionHelperExtended(null).warnScroll(
-								"An Exception occurred, but I'm still here ;) "
-										+ "\n\n(if you don't want to see this message you can disable it going to preferences->general options and deselecting the related checkbox)\n\n => PRESS \"Kill Application\" IF YOU WANT TO CLOSE, TRYING TO SAVE CURRENT WORK\n\n =>"
-										+ DIALOG_USER_ERR_INFO + t.getClass().getCanonicalName(),
-								"An Exception Occurred", t, options, JOptionHelperExtended.YES_OR_NO);
-					}else {
-						// default continue on exception
-						res = options[1];
-					}
-					
-				}
+				boolean critical = ParametricExceptionThread.isCriticalError(t);
+				boolean kill = (critical || initOwner.getInitializer().getGenOpt().isExceptionAdvicesEnabled())
+						&& askToClose(new JOptionHelperExtended(null), t, critical);
 				
 				// IF not kill then return back, Else call the parametricRun with current exception
-				if (options[0].equals(res)) {
+				if (kill) {
 					logger.error("AWT UNHANDLED EXCEPTION DETECTED: ", t);
 					doAfterError.parametricRun(t);
 				}

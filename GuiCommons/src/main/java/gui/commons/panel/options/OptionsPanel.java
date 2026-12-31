@@ -34,6 +34,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
+import javax.swing.SwingUtilities;
 import javax.swing.RootPaneContainer;
 import javax.swing.Scrollable;
 import javax.swing.SwingConstants;
@@ -58,7 +59,6 @@ public class OptionsPanel extends JPanel implements Scrollable {
 	/** The longest page scrolls instead of making a tall window, empty with all the others */
 	private static final int PAGE_MAX_HEIGHT = 620;
 	private static final int TREE_WIDTH = 230;
-	private static final int TREE_MIN_WIDTH = 140;
 	private static final Insets DEFAULT_FRAME_INSETS = new Insets(39, 8, 8, 8);
 
 	private final List<OptionSection> sections = new ArrayList<>();
@@ -110,12 +110,22 @@ public class OptionsPanel extends JPanel implements Scrollable {
 		JScrollPane page = scroller(this);
 		page.getVerticalScrollBar().setUnitIncrement(SCROLL_UNIT);
 		JScrollPane index = scroller(tree);
-		index.setMinimumSize(new Dimension(TREE_MIN_WIDTH, 0));
-		index.setPreferredSize(new Dimension(Math.max(TREE_WIDTH, tree.getPreferredSize().width + FIT_EXTRA_WIDTH), 0));
+		fitIndex(index);
 		JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, true, index, page);
 		split.setBorder(BorderFactory.createEmptyBorder());
 		split.setResizeWeight(0);
+		// interface size applied after the window is built: the names of the sections grow
+		tree.addPropertyChangeListener("font", e -> SwingUtilities.invokeLater(() -> {
+			fitIndex(index);
+			split.resetToPreferredSizes();
+		}));
 		return split;
+	}
+
+	private void fitIndex(JScrollPane index) {
+		Dimension size = new Dimension(Math.max(TREE_WIDTH, tree.getPreferredSize().width + FIT_EXTRA_WIDTH), 0);
+		index.setPreferredSize(size);
+		index.setMinimumSize(size); // with little room the page shrinks (it scrolls), the names are not cut
 	}
 
 	private static JScrollPane scroller(Component view) {

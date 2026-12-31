@@ -18,6 +18,7 @@
 
 package com.minhasKamal.ultimateCalculator.notifications.message;
 
+import static com.minhasKamal.ultimateCalculator.utils.CalculatorText.tr;
 
 import java.awt.Component;
 import java.awt.KeyboardFocusManager;
@@ -50,7 +51,7 @@ public class Message {
 	public Message(String message, int messageType) {
 		Window active = KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow();
 		Component owner = active != null ? active : CalculatorMainApp.parentCallerFrame;
-		JDialog dialog = createPane(message, messageType).createDialog(owner, "Calculator");
+		JDialog dialog = createPane(tr(message), messageType).createDialog(owner, tr("Calculator"));
 		dialog.setVisible(true);
 		dialog.dispose();
 	}

@@ -41,6 +41,8 @@ final class TextTranslator {
 
 	private static final String LOWER = "#lc#";
 	private static final String[] SUFFIXES = {":", "...", "…", " *", " (*)"};
+	/** " of ", " at ", " lines": too little to say which text it is */
+	private static final int FEW_LETTERS = 5;
 	private static final Pattern PLACEHOLDER = Pattern.compile("\\{(\\d)\\}");
 	private static final Pattern SHORTCUT = Pattern.compile("^(\\[[^\\]]{1,40}\\]\\s*)(.+)$", Pattern.DOTALL);
 	private static final Pattern SENTENCES = Pattern.compile("(?<=[.!?])\\s+");
@@ -55,15 +57,18 @@ final class TextTranslator {
 		final String translation;
 		final int[] numbers;
 		final int keyLength;
+		/** "{0} of {1}" is for "3 of 12", its last value is a number: with any value it would also translate the middle of a sentence, or of the name of a file */
+		final boolean onlyNumbers;
 		private volatile Pattern pattern;
 
-		Template(String head, String tail, String regex, String translation, int[] numbers, int keyLength) {
+		Template(String head, String tail, String regex, String translation, int[] numbers, int keyLength, boolean onlyNumbers) {
 			this.head = head;
 			this.tail = tail;
 			this.regex = regex;
 			this.translation = translation;
 			this.numbers = numbers;
 			this.keyLength = keyLength;
+			this.onlyNumbers = onlyNumbers;
 		}
 
 		/** The match of the whole text, null when it does not match */
@@ -77,7 +82,7 @@ final class TextTranslator {
 				pattern = compiled;
 			}
 			Matcher matcher = compiled.matcher(text);
-			return matcher.matches() ? matcher : null;
+			return matcher.matches() && (!onlyNumbers || Character.isDigit(matcher.group(matcher.groupCount()).charAt(0))) ? matcher : null;
 		}
 	}
 
@@ -95,6 +100,9 @@ final class TextTranslator {
 			if (translation == null) {
 				continue;
 			}
+			if (I18n.isOfASection(entry.getKey())) {
+				continue;
+			}
 			String source = entry.getValue();
 			if (entry.getKey().startsWith("prefix.")) {
 				prefixes.add(new String[] {source, translation});
@@ -102,6 +110,14 @@ final class TextTranslator {
 			}
 			table.put(source, translation);
 			table.put(LOWER + source.toLowerCase(Locale.ROOT), translation);
+			// "File: " is looked for without the spaces around it, that are put back afterwards
+			String trimmed = source.trim();
+			if (trimmed.length() != source.length() && !trimmed.isEmpty()) {
+				table.putIfAbsent(trimmed, translation.trim());
+				table.putIfAbsent(LOWER + trimmed.toLowerCase(Locale.ROOT), translation.trim());
+				source = trimmed;
+				translation = translation.trim();
+			}
 			Template template = templateOf(source, translation);
 			if (template != null) {
 				templates.add(template);
@@ -137,7 +153,8 @@ final class TextTranslator {
 		for (int i = 0; i < order.length; i++) {
 			order[i] = numbers.get(i);
 		}
-		return new Template(head, key.substring(last), regex.toString(), translation, order, key.length());
+		long letters = PLACEHOLDER.matcher(key).replaceAll("").chars().filter(Character::isLetter).count();
+		return new Template(head, key.substring(last), regex.toString(), translation, order, key.length(), head.isEmpty() && letters > 0 && letters <= (order.length == 1 ? FEW_LETTERS + 2 : FEW_LETTERS));
 	}
 
 	boolean isEmpty() {
@@ -190,7 +207,7 @@ final class TextTranslator {
 		}
 		Matcher body = HTML_BODY.matcher(core);
 		if (body.matches()) {
-			String found = lookup(body.group(2).trim());
+			String found = lookupPlain(body.group(2).trim());
 			return found == null ? null : body.group(1) + found + body.group(3);
 		}
 		String inner = core.substring(6);
@@ -199,8 +216,14 @@ final class TextTranslator {
 			closing = inner.substring(inner.length() - 7);
 			inner = inner.substring(0, inner.length() - 7);
 		}
-		String found = lookup(inner.trim());
+		String found = lookupPlain(inner.trim());
 		return found == null ? null : core.substring(0, 6) + found + closing;
+	}
+
+	/** Without tags inside it is one text only, that may have variable parts */
+	private String lookupPlain(String text) {
+		String found = lookup(text);
+		return found == null && text.indexOf('<') < 0 ? translateTemplate(text) : found;
 	}
 
 	/** The variable parts are kept (and translated, if they are texts of the pack) */
@@ -294,7 +317,7 @@ final class TextTranslator {
 		Matcher shortcut = SHORTCUT.matcher(core);
 		if (shortcut.matches()) {
 			// "[Ctrl + S] Save current file": the key is the description, the shortcut stays as it is
-			String description = lookup(shortcut.group(2).trim());
+			String description = lookupPlain(shortcut.group(2).trim());
 			if (description != null) {
 				return shortcut.group(1) + description;
 			}

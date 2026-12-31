@@ -27,6 +27,8 @@ import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.Toolkit;
 import java.awt.Window;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 
 import javax.swing.JComponent;
 import javax.swing.JDialog;
@@ -34,6 +36,7 @@ import javax.swing.JFrame;
 import javax.swing.JScrollPane;
 import javax.swing.RootPaneContainer;
 import javax.swing.ScrollPaneConstants;
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.UIManager;
 
@@ -104,6 +107,24 @@ public final class DialogFit {
 			window.setLocationRelativeTo(owner);
 		} else {
 			window.setLocation(screen.x + Math.max(0, (screen.width - window.getWidth()) / 2), screen.y + Math.max(0, (screen.height - window.getHeight()) / 2));
+		}
+		window.addWindowListener(new WindowAdapter() {
+			@Override
+			public void windowOpened(WindowEvent e) {
+				window.removeWindowListener(this);
+				SwingUtilities.invokeLater(() -> growToContent(window, scroll, maxW, maxH));
+			}
+		});
+	}
+
+	/** The texts are translated while the window opens and can be longer than the ones it was measured with */
+	static void growToContent(Window window, JScrollPane scroll, int maxW, int maxH) {
+		Dimension pref = scroll.getViewport().getView().getPreferredSize();
+		int w = Math.min(maxW, Math.max(scroll.getWidth(), pref.width + 4));
+		int h = Math.min(maxH, Math.max(scroll.getHeight(), pref.height + 4));
+		if (w > scroll.getWidth() || h > scroll.getHeight()) {
+			window.setSize(window.getWidth() + w - scroll.getWidth(), window.getHeight() + h - scroll.getHeight());
+			window.validate();
 		}
 	}
 

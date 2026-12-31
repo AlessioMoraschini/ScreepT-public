@@ -1,8 +1,11 @@
 package plugin.external.root.texteditor;
 
 import java.awt.Component;
+import java.awt.GraphicsDevice;
+import java.awt.GraphicsEnvironment;
 import java.awt.KeyboardFocusManager;
 import java.awt.KeyEventDispatcher;
+import java.awt.Rectangle;
 import java.awt.Window;
 import java.awt.event.KeyEvent;
 import java.awt.event.WindowAdapter;
@@ -71,12 +74,39 @@ public class JMeldLauncher implements Runnable {
 		frame.add(jmeldPanel);
 		JMeldZoomSupport.install(frame, jmeldPanel);
 		frame.setIconImage(ImageUtil.getImageIcon("jmeld-small").getImage());
+		// JMeld remembers the size of the window: with the margin ScreepT gives to a new one it would grow at every opening
+		frame.getRootPane().putClientProperty("screept.windowMargin.disabled", Boolean.TRUE);
 		new WindowPreference(frame.getTitle(), frame);
+		if (JMELD_FIRST_BOUNDS.equals(frame.getBounds()) || !isOnAScreen(frame.getBounds())) {
+			Window active = KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow();
+			frame.setBounds(firstBounds((active != null ? active : frame).getGraphicsConfiguration().getBounds()));
+		}
 		installClosing(frame, jmeldPanel);
 		frame.setVisible(true);
 		frame.toFront();
 		jmeldPanel.openComparison(fileNameList);
 
+	}
+
+	/** The bounds JMeld gives to a window never opened before: tiny, in the corner of the main screen */
+	private static final Rectangle JMELD_FIRST_BOUNDS = new Rectangle(0, 0, 500, 400);
+
+	/** False when the window was closed on a monitor that is not connected any more */
+	private static boolean isOnAScreen(Rectangle bounds) {
+		for (GraphicsDevice device : GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices()) {
+			Rectangle seen = device.getDefaultConfiguration().getBounds().intersection(bounds);
+			if (seen.width >= 100 && seen.height >= 100) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Large enough for two files side by side, in the middle of the screen */
+	static Rectangle firstBounds(Rectangle screen) {
+		int width = screen.width * 8 / 10;
+		int height = screen.height * 8 / 10;
+		return new Rectangle(screen.x + (screen.width - width) / 2, screen.y + (screen.height - height) / 2, width, height);
 	}
 
 	// ---------------------------------------------------------------- closing

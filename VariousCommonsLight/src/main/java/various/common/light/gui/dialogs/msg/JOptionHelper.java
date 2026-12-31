@@ -63,6 +63,7 @@ import various.common.light.gui.GuiUtils;
 import various.common.light.gui.ScreenMemory;
 import various.common.light.utility.log.SafeLogger;
 import various.common.light.utility.string.StringWorker;
+import various.common.light.gui.Fonts;
 
 /**
  * Message, question and input dialogs of the application.
@@ -313,9 +314,13 @@ public class JOptionHelper {
 		return showYNMessageCommon(msg, msg, QUESTION, false, false, false);
 	}
 
+	/** Question before something that cannot be taken back: "No" is the default button, so Enter pressed by habit deletes nothing */
+	public boolean confirmDelete(String msg, String title) {
+		return Boolean.TRUE.equals(showYNOrNullDialogWarn(msg, title));
+	}
+
 	public boolean askOverwriteFile(File file) {
-		String msg = GuiUtils.encapsulateInHtml("<b>File already exists</b>, do you want to overwrite it?<br>" + file);
-		return yesOrNo(msg, "Overwrite?");
+		return yesOrNo(various.common.light.i18n.I18n.fmt("msg.file_exists_overwrite_q", file), "Overwrite?");
 	}
 
 	/** @return {@link #OK} for yes, {@link #NO} for no, {@link #CANC} for cancel or when closed (X, Esc) */
@@ -564,7 +569,7 @@ public class JOptionHelper {
 		textArea.setLineWrap(true);
 		textArea.setWrapStyleWord(true);
 		textArea.setMargin(new Insets(6, 6, 6, 6));
-		textArea.setFont(new Font("Segoe UI", Font.PLAIN, 18));
+		textArea.setFont(Fonts.of("Segoe UI", Font.PLAIN, 18));
 		textArea.setCaretPosition(0);
 
 		JScrollPane scrollPane = new JScrollPane(textArea);

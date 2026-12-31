@@ -31,6 +31,7 @@ import java.util.Map;
 import initializer.configs.impl.INItializer;
 import resources.GeneralConfig;
 import various.common.light.files.om.FileNamed;
+import various.common.light.gui.Fonts;
 import various.common.light.om.LimitedConcurrentList;
 import various.common.light.utility.string.StringWorker.EOL;
 
@@ -40,7 +41,7 @@ public class TextEditorOption {
 
 	private static Font firstInstalledFont(int size) {
 		for (String family : FONT_FAMILIES) {
-			Font font = new Font(family, Font.PLAIN, size);
+			Font font = Fonts.of(family, Font.PLAIN, size);
 			if (family.equalsIgnoreCase(font.getFamily(java.util.Locale.ENGLISH))) {
 				return font;
 			}
@@ -362,7 +363,7 @@ public class TextEditorOption {
 				targetList.getList().removeAll(toRemove);
 			}
 			targetList.addLast(new FileNamed(toAdd));
-			parentConfig.writeSingleValue(INItializer.TEXT_EDITOR_OPT, varToSave, targetList.toCharSeparatedString(","));
+			parentConfig.writeSingleValue(INItializer.TEXT_EDITOR_OPT, varToSave, targetList.toQuotedString(","));
 		}
 	}
 

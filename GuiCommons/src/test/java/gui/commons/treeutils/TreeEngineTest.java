@@ -429,4 +429,31 @@ public class TreeEngineTest {
 		other.delete();
 		root.delete();
 	}
+
+	/** A light look on a dark tree: the name of the selected row was light on a light highlight */
+	@Test
+	public void theSelectedRowStaysReadableWhenTheLookAndTheTreeDisagree() throws Exception {
+		javax.swing.LookAndFeel before = javax.swing.UIManager.getLookAndFeel();
+		try {
+			for (boolean lightLook : new boolean[] {true, false}) {
+				if (lightLook) {
+					gui.commons.guistyle.laf.ScreepTLightLaf.apply();
+				} else {
+					gui.commons.guistyle.laf.ScreepTDarkLaf.apply();
+				}
+				for (Color background : new Color[] {new Color(0x15161C), Color.WHITE}) {
+					LevelsTree tree = new LevelsTree(new DefaultTreeModel(new DefaultMutableTreeNode("root")));
+					tree.setBackground(background);
+					tree.setSize(200, 40);
+					tree.setSelectionRow(0);
+					java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(200, 40, java.awt.image.BufferedImage.TYPE_INT_RGB);
+					tree.paint(image.getGraphics());
+					Color row = new Color(image.getRGB(190, tree.getRowBounds(0).y + 3));
+					assertEquals("light look " + lightLook + ", tree " + background + ", row " + row, TreeUtils.isDark(background), TreeUtils.isDark(row));
+				}
+			}
+		} finally {
+			javax.swing.UIManager.setLookAndFeel(before);
+		}
+	}
 }

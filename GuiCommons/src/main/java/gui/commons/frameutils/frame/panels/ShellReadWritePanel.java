@@ -10,11 +10,10 @@ import java.awt.Rectangle;
 import java.awt.SystemColor;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
-import java.io.BufferedReader;
+import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.io.UnsupportedEncodingException;
 import java.util.ArrayList;
@@ -197,6 +196,8 @@ public class ShellReadWritePanel extends ParentPanel {
 		checkBoxConcatenation.setBackground(Color.DARK_GRAY);
 		checkBoxAutoscroll.setForeground(SystemColor.menu);
 		checkBoxAutoscroll.setBackground(Color.DARK_GRAY);
+		checkBoxInteractive.setForeground(SystemColor.menu);
+		checkBoxInteractive.setBackground(Color.DARK_GRAY);
 		lblCurrentFile.setForeground(SystemColor.menu);
 		lblCurrentFile.setBackground(Color.DARK_GRAY);
 		lblInteractiveInputDescription.setForeground(SystemColor.menu);
@@ -341,7 +342,7 @@ public class ShellReadWritePanel extends ParentPanel {
 		outputTextArea = ScreepTGuiFactory.getTextArea(Color.DARK_GRAY, Color.WHITE, Color.WHITE, ScreepTGuiFactory.DEFAULT_TEXT_AREA_FONT.deriveFont(GeneralConfig.SHELL_PANEL_FONT_SIZE));
 		outputTextArea.setEditable(false);
 		outputTextArea.setCursor(GuiUtils.CURSOR_TEXT);
-		outputTextArea.setText("I'm ready to launch your commands ;)");
+		outputTextArea.setText(I18n.t("ui.i_m_ready_to_launch_your"));
 		scrollPaneBottom.setViewportView(outputTextArea);
 
 		commandTextArea.requestFocusInWindow();
@@ -687,7 +688,7 @@ public class ShellReadWritePanel extends ParentPanel {
 						error = readProcessOutput(process.getErrorStream(), true);
 
 					} else {
-						batFile = writeInitBatShAndGetPath(command + "\n exit");
+						batFile = ShellCommands.writeScript(command + "\n exit").getName();
 						outputTextArea.append("\n\n ##############################################\n\n "
 								+ " >> Temp file launched: \n\n" + batFile + "\n\n");
 						process = SysUtils.launchBatchOrBashSimple(batFile);
@@ -866,38 +867,21 @@ public class ShellReadWritePanel extends ParentPanel {
 		return builder.start();
 	}
 
-	private static String writeInitBatShAndGetPath(String commandList) throws IOException {
-
-		String initFilePath = (new OSinfo().isWindows())? "TEMP_SHELL_EXECUTABLE.bat" : "TEMP_SHELL_EXECUTABLE.sh";
-		logger.info("Creating batch/bash file : " + initFilePath);
-
-		// write commands to build bash/batch starter file
-		boolean written = FileWorker.writeStringToFile(commandList, new File(initFilePath), false);
-
-		String msg = (written)? "Write completed correctly :)" : "Write not succeded for some error :(";
-		logger.info(msg);
-
-		return initFilePath;
-	}
-
 	private void stopProcess() throws InterruptedException {
 		if(this.process != null)
-			this.process.destroyForcibly().waitFor();
+			ShellCommands.stop(this.process);
 
 		this.process = null;
 		setInteractiveInputMode(false);
 	}
 
 	private Thread readProcessOutput(InputStream inputStream, boolean errorStream) throws UnsupportedEncodingException {
-//		Charset charset = Charset.forName(new OSinfo().isWindows() && Charset.isSupported("UTF-16LE")
-//				? "UTF-16"
-//				: "UTF-8");
 		Runnable readerAction = () -> {
-			BufferedReader reader = null;
+			BufferedInputStream reader = null;
 			try {
-				reader = new BufferedReader(new InputStreamReader(inputStream));
+				reader = new BufferedInputStream(inputStream);
 				String line = null;
-				while ((line = reader.readLine()) != null) {
+				while ((line = ShellCommands.readLine(reader)) != null) {
 					final String currLine = line;
 					SwingUtilities.invokeLater(() -> {
 						outputTextArea.append(errorStream ? ("ERROR: " + currLine) : currLine);

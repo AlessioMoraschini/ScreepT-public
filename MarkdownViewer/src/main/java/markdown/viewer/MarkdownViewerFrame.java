@@ -99,6 +99,7 @@ import io.github.furstenheim.CopyDown;
 import net.miginfocom.swing.MigLayout;
 import various.common.light.files.FileVarious;
 import various.common.light.files.FileWorker;
+import various.common.light.i18n.I18n;
 import various.common.light.gui.GuiUtils;
 import various.common.light.utility.string.StringWorker;
 
@@ -178,6 +179,9 @@ public class MarkdownViewerFrame extends ParentFrame {
 
 	// state
 	private File htmlFile, markdownFile;
+	/** In English, not an id: an older ScreepT that does not have it translated still shows it */
+	private static final String CHANGED_OUTSIDE = "{0} was changed by another program after you opened it.\nSave anyway, losing those changes?";
+	private final TextFile textFile = new TextFile();
 	private String savedMarkdown = "";
 	private String savedHtml = "";
 	private Source source = Source.MARKDOWN;
@@ -207,7 +211,7 @@ public class MarkdownViewerFrame extends ParentFrame {
 			htmlStr = "";
 		else
 			try {
-				htmlStr = FileWorker.readFileAsString(html);
+				htmlStr = TextFile.textOf(html);
 			} catch (IOException e) {
 				htmlStr = "";
 			}
@@ -216,7 +220,7 @@ public class MarkdownViewerFrame extends ParentFrame {
 			markdownStr = "";
 		else
 			try {
-				markdownStr = FileWorker.readFileAsString(markdown);
+				markdownStr = textFile.read(markdown);
 			} catch (IOException e) {
 				markdownStr = "";
 			}
@@ -251,10 +255,12 @@ public class MarkdownViewerFrame extends ParentFrame {
 				}
 				markdownFile = chosen;
 			}
+			if(textFile.changedOutside(markdownFile) && !dialogHelper.yesOrNo(I18n.fmt(CHANGED_OUTSIDE, markdownFile.getName()), "Overwrite?"))
+				return false;
 			if(smartEditor != null)
 				smartEditor.updateToc(); // the table of contents follows the headings, like VS Code "Markdown All in One"
 			String text = textAreaMarkDown.getText();
-			FileWorker.writeStringToFile(text, markdownFile, true);
+			textFile.write(text, markdownFile);
 			savedMarkdown = text;
 			dirty = false;
 			setStatus("Saved " + markdownFile.getName());
@@ -776,6 +782,7 @@ public class MarkdownViewerFrame extends ParentFrame {
 		splitPaneMain.setBorder(BorderFactory.createEmptyBorder());
 
 		outlineList = new JList<OutlineItem>(outlineModel);
+		outlineList.putClientProperty("i18n.content", Boolean.TRUE); // words of the document, never translated
 		outlineList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 		outlineList.setToolTipText("Headings of the document: click to jump");
 		outlineList.setCursor(GuiUtils.CURSOR_HAND);
@@ -1145,7 +1152,11 @@ public class MarkdownViewerFrame extends ParentFrame {
 		sheet.addRule("h5 {color:" + muted + "; font-size:" + px + "px;}");
 		sheet.addRule("h6 {color:" + muted + "; font-size:" + px + "px;}");
 		sheet.addRule("a {color:" + link + ";}");
-		sheet.addRule("code {font-family:" + mono + "; color:" + codeFg + "; background-color:" + codeBg + ";}");
+		// a size is needed: the default style of Swing makes every code tiny
+		sheet.addRule("code {font-family:" + mono + "; font-size:" + Math.round(px * 0.92f) + "px; color:" + codeFg + "; background-color:" + codeBg + ";}");
+		sheet.addRule("h1 code {font-size:" + Math.round(px * 1.75f) + "px;}");
+		sheet.addRule("h2 code {font-size:" + Math.round(px * 1.4f) + "px;}");
+		sheet.addRule("h3 code {font-size:" + Math.round(px * 1.15f) + "px;}");
 		sheet.addRule("pre {font-family:" + mono + "; font-size:" + Math.round(px * 0.92f) + "px; color:" + fg + "; background-color:" + codeBg + "; margin-top:8px; margin-bottom:8px;}");
 		sheet.addRule("blockquote {color:" + muted + "; margin-left:14px; margin-top:6px; margin-bottom:6px;}");
 		sheet.addRule("li {margin-top:2px; margin-bottom:2px;}");
@@ -1536,9 +1547,10 @@ public class MarkdownViewerFrame extends ParentFrame {
 	/** Loads a markdown file in the editor, or an html file into the html tab (converted to markdown). */
 	public void loadFile(File file) {
 		try {
-			String text = FileWorker.readFileAsString(file);
 			String name = file.getName().toLowerCase(Locale.ROOT);
-			if(name.endsWith(".html") || name.endsWith(".htm")) {
+			boolean html = name.endsWith(".html") || name.endsWith(".htm");
+			String text = html ? TextFile.textOf(file) : textFile.read(file);
+			if(html) {
 				htmlFile = file;
 				markdownFile = null;
 				setHtmlSourceText(text);

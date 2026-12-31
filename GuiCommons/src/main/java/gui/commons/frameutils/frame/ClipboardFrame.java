@@ -46,6 +46,7 @@ public class ClipboardFrame extends ParentFrame{
 	
 	public ClipboardFrame(JFrame parentFrame, TextEditorOption options) {
 		super(parentFrame, null);
+		singletonInstance = this;
 		logger.info(this.getClass().getName() + " - Starting...");
 		
 		setTitle("Clipboard Frame - " + GeneralConfig.APPLICATION_NAME);

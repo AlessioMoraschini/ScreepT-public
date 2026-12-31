@@ -39,6 +39,8 @@ import org.w3c.dom.NamedNodeMap;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 
+import various.common.light.i18n.I18n;
+
 /**
  * Brings the settings of Adobe tools into the Image Studio: Camera Raw presets and Lightroom develop settings (.xmp,
  * the "crs:" values), Lightroom Classic presets (.lrtemplate) and the XMP stored inside Photoshop files. The values are
@@ -72,17 +74,17 @@ public final class PhotoshopPresets {
 
 		public String toHtml() {
 			StringBuilder t = new StringBuilder("<html><body style='width:430px'>");
-			t.append("<b>").append(name.isEmpty() ? "Imported settings" : escape(name)).append("</b><br><br>");
+			t.append("<b>").append(name.isEmpty() ? I18n.t("studio.preset_imported_settings") : escape(name)).append("</b><br><br>");
 			if (applied.isEmpty()) {
-				t.append("No setting that the Image Studio understands was found.<br>");
+				t.append(I18n.t("studio.preset_nothing_found")).append("<br>");
 			} else {
-				t.append("<b>Applied</b><br>");
+				t.append("<b>").append(I18n.t("studio.preset_applied")).append("</b><br>");
 				for (String line : applied) {
 					t.append("&bull; ").append(escape(line)).append("<br>");
 				}
 			}
 			if (!ignored.isEmpty()) {
-				t.append("<br><b>Not applied (no equivalent)</b><br>");
+				t.append("<br><b>").append(I18n.t("studio.preset_not_applied")).append("</b><br>");
 				for (String line : ignored) {
 					t.append("&bull; ").append(escape(line)).append("<br>");
 				}

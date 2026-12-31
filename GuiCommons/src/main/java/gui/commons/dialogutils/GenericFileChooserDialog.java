@@ -24,6 +24,7 @@ import java.awt.Container;
 import java.awt.Dialog.ModalityType;
 import java.awt.HeadlessException;
 import java.io.File;
+import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -36,6 +37,7 @@ import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.LookAndFeel;
+import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.filechooser.FileFilter;
 import javax.swing.filechooser.FileNameExtensionFilter;
@@ -618,6 +620,22 @@ public class GenericFileChooserDialog {
 	 * @param remember false: the chosen folder does not become the last destination
 	 */
 	public File directoWrite(JFrame parent, File startDir, boolean remember) {
+		if (SwingUtilities.isEventDispatchThread()) {
+			return chooseDestination(parent, startDir, remember);
+		}
+		// the crypter asks from its own thread: outside of the EDT a Swing chooser (Linux, Mac) fails now and then, and nothing appears
+		final File[] chosen = new File[1];
+		try {
+			SwingUtilities.invokeAndWait(() -> chosen[0] = chooseDestination(parent, startDir, remember));
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		} catch (InvocationTargetException e) {
+			throw new IllegalStateException("Cannot ask for the destination folder", e.getCause());
+		}
+		return chosen[0];
+	}
+
+	File chooseDestination(JFrame parent, File startDir, boolean remember) {
 
 		blockEventsModal.set(true);
 		LookAndFeel oldLaf = backupLafNDefaultSystem();

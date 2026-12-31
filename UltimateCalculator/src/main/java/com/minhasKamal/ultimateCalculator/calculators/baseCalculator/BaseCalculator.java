@@ -19,6 +19,7 @@
 
 package com.minhasKamal.ultimateCalculator.calculators.baseCalculator;
 
+import static com.minhasKamal.ultimateCalculator.utils.CalculatorText.tr;
 import java.awt.Dimension;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -349,7 +350,7 @@ public class BaseCalculator extends UltimateCalculatorFrame{
 		//**Setting Criterion of the Frame**//
 		super.gui.add(baseCalcGui);
 		super.gui.setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
-		super.gui.setTitle("Base Calculator");
+		super.gui.setTitle(tr("Base Calculator"));
 		super.gui.setResizable(false);
 		super.gui.setMinimumSize(new Dimension(327, 450));
 		super.gui.setLocationRelativeTo(CalculatorMainApp.parentCallerFrame);

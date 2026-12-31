@@ -45,6 +45,7 @@ import gui.commons.utils.ImageWorkerExtended;
 import initializer.configs.impl.om.GuiOption;
 import resources.GeneralConfig;
 import various.common.light.gui.GUIStyleSettings;
+import various.common.light.gui.Fonts;
 
 public class GUIStyleSettingsExtended extends GUIStyleSettings {
 
@@ -93,7 +94,7 @@ public class GUIStyleSettingsExtended extends GUIStyleSettings {
     		UIManager.put("OptionPane.buttonFont", new FontUIResource(defaultButtonFont));
 			UIManager.put("MenuBar.foreground", Color.black );
 			UIManager.put("ScrollBar.background", new Color(170,170,170));
-			UIManager.put("ToolTip.font", new Font("Segoe UI", Font.PLAIN, 18));
+			UIManager.put("ToolTip.font", Fonts.of("Segoe UI", Font.PLAIN, 18));
 			UIManager.put("nimbusLightBackground", new Color( 240, 240, 240) );
 			UIManager.put("Tree.selectionBackground", TreeUtils.DEF_BACK_SELECTION);
 			UIManager.put("nimbusSelectionForeground", new Color(10, 10, 10));

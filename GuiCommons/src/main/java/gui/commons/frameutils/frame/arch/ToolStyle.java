@@ -86,7 +86,7 @@ public final class ToolStyle {
 	/** Monospaced font (for hashes, color codes, passwords), as big as the LAF font plus the given delta */
 	public static Font mono(float delta) {
 		Font base = font(delta, Font.PLAIN);
-		return new Font(monoFamily(), Font.PLAIN, Math.round(base.getSize2D()));
+		return various.common.light.gui.Fonts.of(monoFamily(), Font.PLAIN, Math.round(base.getSize2D()));
 	}
 
 	private static synchronized String monoFamily() {
@@ -115,7 +115,18 @@ public final class ToolStyle {
 
 	/** Color of an error message written on the window: the red of the buttons, readable as text too */
 	public static Color errorText() {
-		return readable(RED, UIManager.getColor("Label.foreground"), UIManager.getColor("Panel.background"));
+		return asText(RED);
+	}
+
+	/** One of the colors of the buttons for a text written on the window: darker on a light theme, where orange and green fade */
+	public static Color asText(Color color) {
+		return readable(color, UIManager.getColor("Label.foreground"), UIManager.getColor("Panel.background"));
+	}
+
+	/** Text on a filled color: white, dark on the light ones such as the orange */
+	static Color onColor(Color background) {
+		Color dark = new Color(30, 30, 30);
+		return contrast(Color.WHITE, background) >= 3 ? Color.WHITE : dark;
 	}
 
 	/** Contrast of a normal text that everybody can read (WCAG AA) */
@@ -368,7 +379,7 @@ public final class ToolStyle {
 			pill = color;
 			setText(text);
 			setIcon(icon);
-			setForeground(color != null ? Color.WHITE : muted());
+			setForeground(color != null ? onColor(color) : muted());
 			repaint();
 		}
 

@@ -716,4 +716,17 @@ public class MetadataStripperTest {
 		assertEquals("EXIF, GPS, XMP", r.summary());
 		assertEquals("Everything", MetadataStripper.Mode.ALL.toString());
 	}
+
+	@Test
+	public void theNamesAreShownInTheLanguageOfTheUser() {
+		String before = various.common.light.i18n.I18n.getLanguage();
+		try {
+			various.common.light.i18n.I18n.setLanguage("it");
+			assertEquals("EXIF, GPS, Commento, Dati di programma APP12", MetadataStripper.inUserLanguage("EXIF, GPS, Comment, Application data APP12"));
+			assertEquals("EXIF (171 B, posizione GPS)", MetadataStripper.inUserLanguage("EXIF (171 B, GPS location)"));
+			assertEquals("nessuno", MetadataStripper.inUserLanguage("none"));
+		} finally {
+			various.common.light.i18n.I18n.setLanguage(before);
+		}
+	}
 }

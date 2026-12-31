@@ -27,6 +27,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -34,6 +35,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -211,6 +213,21 @@ public class FileVariousTest {
 		assertTrue(FileVarious.pathsToFileList(null, true).isEmpty());
 	}
 
+	/** Java on Windows receives "??.txt" for a Chinese name: the file is found again, if there is no doubt about which one it is */
+	@Test
+	public void aNameOutsideTheCodePageIsFoundAgain() throws IOException {
+		Assume.assumeFalse(Charset.forName(System.getProperty("sun.jnu.encoding", "US-ASCII")).newEncoder().canEncode('\u6f22'));
+		File folder = new File(d, "\u6f22");
+		assertTrue(folder.mkdir());
+		File chinese = new File(folder, "\u6f22\u5b57 100%.txt");
+		assertTrue(chinese.createNewFile());
+		assertTrue(new File(folder, "ab 100%.txt").createNewFile());
+		String received = new File(new File(d, "?"), "?? 100%.txt").getPath();
+		assertEquals(chinese, FileVarious.getFileArrayFromStrings(new String[] {received})[0]);
+		assertTrue(new File(folder, "\u5b57\u6f22 100%.txt").createNewFile());
+		assertEquals("two could be it", "?? 100%.txt", FileVarious.fileOfArgument(received).getName());
+	}
+
 	@Test
 	public void fileArrayFromStringsStopsAtTheEndMarker() {
 		File[] files = FileVarious.getFileArrayFromStrings(new String[] { "a.txt", "dir with space/b.txt", "###_END_SECTION", "ignored" });
@@ -351,6 +368,15 @@ public class FileVariousTest {
 	}
 
 	@Test
+	public void theNameTypedIsNeverCut() {
+		File d = new File("dir").getAbsoluteFile();
+		assertEquals("Backup v1.5.zip", FileVarious.withExtension(new File(d, "Backup v1.5"), ".zip").getName());
+		assertEquals("a.ZIP", FileVarious.withExtension(new File(d, "a.ZIP"), ".zip").getName());
+		assertEquals(new File(d, "b.zip"), FileVarious.withExtension(new File(d, "b"), ".zip"));
+		assertNull(FileVarious.withExtension(null, ".zip"));
+	}
+
+	@Test
 	public void changeExtensionForceDot() {
 		File a = new File(d, "a.txt");
 		assertEquals(new File(d, "a.md").getAbsolutePath(), FileVarious.changeExtensionForceDot(a, "md").getAbsolutePath());
@@ -470,6 +496,11 @@ public class FileVariousTest {
 	public void rootValidation() {
 		String root = File.listRoots()[0].getAbsolutePath();
 		assertTrue(FileVarious.isPathRootValid(root + "anything"));
+		assertTrue(FileVarious.isPathRootValid((root + "anything/other").replace('\\', '/')));
+		if (File.separatorChar == '\\') {
+			assertTrue(FileVarious.isPathRootValid(root.toLowerCase() + "anything"));
+			assertFalse(FileVarious.isPathRootValid(root + "a?b"));
+		}
 		assertFalse(FileVarious.isPathRootValid("relative/path"));
 		assertFalse(FileVarious.isPathRootValid(""));
 	}

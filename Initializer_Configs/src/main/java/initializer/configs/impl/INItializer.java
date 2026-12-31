@@ -45,6 +45,7 @@ import resources.GeneralConfig;
 import various.common.light.files.FileVarious;
 import various.common.light.files.om.FileNamed;
 import various.common.light.om.LimitedConcurrentList;
+import various.common.light.om.QuotedList;
 import various.common.light.om.ScalingAlgorithm;
 import various.common.light.om.SecurityLevel;
 import various.common.light.utility.log.SafeLogger;
@@ -313,7 +314,7 @@ public class INItializer extends INItializerParent {
 	private void readRecentKeyImagePaths(String raw) {
 		Vector<String> paths = steganOpt.getImgRecentPath();
 		paths.clear();
-		for (String path : orDefault(raw, SteganOption.DEFAULT_IMG_RECENT_PATH).split(",")) {
+		for (String path : QuotedList.split(orDefault(raw, SteganOption.DEFAULT_IMG_RECENT_PATH), ",")) {
 			if (!path.isEmpty()) {
 				paths.add(path);
 			}
@@ -321,7 +322,7 @@ public class INItializer extends INItializerParent {
 	}
 
 	private String recentKeyImagePathsText() {
-		String joined = String.join(",", steganOpt.getImgRecentPath());
+		String joined = QuotedList.join(steganOpt.getImgRecentPath(), ",");
 		return joined.isEmpty() ? SteganOption.DEFAULT_IMG_RECENT_PATH : joined;
 	}
 
@@ -521,18 +522,38 @@ public class INItializer extends INItializerParent {
 
 	private void stringList(String section, String name, String separator, Supplier<LimitedConcurrentList<String>> list) {
 		key(section, name,
-				raw -> list.get().setList(getStringListFromString(raw, separator, new Vector<String>())),
-				() -> list.get().toCharSeparatedString(separator));
+				raw -> list.get().setList(savedList(raw, separator)),
+				() -> list.get().toQuotedString(separator));
 	}
 
 	private void fileList(String section, String name, String separator, Supplier<LimitedConcurrentList<FileNamed>> list) {
 		key(section, name,
-				raw -> list.get().setList(getFileNamedListFromString(raw, separator, new Vector<FileNamed>())),
-				() -> list.get().toCharSeparatedString(separator));
+				raw -> {
+					Vector<FileNamed> files = new Vector<>();
+					for (String path : savedList(StringWorker.trimToEmpty(raw), separator)) {
+						files.add(new FileNamed(path));
+					}
+					list.get().setList(files);
+				},
+				() -> list.get().toQuotedString(separator));
 	}
 
 	private static ArrayList<String> pathList(String raw) {
-		return getStringListFromString(raw, ",", new ArrayList<String>());
+		ArrayList<String> paths = new ArrayList<>(QuotedList.split(raw == null ? "" : raw, ","));
+		paths.removeIf(String::isEmpty);
+		return paths;
+	}
+
+	/** The empty values at the end do not count; a key that is not in the file is an empty list, an empty one has one empty value */
+	private static Vector<String> savedList(String raw, String separator) {
+		if (raw == null) {
+			return new Vector<>();
+		}
+		Vector<String> values = new Vector<>(QuotedList.split(raw, separator));
+		while (values.size() > (raw.isEmpty() ? 1 : 0) && values.lastElement().isEmpty()) {
+			values.remove(values.size() - 1);
+		}
+		return values;
 	}
 
 	// ------------------------------------------------------------------ parsing

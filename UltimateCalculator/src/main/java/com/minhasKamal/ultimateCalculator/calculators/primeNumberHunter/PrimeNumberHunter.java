@@ -19,6 +19,7 @@
 
 package com.minhasKamal.ultimateCalculator.calculators.primeNumberHunter;
 
+import static com.minhasKamal.ultimateCalculator.utils.CalculatorText.tr;
 import java.awt.Dimension;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -122,7 +123,7 @@ public class PrimeNumberHunter extends UltimateCalculatorFrame{
 		super.gui.add(primNumHunterGui);
 		super.gui.setMinimumSize(new Dimension(513, 495));
 		super.gui.setLocationRelativeTo(CalculatorMainApp.parentCallerFrame);
-		super.gui.setTitle("Prime Number Hunter");
+		super.gui.setTitle(tr("Prime Number Hunter"));
 		super.gui.setDefaultCloseOperation(javax.swing.WindowConstants.EXIT_ON_CLOSE);
 		super.gui.setLayout(null);
 		super.gui.setResizable(false);

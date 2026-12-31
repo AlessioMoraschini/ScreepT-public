@@ -20,6 +20,7 @@ package com.minhasKamal.ultimateCalculator.calculators.advancedCalculator;
 
 import java.util.Stack;
 
+import com.minhasKamal.ultimateCalculator.calculators.simpleCalculator.SimpleCalculatorOperation;
 import com.minhasKamal.ultimateCalculator.notifications.message.Message;
 
 
@@ -115,12 +116,15 @@ public class AdvancedCalculatorOperationsExecutor {
 		                operator.pop();   //pops the "("
 		            }
 		            else{
+		            	if(element[i].getString().equals("-") && (i==0 || element[i-1].getString().equals("("))){
+		            		operand.push("0");	//a minus with nothing before it: -5 is 0-5
+		            	}
 		                int opertPrecedence = operatorPrecedence(element[i].getString());
 	
 		                while(operator.lastElement()!="("){
 		                    int stackPrecedence = operatorPrecedence(operator.lastElement());
 	
-		                    if(stackPrecedence <= opertPrecedence){
+		                    if(stackPrecedence < opertPrecedence || (stackPrecedence == opertPrecedence && rightToLeft(opertPrecedence))){
 		                    	break;
 		                    }
 		                    else{
@@ -156,13 +160,16 @@ public class AdvancedCalculatorOperationsExecutor {
 		    }
 			//Ends
 			
-			result=(String) operand.pop();
+			result=SimpleCalculatorOperation.format(Double.parseDouble(operand.pop()));
 			
 			if(!operator.isEmpty() || !operand.isEmpty()){
 				result="";
 				new Message("The input is not valid.", 420);
 			}
+		}catch(ArithmeticException e){	//already told
+			result="";
 		}catch(Exception e){
+			result="";
 			new Message("This expression cannot be calculated.\nCheck what you typed.", 420);
 		}
 		
@@ -182,15 +189,20 @@ public class AdvancedCalculatorOperationsExecutor {
 		return num;
 	}
 	
+	//8-3-2 is (8-3)-2, but 2^3^2 is 2^(3^2), and in "sin sqrt 4" the root comes first
+	private static boolean rightToLeft(int precedence){
+		return precedence==6 || precedence==9;
+	}
+	
 	//returns number depending on the operators
 	private int operatorPrecedence(String str){
 		int i=0;
 		
 		if(str.equals("+")) i=1;
-		else if(str.equals("-")) i=2;
+		else if(str.equals("-")) i=1;
 		else if(str.equals("x")) i=3;
-		else if(str.equals("/")) i=4;
-		else if(str.equals("mod")) i=5;		
+		else if(str.equals("/")) i=3;
+		else if(str.equals("mod")) i=3;
 		else if(str.equals("^")) i=6;
 		else if(str.equals("!")) i=7;
 		else if(str.equals("P") || str.equals("C")) i=8;

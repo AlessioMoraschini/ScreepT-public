@@ -96,6 +96,8 @@ public class TextTranslatorTest {
 	public void shortcutStaysAndDescriptionIsTranslated() {
 		assertEquals("[Ctrl + S] Salva", IT.translate("[Ctrl + S] Save"));
 		assertEquals("[Ctrl + X] Unknown", IT.translate("[Ctrl + X] Unknown"));
+		TextTranslator variable = translator("save_as", "Save as {0}", "Salva come {0}");
+		assertEquals("[Ctrl + Shift+S] Salva come .txt", variable.translate("[Ctrl + Shift+S] Save as .txt"));
 	}
 
 	@Test
@@ -145,6 +147,37 @@ public class TextTranslatorTest {
 		assertEquals("uZZZZ", PackReader.unescape("\\uZZZZ"));
 		assertEquals("end\\", PackReader.unescape("end\\"));
 		assertEquals("plain", PackReader.unescape("plain"));
+	}
+
+	@Test
+	public void aTextOfThePackWithSpacesAroundIsFound() {
+		TextTranslator it = translator("a", "Current file: ", "File attuale: ", "b", " {0} files left ", " {0} file rimasti ");
+		assertEquals("File attuale: ", it.translate("Current file: "));
+		assertEquals("File attuale:", it.translate("Current file:"));
+		assertEquals(" 3 file rimasti ", it.translate(" 3 files left "));
+	}
+
+	@Test
+	public void aTextWithValuesIsTranslatedInHtmlToo() {
+		TextTranslator it = translator("out", "Output: {0} px, about {1}", "Risultato: {0} px, circa {1}");
+		assertEquals("<html><body style='width:170px'>Risultato: 80 px, circa 7,3 kB</body></html>", it.translate("<html><body style='width:170px'>Output: 80 px, about 7,3 kB</body></html>"));
+		assertEquals("<html>Risultato: 80 px, circa 7,3 kB</html>", it.translate("<html>Output: 80 px, about 7,3 kB</html>"));
+		assertEquals("<html><b>Output: 80 px</b>, about 7</html>", it.translate("<html><b>Output: 80 px</b>, about 7</html>"));
+	}
+
+	/** The name of a file, or a sentence without translation, was changed in the middle: "house di cards.txt" */
+	@Test
+	public void aTemplateOfAFewLettersIsOnlyForNumbers() {
+		TextTranslator it = translator("count", "{0} of {1}", "{0} di {1}", "lines", "{0} lines", "{0} righe", "sent", "Sent to {0}", "Inviato a {0}",
+				"matches", "{0} matches", "{0} corrispondenze");
+		assertEquals("3 di 12", it.translate("3 of 12"));
+		assertEquals("1.250 righe", it.translate("1.250 lines"));
+		assertEquals("house of cards.txt", it.translate("house of cards.txt"));
+		assertEquals("Checks the boxes of the selected lines", it.translate("Checks the boxes of the selected lines"));
+		assertEquals("power lines", it.translate("power lines"));
+		assertEquals("12 corrispondenze", it.translate("12 matches"));
+		assertEquals("Animate bracket matches", it.translate("Animate bracket matches"));
+		assertEquals("Inviato a Mario", it.translate("Sent to Mario"));
 	}
 
 	/** A short template ("{0} at {1}") must not take a longer text that only contains its words */

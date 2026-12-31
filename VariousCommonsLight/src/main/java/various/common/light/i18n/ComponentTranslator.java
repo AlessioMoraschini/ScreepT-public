@@ -40,11 +40,14 @@ import java.util.WeakHashMap;
 import java.util.function.Consumer;
 
 import javax.swing.AbstractButton;
+import javax.swing.CellRendererPane;
+import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JMenu;
 import javax.swing.JPopupMenu;
 import javax.swing.JTabbedPane;
+import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.border.Border;
 import javax.swing.border.CompoundBorder;
@@ -68,7 +71,7 @@ final class ComponentTranslator {
 	private static final String LAST_PLACEHOLDER = "i18n.placeholder.last";
 	private static final String SOURCE_TABS = "i18n.tabs";
 	private static final String HOOKED = "i18n.hooked";
-	/** Set to TRUE on a component that shows content of the user (names, keys of a file): "name" must not become "nome" */
+	/** Set to TRUE on a component that shows content of the user (names, keys of a file): "name" must not become "nome". See {@link I18n#userContent} */
 	private static final String CONTENT = "i18n.content";
 	private static final String ORIGINAL_FONT = "i18n.font";
 	private static final String PLACEHOLDER = "JTextField.placeholderText";
@@ -150,19 +153,15 @@ final class ComponentTranslator {
 			}
 			if (component instanceof JComponent) {
 				JComponent c = (JComponent) component;
-				if (Boolean.TRUE.equals(c.getClientProperty(CONTENT))) {
-					fixFont(c, getText(c));
-					return;
-				}
 				translateText(c);
-				translateProperty(c, SOURCE_TIP, LAST_TIP, c.getToolTipText(), c::setToolTipText);
+				translateTip(c);
 				Object placeholder = c.getClientProperty(PLACEHOLDER);
 				if (placeholder instanceof String || c.getClientProperty(SOURCE_PLACEHOLDER) != null) {
 					translateProperty(c, SOURCE_PLACEHOLDER, LAST_PLACEHOLDER, placeholder instanceof String ? (String) placeholder : null,
 							value -> c.putClientProperty(PLACEHOLDER, value));
 				}
 				translateBorder(c);
-				if (c instanceof JTabbedPane) {
+				if (c instanceof JTabbedPane && !isContent(c)) {
 					translateTabs((JTabbedPane) c);
 				}
 				hook(c);
@@ -187,7 +186,40 @@ final class ComponentTranslator {
 		}
 	}
 
+	static void markContent(JComponent c) {
+		c.putClientProperty(CONTENT, Boolean.TRUE);
+	}
+
+	/** Marked itself, or the renderer of a table, tree or list that is marked (its header is not: that is text of the interface) */
+	private static boolean isContent(JComponent c) {
+		if (Boolean.TRUE.equals(c.getClientProperty(CONTENT))) {
+			return true;
+		}
+		Container pane = SwingUtilities.getAncestorOfClass(CellRendererPane.class, c);
+		Container owner = pane == null ? null : pane.getParent();
+		JPopupMenu popup = owner == null ? null : (JPopupMenu) SwingUtilities.getAncestorOfClass(JPopupMenu.class, owner);
+		if (popup != null && popup.getInvoker() instanceof JComboBox) {
+			owner = (Container) popup.getInvoker(); // the open list of a combo box
+		}
+		if (owner instanceof JComponent && Boolean.TRUE.equals(((JComponent) owner).getClientProperty(CONTENT))) {
+			markContent(c); // the text of the next cell is set while the renderer is out of the table
+			return true;
+		}
+		return false;
+	}
+
+	private static void translateTip(JComponent c) {
+		String tip = c.getToolTipText();
+		if (tip == null || !tip.equals(getText(c)) || !isContent(c)) {
+			translateProperty(c, SOURCE_TIP, LAST_TIP, tip, c::setToolTipText);
+		}
+	}
+
 	private static void translateText(JComponent c) {
+		if (isContent(c)) {
+			fixFont(c, getText(c));
+			return;
+		}
 		translateProperty(c, SOURCE_TEXT, LAST_TEXT, getText(c), value -> setText(c, value));
 		fixFont(c, getText(c));
 	}
@@ -323,7 +355,7 @@ final class ComponentTranslator {
 				if ("text".equals(event.getPropertyName())) {
 					translateText(c);
 				} else {
-					translateProperty(c, SOURCE_TIP, LAST_TIP, c.getToolTipText(), c::setToolTipText);
+					translateTip(c);
 				}
 			} finally {
 				applying = false;

@@ -260,8 +260,8 @@ public class TreeFileMouseListenerBasicFileNamed implements KeyListener {
 	        public void actionPerformed(ActionEvent arg0) {
 
 	            TreePath[] treeSelArr = tree.getSelectionPaths();
-	            String currFilesString = (treeSelArr.length == 1)? ((FileNamed)treeSelArr[0].getLastPathComponent()).toString() : "selected files" ;
-            	if(treeSelArr.length!= 0 && new JOptionHelperExtended(null).yesOrNo(I18n.fmt("msg.delete_from_disk_q", currFilesString), null)){
+	            String currFilesString = (treeSelArr.length == 1)? ((FileNamed)treeSelArr[0].getLastPathComponent()).toString() : I18n.fmt("msg.n_items", treeSelArr.length) ;
+            	if(treeSelArr.length!= 0 && new JOptionHelperExtended(null).confirmDelete(I18n.fmt("msg.delete_from_disk_q", currFilesString), I18n.t("msg.delete_title"))){
 		            List<String> notDeleted = new ArrayList<>();
 		            for(TreePath tp : treeSelArr) {
 

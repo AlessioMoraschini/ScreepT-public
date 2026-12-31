@@ -55,7 +55,6 @@ import javax.swing.SwingUtilities;
 
 import org.fife.ui.rsyntaxtextarea.RSyntaxTextArea;
 
-import various.common.light.files.FileWorker;
 import various.common.light.utility.log.SafeLogger;
 
 /**
@@ -970,7 +969,7 @@ public class SmartMarkdownEditor {
 			File target = new File(base, decode(typed.substring(0, hash)));
 			if(target.isFile() && target.length() < 4L * 1024 * 1024) {
 				try {
-					addHeadings(out, FileWorker.readFileAsString(target), typed.substring(0, hash + 1), typed.substring(hash + 1));
+					addHeadings(out, TextFile.textOf(target), typed.substring(0, hash + 1), typed.substring(hash + 1));
 				} catch (Exception e) {
 					// unreadable: no suggestions
 				}

@@ -243,4 +243,34 @@ public class I18nUsageTest {
 		assertTrue("no literal I18n.t/fmt call found: scan or regex is broken", calls > 0);
 		assertTrue(problems.size() + " i18n usage problem(s):\n" + String.join("\n", problems), problems.isEmpty());
 	}
+
+	/** The calculator does not know I18n: its texts go through tr("English") and are looked for by {@link I18n#trIn} */
+	@Test
+	public void theTextsOfTheCalculatorAreTranslated() throws Exception {
+		File root = findRoot();
+		org.junit.Assume.assumeTrue(root != null);
+		Pattern call = Pattern.compile("[^a-zA-Z.]tr\\(\"([^\"]+)\"\\)");
+		List<String> missing = new ArrayList<String>();
+		int found = 0;
+		try {
+			I18n.setLanguage("it");
+			for (Path file : javaSources(new File(root, "ScreepT-public/UltimateCalculator"))) {
+				Matcher m = call.matcher(new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
+				while (m.find()) {
+					found++;
+					String english = m.group(1);
+					String shown = I18n.trIn("calc", english);
+					// the second time it is the label itself that is translated: the text must stay
+					if (shown.equals(english) || !shown.equals(I18n.tr(I18n.sourceOf(shown)))) {
+						missing.add(file.getFileName() + ": " + english);
+					}
+				}
+			}
+			assertTrue("texts found: " + found, found > 40);
+			assertTrue(missing.toString(), missing.isEmpty());
+			assertTrue("only in the calculator", "Tempo".equals(I18n.trIn("calc", "Time")) && !"Tempo".equals(I18n.tr("Time")));
+		} finally {
+			I18n.setLanguage("en");
+		}
+	}
 }

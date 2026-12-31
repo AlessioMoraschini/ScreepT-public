@@ -19,6 +19,7 @@
 
 package com.minhasKamal.ultimateCalculator.calculators.dateCalculator;
 
+import static com.minhasKamal.ultimateCalculator.utils.CalculatorText.tr;
 import java.awt.Dimension;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
@@ -133,7 +134,7 @@ public class DateCalculator extends UltimateCalculatorFrame{
     	
     	//Setting Criterion of the Frame//
     	super.gui.add(dateCalcGui);
-    	super.gui.setTitle("Date Calculator");
+    	super.gui.setTitle(tr("Date Calculator"));
     	super.gui.setMinimumSize(new Dimension(300, 400));
 		super.gui.setLocationRelativeTo(CalculatorMainApp.parentCallerFrame);
 	}

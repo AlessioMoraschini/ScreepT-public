@@ -42,12 +42,14 @@ import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JTable;
+import javax.swing.JTree;
 import javax.swing.JTextArea;
 import javax.swing.JToolBar;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.plaf.FontUIResource;
 import javax.swing.plaf.UIResource;
+import javax.swing.plaf.basic.BasicTreeUI;
 
 import org.apache.log4j.Logger;
 
@@ -112,6 +114,11 @@ public final class UiScaleManager {
 		if (everApplied) {
 			refreshAllWindows(windowsRatio);
 		}
+	}
+
+	/** A font chosen by a renderer, at the size of the interface: a cell is measured and painted with the same font */
+	public static Font scaled(Font base) {
+		return everApplied ? scaledFont(base, settings.general, settings.family) : base;
 	}
 
 	private static void install() {
@@ -238,6 +245,9 @@ public final class UiScaleManager {
 				scaleTree(child, category);
 			}
 		}
+		if (component instanceof JTree) {
+			remeasureRows((JTree) component);
+		}
 		// menu items are children of the popup, not of the menu
 		if (component instanceof JMenu) {
 			scaleTree(((JMenu) component).getPopupMenu(), Category.MENU);
@@ -287,6 +297,26 @@ public final class UiScaleManager {
 			table.setRowHeight(target);
 		}
 		table.putClientProperty(APPLIED_ROW_HEIGHT, target);
+	}
+
+	/** A tree keeps the size its rows had with the previous fonts: without this the names are cut */
+	static void remeasureRows(JTree tree) {
+		if (tree.getRowHeight() > 0 && tree.getRowCount() > 0 && tree.getCellRenderer() != null) {
+			Integer base = (Integer) tree.getClientProperty(BASE_ROW_HEIGHT);
+			if (base == null || !Objects.equals(tree.getRowHeight(), tree.getClientProperty(APPLIED_ROW_HEIGHT))) {
+				base = tree.getRowHeight();
+				tree.putClientProperty(BASE_ROW_HEIGHT, base);
+			}
+			int needed = tree.getCellRenderer().getTreeCellRendererComponent(tree, tree.getPathForRow(0).getLastPathComponent(), false, false,
+					false, 0, false).getPreferredSize().height;
+			int target = Math.max(base, needed);
+			tree.setRowHeight(target);
+			tree.putClientProperty(APPLIED_ROW_HEIGHT, target);
+		}
+		if (tree.getUI() instanceof BasicTreeUI) {
+			BasicTreeUI ui = (BasicTreeUI) tree.getUI();
+			ui.setLeftChildIndent(ui.getLeftChildIndent()); // same value: it makes the tree measure its rows again
+		}
 	}
 
 	private static Font scaledFont(Font base, float factor, String family) {

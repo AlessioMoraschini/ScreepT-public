@@ -128,6 +128,16 @@ public class JOptionHelperTest {
 		assertEquals(1, dialogs.shown);
 	}
 
+	/** Enter pressed by habit on "Delete the key image?" lost the key */
+	@Test
+	public void aDeletionIsConfirmedOnlyByChoosingYes() {
+		assertFalse(dialogs.confirmDelete("delete?", "t"));
+		assertEquals(JOptionHelper.WARN, dialogs.pane.getMessageType());
+		assertEquals(dialogs.pane.getOptions()[1], dialogs.pane.getInitialValue());
+		dialogs.answer = dialogs.pane.getOptions()[0];
+		assertTrue(dialogs.confirmDelete("delete?", "t"));
+	}
+
 	@Test
 	public void longWarningsKeepTheWarningTypeAndShowTheWholeStackTrace() {
 		dialogs.answer = "Retry";

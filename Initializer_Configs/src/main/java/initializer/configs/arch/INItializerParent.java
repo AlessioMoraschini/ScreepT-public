@@ -38,6 +38,7 @@ import various.common.light.files.om.FileNamed;
 import various.common.light.utility.log.SafeLogger;
 import various.common.light.utility.manipulation.ConversionUtils;
 import various.common.light.utility.reflection.ReflectionUtils;
+import various.common.light.om.QuotedList;
 import various.common.light.utility.string.StringWorker;
 
 public abstract class INItializerParent implements INItializerInterface{
@@ -320,9 +321,7 @@ public abstract class INItializerParent implements INItializerInterface{
 			return map; // not in the file yet
 		}
 		try {
-			StringTokenizer tokenizerOpenedFiles = new StringTokenizer(val, separator);
-			while(tokenizerOpenedFiles.hasMoreTokens()) {
-				String token = tokenizerOpenedFiles.nextToken();
+			for(String token : QuotedList.split(val, separator)) {
 				String[] splittedKeyVal = StringWorker.isEmpty(token) ? new String[0] : token.split(StringWorker.trimToEmpty(innerSeparator));
 
 				if(splittedKeyVal.length == 1) {
@@ -361,15 +360,7 @@ public abstract class INItializerParent implements INItializerInterface{
 	}
 
 	public String listToString(List<String> loadedFiles) {
-		String openedFiles = "";
-		// concateno gli elementi della lista e, tranne l'ultimo, aggiungo una virgola
-		for(String currentPath : loadedFiles) {
-			openedFiles += currentPath+",";
-		}
-		if(openedFiles.length() > 0) {
-			openedFiles = openedFiles.substring(0, openedFiles.length()-1);
-		}
-		return openedFiles;
+		return QuotedList.join(loadedFiles, ",");
 	}
 
 	public static String mapToString(Map<String, String> map) {
@@ -378,16 +369,12 @@ public abstract class INItializerParent implements INItializerInterface{
 		if(map == null || map.isEmpty())
 			return stringMap;
 
-		String[] keys = map.keySet().toArray(new String[map.size()]);
-
-		for(int i = 0; i < keys.length; i++) {
-
-			stringMap += keys[i] + SEPARATOR_INNER_DEFAULT + map.get(keys[i]);
-			if(i < keys.length - 1)
-				stringMap += SEPARATOR_DEFAULT;
+		List<String> entries = new ArrayList<>();
+		for(Map.Entry<String, String> entry : map.entrySet()) {
+			entries.add(entry.getKey() + SEPARATOR_INNER_DEFAULT + entry.getValue());
 		}
 
-		return stringMap;
+		return QuotedList.join(entries, SEPARATOR_DEFAULT);
 	}
 
 	@Override

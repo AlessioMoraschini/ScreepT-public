@@ -405,4 +405,37 @@ public class I18nPacksTest {
 		assertEquals("Filters on", I18n.tr("Filters on"));
 		assertEquals("anything", I18n.tr("anything"));
 	}
+
+	/** A window that redraws as soon as the language changes stayed in the old one: the texts were not loaded yet */
+	@Test(timeout = 30000)
+	public void theLanguageIsAnnouncedOnlyWhenItsTextsAreReady() throws Exception {
+		final String before = I18n.getLanguage();
+		final java.util.concurrent.atomic.AtomicBoolean stop = new java.util.concurrent.atomic.AtomicBoolean();
+		final java.util.concurrent.atomic.AtomicBoolean toItalian = new java.util.concurrent.atomic.AtomicBoolean();
+		final java.util.concurrent.atomic.AtomicInteger early = new java.util.concurrent.atomic.AtomicInteger();
+		I18n.setLanguage("en");
+		final String english = I18n.t("chat.notice_4");
+		Thread window = new Thread(() -> {
+			while (!stop.get()) {
+				if (toItalian.get() && "it".equals(I18n.getLanguage()) && english.equals(I18n.t("chat.notice_4")) && toItalian.get()) {
+					early.incrementAndGet();
+				}
+			}
+		});
+		window.start();
+		try {
+			for (int i = 0; i < 20; i++) {
+				toItalian.set(true);
+				I18n.setLanguage("it");
+				Thread.sleep(5);
+				toItalian.set(false);
+				I18n.setLanguage("en");
+			}
+		} finally {
+			stop.set(true);
+			window.join();
+			I18n.setLanguage(before);
+		}
+		org.junit.Assert.assertEquals(0, early.get());
+	}
 }

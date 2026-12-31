@@ -19,6 +19,7 @@
 
 package com.minhasKamal.ultimateCalculator.calculators.primeNumberHunter;
 
+import static com.minhasKamal.ultimateCalculator.utils.CalculatorText.tr;
 import java.awt.Color;
 import java.awt.Font;
 
@@ -47,6 +48,7 @@ public class PrimeNumberHunterGui extends JLabel{
 	// Variable Declaration 																	#*******D*******#
 	//**
 	JLabel jLabelFT;
+	private JLabel jLabelTo;
 	JTextField[] jTFieldFT;
 	JButton jButtonFind;
 
@@ -72,6 +74,7 @@ public class PrimeNumberHunterGui extends JLabel{
 		// Initialization 																		#*******I*******#
 		//**
     	jLabelFT=new JLabel();
+    	jLabelTo=new JLabel();
     	jTFieldFT=new JTextField[2];
     	jButtonFind=new JButton();
     	
@@ -84,15 +87,21 @@ public class PrimeNumberHunterGui extends JLabel{
 		//**
 		// Setting Bounds and Attributes of the Elements 										#*******S*******#
 		//**
-    	jLabelFT.setText(" Find Prime Number From                                        To");
+    	jLabelFT.setText(" " + tr("Find prime numbers from"));
     	jLabelFT.setFont(new Font("Arial", 0, 13));
     	jLabelFT.setBorder(new SoftBevelBorder(BevelBorder.LOWERED));
     	jLabelFT.setForeground(com.minhasKamal.ultimateCalculator.utils.CalculatorTheme.ink(new Color(24, 23, 25)));
     	jLabelFT.setBounds(9, 8, 488, 35);
+    	jLabelTo.setText(tr("up to"));
+    	jLabelTo.setFont(jLabelFT.getFont());
+    	jLabelTo.setForeground(jLabelFT.getForeground());
+    	int first=jLabelFT.getX()+jLabelFT.getPreferredSize().width+8, to=jLabelTo.getPreferredSize().width+16;
+    	int width=(jLabelFT.getX()+jLabelFT.getWidth()-4-first-to)/2;	//the texts change with the language, the fields share what is left
+    	jLabelTo.setBounds(first+width+8, 8, to, 35);
     	
     	for(int i=0; i<2; i++){
     		jTFieldFT[i]=new JTextField();
-    		jTFieldFT[i].setBounds(165+i*175, 11, 150, 30);
+    		jTFieldFT[i].setBounds(first+i*(width+to), 11, width, 30);
     		jTFieldFT[i].setBackground(new Color(234, 233, 225));
     	}
     	jTFieldFT[0].setText("0");
@@ -124,6 +133,7 @@ public class PrimeNumberHunterGui extends JLabel{
 		// Adding Components 																	#*******A*******#
 		//**
     	add(jLabelFT);
+    	add(jLabelTo);
     	add(jTFieldFT[0]); add(jTFieldFT[1]);
     	add(jButtonFind);
     	add(jLabelOutput);

@@ -75,8 +75,8 @@ public class ToolCalculatorsGuiTest extends CalculatorWindowTestBase {
 			setText(two[i], in2[i]);
 		}
 		clickButton((JButton) field(c, "jButtonaxbycSolve"));
-		assertEquals("2.0", two[6].getText());
-		assertEquals("1.0", two[7].getText());
+		assertEquals("2", two[6].getText());
+		assertEquals("1", two[7].getText());
 
 		JTextField[] three = field(c, "jTFieldaxbyczd");
 		// x + y + z = 6, x - y = -1, y + z = 5 -> (1, 2, 3)
@@ -85,9 +85,9 @@ public class ToolCalculatorsGuiTest extends CalculatorWindowTestBase {
 			setText(three[i], in3[i]);
 		}
 		clickButton((JButton) field(c, "jButtonaxbyczdSolve"));
-		assertEquals("1.0", three[12].getText());
-		assertEquals("2.0", three[13].getText());
-		assertEquals("3.0", three[14].getText());
+		assertEquals("1", three[12].getText());
+		assertEquals("2", three[13].getText());
+		assertEquals("3", three[14].getText());
 	}
 
 	@Test
@@ -96,10 +96,10 @@ public class ToolCalculatorsGuiTest extends CalculatorWindowTestBase {
 		JTextField[] quad = field(c, "jTFieldax2bxc");
 		setText(quad[0], "1");
 		setText(quad[1], "-3");
-		setText(quad[2], "2");
+		setText(quad[2], "-2"); // the window shows ax2 + bx = c
 		clickButton((JButton) field(c, "jButtonax2bxcSolve"));
-		assertEquals("2.0", quad[3].getText());
-		assertEquals("1.0", quad[4].getText());
+		assertEquals("2", quad[3].getText());
+		assertEquals("1", quad[4].getText());
 
 		JTextField[] cubic = field(c, "jTFieldax3bx2cxd");
 		String[] coefficients = { "1", "-6", "11", "6" };
@@ -245,6 +245,7 @@ public class ToolCalculatorsGuiTest extends CalculatorWindowTestBase {
 			final JCheckBoxMenuItem item = modes[i + 1];
 			onEdt(new Callable<Void>() {
 				public Void call() {
+					item.setText("Modus " + item.getText()); // as in the other languages
 					item.doClick(0);
 					return null;
 				}
@@ -286,19 +287,19 @@ public class ToolCalculatorsGuiTest extends CalculatorWindowTestBase {
 		numpad(listener, 107); // +
 		numpad(listener, 96 + 5);
 		numpad(listener, 10); // Enter acts as "="
-		assertEquals("12.0", text(((JLabel[]) field(simple, "jLabelDisplay"))[1]));
+		assertEquals("12", text(((JLabel[]) field(simple, "jLabelDisplay"))[1]));
 		numpad(listener, 106); // *
 		numpad(listener, 96 + 2);
 		numpad(listener, 10);
-		assertEquals("24.0", text(((JLabel[]) field(simple, "jLabelDisplay"))[1]));
+		assertEquals("24", text(((JLabel[]) field(simple, "jLabelDisplay"))[1]));
 		numpad(listener, 109); // -
 		numpad(listener, 96 + 4);
 		numpad(listener, 10);
-		assertEquals("20.0", text(((JLabel[]) field(simple, "jLabelDisplay"))[1]));
+		assertEquals("20", text(((JLabel[]) field(simple, "jLabelDisplay"))[1]));
 		numpad(listener, 111); // /
 		numpad(listener, 96 + 4);
 		numpad(listener, 10);
-		assertEquals("5.0", text(((JLabel[]) field(simple, "jLabelDisplay"))[1]));
+		assertEquals("5", text(((JLabel[]) field(simple, "jLabelDisplay"))[1]));
 		numpad(listener, 96 + 1);
 		numpad(listener, 110); // point
 		numpad(listener, 96 + 5);
@@ -324,7 +325,7 @@ public class ToolCalculatorsGuiTest extends CalculatorWindowTestBase {
 		numpad(second, 106);
 		numpad(second, 96 + 2);
 		numpad(second, 10);
-		assertEquals("16.0", text(field(advanced, "jLabelDisplay")));
+		assertEquals("16", text(field(advanced, "jLabelDisplay")));
 
 		assertFalse("other objects are not supported", DigitKeyBaseListener.addRightListenerForClass("not a calculator"));
 	}

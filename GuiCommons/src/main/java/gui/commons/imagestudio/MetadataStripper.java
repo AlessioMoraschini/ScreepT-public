@@ -33,6 +33,8 @@ import java.util.zip.CRC32;
 
 import javax.imageio.ImageIO;
 
+import various.common.light.i18n.I18n;
+
 /**
  * Removes the metadata (EXIF, GPS location, XMP, IPTC, comments, thumbnails, trailing hidden data) from image files
  * WITHOUT touching the pixels: the files are rewritten segment by segment, never decoded and re-encoded, so there is no
@@ -111,6 +113,21 @@ public final class MetadataStripper {
 			}
 			return text.toString();
 		}
+	}
+
+	/** A line of {@link Result#removed}, or the {@link Result#summary()}, in the language of the user: the names change, the sizes stay */
+	public static String inUserLanguage(String text) {
+		String whole = I18n.tr(text);
+		if (!whole.equals(text)) {
+			return whole;
+		}
+		int cut = text.indexOf(" (");
+		String detail = cut > 0 ? text.substring(cut).replace("GPS location", I18n.tr("GPS location")) : "";
+		StringBuilder names = new StringBuilder();
+		for (String name : (cut > 0 ? text.substring(0, cut) : text).split(", ")) {
+			names.append(names.length() > 0 ? ", " : "").append(I18n.tr(name));
+		}
+		return names + detail;
 	}
 
 	// ------------------------------------------------------------------ entry points

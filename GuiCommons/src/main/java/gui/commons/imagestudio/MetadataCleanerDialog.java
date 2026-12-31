@@ -124,7 +124,7 @@ public class MetadataCleanerDialog extends JDialog {
 			case 2:
 				return ConversionUtils.coolFileSize(e.size);
 			case 3:
-				return e.metadata;
+				return e.metadata == null ? null : MetadataStripper.inUserLanguage(e.metadata);
 			default:
 				return e.result;
 			}

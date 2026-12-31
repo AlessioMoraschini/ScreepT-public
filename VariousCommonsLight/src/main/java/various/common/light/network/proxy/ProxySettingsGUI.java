@@ -23,6 +23,7 @@ import javax.swing.SpinnerNumberModel;
 import javax.swing.SwingConstants;
 import javax.swing.text.JTextComponent;
 
+import various.common.light.i18n.I18n;
 import various.common.light.gui.GuiUtils;
 import various.common.light.network.http.HttpHelper;
 import various.common.light.utility.properties.PropertiesManager;
@@ -43,7 +44,7 @@ public class ProxySettingsGUI extends JDialog {
 	private static JLabel lblHost = new JLabel("Host: ");
 	private static JLabel lblPort = new JLabel("Port: ");
 	private static JLabel lblUser = new JLabel("User: ");
-	private static JLabel lblKey = new JLabel("Key: ");
+	private static JLabel lblKey = new JLabel("Password: ");
 
 	private JTextField host = new JTextField();
 	private JTextField username = new JTextField();
@@ -54,7 +55,6 @@ public class ProxySettingsGUI extends JDialog {
 
 	private JCheckBox chckProxySettings = new JCheckBox("Use proxy");
 	private JCheckBox chckAuthSettings = new JCheckBox("Use Authentication");
-	private JCheckBox chckRememberKey = new JCheckBox("Save key");
 
 	private JButton btnSave = new JButton("Save settings");
 
@@ -82,7 +82,7 @@ public class ProxySettingsGUI extends JDialog {
 		applyDefaultValues(initString);
 
 		GridBagLayout layout = new GridBagLayout();
-		layout.columnWidths = new int[] {55, 70, 180, 100, 50, 120, 10};
+		layout.columnWidths = new int[] {55, 70, 180, 70, 80, 120, 10};
 		layout.rowHeights = new int[] {40, 40, 10, 35};
 		mainPane.setLayout(layout);
 
@@ -96,13 +96,13 @@ public class ProxySettingsGUI extends JDialog {
 
 		styleComponent(lblUser, 0, 1, 1);
 		lblUser.setHorizontalAlignment(SwingConstants.RIGHT);
-		styleComponent(username, 1, 2, 1);
-		styleComponent(chckRememberKey, 3, 1, 1);
-		chckRememberKey.setHorizontalAlignment(SwingConstants.RIGHT);
+		styleComponent(username, 1, 3, 1);
 
 		styleComponent(lblKey, 4, 1, 1);
 		lblKey.setHorizontalAlignment(SwingConstants.RIGHT);
 		styleComponent(key, 5, 1, 1);
+		key.setToolTipText(I18n.t("ui.proxy_password_not_saved"));
+		port.setEditor(new JSpinner.NumberEditor(port, "0")); // 8080, not 8.080
 
 		GridBagConstraints constraints = new GridBagConstraints();
 		constraints.gridy = 2;
@@ -159,8 +159,8 @@ public class ProxySettingsGUI extends JDialog {
 				host.getText() + SEPARATOR +
 				port.getValue() + SEPARATOR +
 				username.getText() + SEPARATOR +
-				/*(chckRememberKey.isSelected() ? key.getText() : "")*/ "" + SEPARATOR +
-				chckRememberKey.isSelected() + SEPARATOR +
+				"" + SEPARATOR + // the password is never written on disk
+				false + SEPARATOR +
 				chckProxySettings.isSelected() + SEPARATOR +
 				chckAuthSettings.isSelected();
 
@@ -175,7 +175,7 @@ public class ProxySettingsGUI extends JDialog {
 		port.setValue(Integer.valueOf(getObjFromBackup(backUps, i++, "8080")));
 		username.setText(getObjFromBackup(backUps, i++, ""));
 		key.setText(getObjFromBackup(backUps, i++, ""));
-		chckRememberKey.setSelected(Boolean.valueOf(getObjFromBackup(backUps, i++, "false")));
+		i++; // it was "save key"
 		chckProxySettings.setSelected(Boolean.valueOf(getObjFromBackup(backUps, i++, "false")));
 		chckAuthSettings.setSelected(Boolean.valueOf(getObjFromBackup(backUps, i++, "false")));
 	}
@@ -267,7 +267,6 @@ public class ProxySettingsGUI extends JDialog {
 	private void proxyAuthEnabledGUI(boolean enabled) {
 		username.setEnabled(enabled);
 		key.setEnabled(enabled);
-		chckRememberKey.setEnabled(enabled);
 	}
 
 	private boolean isCompiled(JTextComponent textComponent) {

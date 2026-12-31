@@ -73,6 +73,16 @@ public class OptionsTreeTest {
 		assertTrue("everything comes back", shown(margin) && shown(colors));
 	}
 
+	/** After Nimbus and back to the dark theme the names were on white boxes */
+	@Test
+	public void theNamesArePaintedOnTheColorOfTheTree() {
+		tree.setBackground(java.awt.Color.BLACK);
+		javax.swing.tree.DefaultTreeCellRenderer renderer = (javax.swing.tree.DefaultTreeCellRenderer) tree.getCellRenderer();
+		renderer.setBackgroundNonSelectionColor(java.awt.Color.WHITE);
+		renderer.getTreeCellRendererComponent(tree, tree.getPathForRow(1).getLastPathComponent(), false, false, true, 1, false);
+		assertEquals(java.awt.Color.BLACK, renderer.getBackgroundNonSelectionColor());
+	}
+
 	@Test
 	public void theSearchFiltersTheTreeAndThePage() {
 		panel.filter("COLO");

@@ -483,6 +483,39 @@ public class INItializerRoundTripTest {
 		assertEquals(Arrays.asList("temp1"), t.getOpenedTempFileList());
 	}
 
+	/** A comma, and on Windows also a semicolon, can be in the name of a file: the lists used to break there */
+	@Test
+	public void pathsWithTheSeparatorInTheNameComeBackWhole() throws IOException {
+		String comma = new java.io.File("Rossi, Mario; note 100%2C.txt").getAbsolutePath();
+		String other = new java.io.File("plain.txt").getAbsolutePath();
+		INItializer w = open();
+		TextEditorOption t = w.getTextEditorOpt();
+		t.getLastOpenedFiles().setList(new java.util.Vector<>(Arrays.asList(new FileNamed(comma), new FileNamed(other))));
+		t.lastSelectedWorkspaces.setList(new java.util.Vector<>(Arrays.asList(new FileNamed(comma))));
+		t.getLastSearchTerms().setList(new java.util.Vector<>(Arrays.asList("a, b", "\"c\"", "d")));
+		w.getSteganOpt().getImgRecentPath().clear();
+		w.getSteganOpt().getImgRecentPath().addAll(Arrays.asList(comma, other));
+		w.writeCurrentConfigIniFile();
+		w.writeSingleValue(INItializer.TEXT_EDITOR_OPT, "loadedFilesAtStart", w.listToString(Arrays.asList(comma, other)));
+		w.writeSingleValue(INItializer.TEXT_EDITOR_OPT, "viewerTabsAtStart", w.listToString(Arrays.asList("img|" + comma)));
+		Map<String, String> carets = new HashMap<>();
+		carets.put(comma, "12");
+		carets.put(other, "3");
+		w.writeSingleValue(INItializer.TEXT_EDITOR_OPT, "openedFileListCaretPosition", INItializer.mapToString(carets));
+
+		INItializer r = open();
+		r.readConfigIniFile();
+		TextEditorOption back = r.getTextEditorOpt();
+		assertEquals(Arrays.asList(comma, other), back.getOpenedFileList());
+		assertEquals(Arrays.asList("img|" + comma), back.getViewerTabList());
+		assertEquals(carets, back.getOpenedFileListCaretPosition());
+		assertEquals(2, back.getLastOpenedFiles().getList().size());
+		assertEquals(comma, back.getLastOpenedFiles().getList().get(0).mFile.getAbsolutePath());
+		assertEquals(comma, back.lastSelectedWorkspaces.getList().get(0).mFile.getAbsolutePath());
+		assertEquals(Arrays.asList("a, b", "\"c\"", "d"), back.getLastSearchTerms().getList());
+		assertEquals(Arrays.asList(comma, other), r.getSteganOpt().getImgRecentPath());
+	}
+
 	// ------------------------------------------------------------------ corrupted or out of range values
 
 	@Test

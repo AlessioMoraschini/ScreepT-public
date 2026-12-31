@@ -75,7 +75,7 @@ public class TabHeadPanel_Full extends JPanel{
 		
 		
 		// tab title
-		JLabel lblTitle = new JLabel();
+		JLabel lblTitle = I18n.userContent(new JLabel()); // the name of a file
 		lblTitle.setHorizontalAlignment(SwingConstants.LEFT);
 		lblTitle.setFont(GeneralConfig.BUTTON_TAB_HEAD_FONT.deriveFont(13f));
 		lblTitle.setText(StringWorker.fitToMaxLentgh(title, TabUtils.MAX_TAB_LABELENGHT));

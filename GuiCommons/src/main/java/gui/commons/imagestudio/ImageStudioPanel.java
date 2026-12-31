@@ -130,6 +130,8 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 			this.fingerprint = ImageSettingsStore.fingerprint(settings.edits());
 		}
 	}
+	/** The last state written by "Export" */
+	private Step exported;
 	private boolean pasted;
 	private Runnable changeListener;
 
@@ -667,7 +669,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 				try {
 					BufferedImage read = get();
 					if (read == null) {
-						throw new IOException("Format ." + fileExtension(source) + " is not supported by this Java");
+						throw new IOException(I18n.fmt("app.img_format_unsupported", fileExtension(source)));
 					}
 					canvas.setMessage(null);
 					setBaseImage(read, true);
@@ -692,7 +694,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 					logger.error("Cannot load image " + source, e);
 					canvas.setImage(null, true);
 					String why = e.getCause() != null && e.getCause().getMessage() != null ? e.getCause().getMessage() : e.getMessage();
-					canvas.setMessage("This file cannot be shown\n" + (why == null ? "" : why));
+					canvas.setMessage(I18n.t("app.img_cannot_show") + "\n" + (why == null ? "" : I18n.tr(why)));
 					lblStatus.setText("Cannot load the image: " + source.getName());
 				}
 			}
@@ -893,7 +895,11 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 					refreshInfo();
 				} catch (Exception e) {
 					logger.error("Preview failed", e);
-					lblStatus.setText("Preview failed: " + e.getMessage());
+					Throwable cause = e;
+					while (cause.getCause() != null) {
+						cause = cause.getCause();
+					}
+					lblStatus.setText(cause instanceof OutOfMemoryError ? I18n.t("err.out_of_memory") : "Preview failed: " + cause.getMessage());
 				}
 			}
 		}.execute();
@@ -970,6 +976,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		}
 		Step now = new Step(base, settings);
 		if (now.image == committed.image && now.fingerprint.equals(committed.fingerprint)) {
+			updateActions(); // only a setting of the export changed: nothing to undo
 			return;
 		}
 		undo.addLast(committed);
@@ -1160,6 +1167,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		}
 		try {
 			ImageEdit.write(result, target, out);
+			exported = new Step(base, settings);
 			lblStatus.setText("Exported: " + target.getAbsolutePath() + " (" + ConversionUtils.coolFileSize(target) + ")");
 			return true;
 		} catch (IOException e) {
@@ -1222,7 +1230,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 					} else {
 						StringBuilder t = new StringBuilder("<html><body style='width:190px'>");
 						for (String item : r.removed) {
-							t.append("&bull; ").append(item.replace("&", "&amp;").replace("<", "&lt;")).append("<br>");
+							t.append("&bull; ").append(MetadataStripper.inUserLanguage(item).replace("&", "&amp;").replace("<", "&lt;")).append("<br>");
 						}
 						text = t.append("</body></html>").toString();
 					}
@@ -1412,6 +1420,11 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		return !readOnly && (base != original || !settings.isIdentity() || pasted);
 	}
 
+	/** What is shown is already in the last exported file: nothing is lost by closing */
+	private boolean isExported() {
+		return exported != null && exported.image == base && exported.fingerprint.equals(ImageSettingsStore.fingerprint(settings.edits()));
+	}
+
 	/** Saves the result over the original file, in its own format (after asking); a pasted image goes to Export */
 	@Override
 	public boolean save() {
@@ -1452,7 +1465,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		if (!settingsPanel.confirmPresetOnClose(parent)) {
 			return false;
 		}
-		if (!isModified()) {
+		if (!isModified() || isExported()) {
 			return true;
 		}
 		Object[] options = {"Save", "Discard", "Cancel"};
@@ -1482,6 +1495,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		undo.clear();
 		redo.clear();
 		committed = null;
+		exported = null;
 		draftSource = null;
 		draftOf = null;
 		base = null;

@@ -13,6 +13,7 @@
  */
 package com.minhasKamal.ultimateCalculator.calculators.compoundInterest;
 
+import static com.minhasKamal.ultimateCalculator.utils.CalculatorText.tr;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Cursor;
@@ -197,7 +198,7 @@ final class CompoundInterestChart extends JComponent {
 			Rectangle plot = plotArea();
 			paintAxes(g, palette, plot);
 			if (visibleSeries().isEmpty()) {
-				centered(g, palette.secondary, "Select a series in the legend", plot);
+				centered(g, palette.secondary, tr("Select a series in the legend"), plot);
 				return;
 			}
 			paintAreas(g, palette, plot);
@@ -288,7 +289,7 @@ final class CompoundInterestChart extends JComponent {
 			g.setColor(palette.secondary);
 			g.drawString(label, x - metrics.stringWidth(label) / 2, plot.y + plot.height + metrics.getAscent() + 6);
 		}
-		String axisTitle = "Years";
+		String axisTitle = tr("Years");
 		g.drawString(axisTitle, plot.x + plot.width - metrics.stringWidth(axisTitle),
 				plot.y + plot.height + metrics.getAscent() + 22);
 
@@ -383,9 +384,9 @@ final class CompoundInterestChart extends JComponent {
 		int nameWidth = 0;
 		for (Series series : visible) {
 			valueWidth = Math.max(valueWidth, g.getFontMetrics(bold).stringWidth(CompoundInterestFormat.money(tooltipValueOf(series, point))));
-			nameWidth = Math.max(nameWidth, metrics.stringWidth(series.label));
+			nameWidth = Math.max(nameWidth, metrics.stringWidth(tr(series.label)));
 		}
-		int width = Math.max(metrics.stringWidth("Year " + point.getYear()), 16 + valueWidth + 8 + nameWidth);
+		int width = Math.max(metrics.stringWidth(tr("Year") + " " + point.getYear()), 16 + valueWidth + 8 + nameWidth);
 		int height = lineHeight * (visible.size() + 1) + pad;
 		width += pad * 2;
 
@@ -402,7 +403,7 @@ final class CompoundInterestChart extends JComponent {
 
 		int baseline = ty + pad + metrics.getAscent();
 		g.setColor(palette.secondary);
-		g.drawString("Year " + point.getYear(), tx + pad, baseline - 2);
+		g.drawString(tr("Year") + " " + point.getYear(), tx + pad, baseline - 2);
 		for (Series series : visible) {
 			baseline += lineHeight;
 			g.setColor(palette.of(series));
@@ -415,7 +416,7 @@ final class CompoundInterestChart extends JComponent {
 			g.drawString(value, valueX, baseline);
 			g.setFont(baseFont());
 			g.setColor(palette.secondary);
-			g.drawString(series.label, valueX + valueWidth + 8, baseline);
+			g.drawString(tr(series.label), valueX + valueWidth + 8, baseline);
 		}
 	}
 
@@ -427,7 +428,7 @@ final class CompoundInterestChart extends JComponent {
 		for (Series series : available()) {
 			boolean on = !hidden.contains(series);
 			Color color = on ? palette.of(series) : palette.grid;
-			int textWidth = metrics.stringWidth(series.label);
+			int textWidth = metrics.stringWidth(tr(series.label));
 			g.setColor(color);
 			if (series == Series.INVESTED || series == Series.INTEREST) {
 				g.fill(new RoundRectangle2D.Double(x, y - 2, 10, 10, 2, 2));
@@ -436,7 +437,7 @@ final class CompoundInterestChart extends JComponent {
 				g.drawLine(x, y + 3, x + 12, y + 3);
 			}
 			g.setColor(palette.secondary);
-			g.drawString(series.label, x + 16, y + 8);
+			g.drawString(tr(series.label), x + 16, y + 8);
 			legendHits.put(series, new Rectangle(x, y - 4, 16 + textWidth + 14, 20));
 			x += 16 + textWidth + 26;
 		}

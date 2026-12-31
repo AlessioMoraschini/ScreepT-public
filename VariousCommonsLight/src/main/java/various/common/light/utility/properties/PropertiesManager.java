@@ -44,7 +44,7 @@ import various.common.light.utility.string.StringWorker;
 public class PropertiesManager {
 
 	public static SafeLogger logger = new SafeLogger(PropertiesManager.class);
-	private static SimpleDateFormat GENERIC_FORMATTER = new SimpleDateFormat("yyyy/MM/dd - hh:mm:ss");
+	private static SimpleDateFormat GENERIC_FORMATTER = new SimpleDateFormat("yyyy/MM/dd - HH:mm:ss");
 
 	public File dynamicFileBindingsDefSource;
 	public Properties dynamicFileBindingsDef;

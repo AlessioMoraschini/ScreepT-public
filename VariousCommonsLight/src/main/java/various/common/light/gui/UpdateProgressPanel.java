@@ -179,7 +179,7 @@ public class UpdateProgressPanel {
 
 	private synchronized void initGeneralBar() {
 
-        GeneralBar = new JProgressBar();
+        GeneralBar = new WorkerBar();
         try {
 			GeneralBar.putClientProperty("Nimbus.Overrides.InheritDefaults", Boolean.TRUE);
 		} catch (Exception e) {
@@ -198,7 +198,7 @@ public class UpdateProgressPanel {
 	private synchronized void initSpecBar() {
 
         // set progress bar
-        pb = new JProgressBar();
+        pb = new WorkerBar();
         try {
 			pb.putClientProperty("Nimbus.Overrides.InheritDefaults", Boolean.TRUE);
 		} catch (Exception e) {
@@ -638,5 +638,19 @@ public class UpdateProgressPanel {
 		progressInstanceNullable.showWithoutWaiting();
 
 		return progressInstanceNullable;
+	}
+
+	/** The work threads switch the animation on and off: Swing wants it done by the screen thread, or the bar can fail while it is painted */
+	private static final class WorkerBar extends JProgressBar {
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public void setIndeterminate(boolean on) {
+			if (SwingUtilities.isEventDispatchThread()) {
+				super.setIndeterminate(on);
+			} else {
+				SwingUtilities.invokeLater(() -> super.setIndeterminate(on));
+			}
+		}
 	}
 }

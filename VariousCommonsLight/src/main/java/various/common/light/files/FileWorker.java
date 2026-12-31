@@ -204,10 +204,20 @@ public class FileWorker {
 				BufferedReader reader;
 				reader = new BufferedReader(new InputStreamReader(readerStream, encoding != null ? encoding : System.getProperty("file.encoding")));
 				try {
-					String line;
-
-					while ((line = reader.readLine()) != null) {
-						builder.append(line).append(eol.eol);
+					// not line by line: a file that does not end with a line break must not get one
+					char[] buffer = new char[8192];
+					boolean afterCr = false;
+					int read;
+					while ((read = reader.read(buffer)) > 0) {
+						for (int i = 0; i < read; i++) {
+							char c = buffer[i];
+							if (c == '\r' || (c == '\n' && !afterCr)) {
+								builder.append(eol.eol);
+							} else if (c != '\n') {
+								builder.append(c);
+							}
+							afterCr = c == '\r';
+						}
 					}
 					reader.close();
 					readerStream.close();
@@ -859,20 +869,13 @@ public class FileWorker {
 				esit = false; // folder that cannot be read
 				continue;
 			}
-			if(foundCurrExtContent.length != 0) {
-				response.setNothingFound(false);
-			}
+			boolean found = foundCurrExtContent.length != 0;
 
 			for(File current : foundCurrExtContent) {
 				// delete current if file
 				if(!FileUtils.deleteQuietly(current)) {
 					esit = false;
 				}
-			}
-
-			// if current extension has 0 results
-			if(foundCurrExtContent.length == 0) {
-				response.getNotFoundExtensionResult().add(currExtension);
 			}
 
 			// recursion for found folders inside current
@@ -883,12 +886,14 @@ public class FileWorker {
 				}
 				DeleteFilesByExtensionDTO subResponse = emptyDirContentByExt(currentFoundDir, currExtension);
 				esit = (subResponse.isEsit() == false)? false : esit;
-				response.setNothingFound(response.isNothingFound() && subResponse.isNothingFound());
-				for (String subExt : subResponse.getNotFoundExtensionResult()) {
-					if (!response.getNotFoundExtensionResult().contains(subExt)) {
-						response.getNotFoundExtensionResult().add(subExt);
-					}
-				}
+				found |= !subResponse.isNothingFound();
+			}
+
+			// "not found" only if neither this folder nor the ones inside it had such files
+			if (found) {
+				response.setNothingFound(false);
+			} else if (!response.getNotFoundExtensionResult().contains(currExtension)) {
+				response.getNotFoundExtensionResult().add(currExtension);
 			}
 		}
 

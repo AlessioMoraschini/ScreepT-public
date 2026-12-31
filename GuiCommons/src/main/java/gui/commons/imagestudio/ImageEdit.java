@@ -23,8 +23,6 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
-import java.awt.image.ConvolveOp;
-import java.awt.image.Kernel;
 import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -577,19 +575,19 @@ public final class ImageEdit {
 		int h = src.getHeight();
 		switch (filter) {
 		case SHARPEN:
-			return convolve(src, new float[] {0, -1, 0, -1, 5, -1, 0, -1, 0});
+			return convolve(src, new int[] {0, -1, 0, -1, 5, -1, 0, -1, 0}, 1);
 		case BLUR:
-			return convolve(src, new float[] {1 / 16f, 2 / 16f, 1 / 16f, 2 / 16f, 4 / 16f, 2 / 16f, 1 / 16f, 2 / 16f, 1 / 16f});
+			return convolve(src, new int[] {1, 2, 1, 2, 4, 2, 1, 2, 1}, 16);
 		case BLUR_STRONG: {
-			float[] k = new float[25];
-			float[] row = {1, 4, 6, 4, 1};
+			int[] k = new int[25];
+			int[] row = {1, 4, 6, 4, 1};
 			for (int y = 0; y < 5; y++) {
 				for (int x = 0; x < 5; x++) {
-					k[y * 5 + x] = row[y] * row[x] / 256f;
+					k[y * 5 + x] = row[y] * row[x];
 				}
 			}
-			BufferedImage once = convolve(src, k, 5);
-			return convolve(once, k, 5);
+			BufferedImage once = convolve(src, k, 256);
+			return convolve(once, k, 256);
 		}
 		case PIXELATE:
 			return pixelate(src, Math.max(4, Math.max(w, h) / 80));
@@ -602,7 +600,7 @@ public final class ImageEdit {
 		case VIGNETTE:
 			return vignette(src, 0.55);
 		case SHARPEN_STRONG:
-			return convolve(src, new float[] {-1, -1, -1, -1, 9, -1, -1, -1, -1});
+			return convolve(src, new int[] {-1, -1, -1, -1, 9, -1, -1, -1, -1}, 1);
 		case DENOISE:
 			return median(src);
 		case GRAIN:
@@ -820,32 +818,49 @@ public final class ImageEdit {
 		return a | (clamp(r) << 16) | (clamp(g) << 8) | clamp(b);
 	}
 
-	private static BufferedImage convolve(BufferedImage src, float[] kernel) {
-		return convolve(src, kernel, 3);
+	/**
+	 * Square kernel of whole numbers, their sum is the divisor; the pixels of the edge stay as they are. Not a ConvolveOp: its native code
+	 * keeps the garbage collector waiting, and on a big photo (24 MP) Java 8 ended in an OutOfMemoryError with half of the memory free
+	 */
+	private static BufferedImage convolve(BufferedImage src, int[] kernel, int divisor) {
+		final int w = src.getWidth();
+		final int h = src.getHeight();
+		final int size = (int) Math.sqrt(kernel.length);
+		final int margin = size / 2;
+		final int[] px = pixels(src);
+		final int[] out = px.clone();
+		int used = 0;
+		final int[] weights = new int[kernel.length];
+		final int[] offsets = new int[kernel.length];
+		for (int k = 0; k < kernel.length; k++) {
+			if (kernel[k] != 0) {
+				weights[used] = kernel[k];
+				offsets[used++] = (k / size - margin) * w + k % size - margin;
+			}
+		}
+		final int count = used;
+		IntStream.range(margin, Math.max(margin, h - margin)).parallel().forEach(y -> {
+			for (int i = y * w + margin, end = (y + 1) * w - margin; i < end; i++) {
+				int a = 0;
+				int r = 0;
+				int g = 0;
+				int b = 0;
+				for (int k = 0; k < count; k++) {
+					int p = px[i + offsets[k]];
+					int weight = weights[k];
+					a += (p >>> 24) * weight;
+					r += (p >> 16 & 0xff) * weight;
+					g += (p >> 8 & 0xff) * weight;
+					b += (p & 0xff) * weight;
+				}
+				out[i] = level(a, divisor) << 24 | level(r, divisor) << 16 | level(g, divisor) << 8 | level(b, divisor);
+			}
+		});
+		return fromPixels(out, w, h);
 	}
 
-	private static BufferedImage convolve(BufferedImage src, float[] kernel, int size) {
-		final BufferedImage in = argb(src);
-		final ConvolveOp op = new ConvolveOp(new Kernel(size, size, kernel), ConvolveOp.EDGE_NO_OP, null);
-		final int w = in.getWidth();
-		final int h = in.getHeight();
-		final int margin = size / 2;
-		final int bands = Math.min(Runtime.getRuntime().availableProcessors(), Math.max(1, h / 64));
-		if (bands < 2) {
-			return op.filter(in, null);
-		}
-		// one band per processor; each one is read with the rows around it, so the result is the same of a single pass
-		final BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-		IntStream.range(0, bands).parallel().forEach(band -> {
-			int from = h * band / bands;
-			int to = h * (band + 1) / bands;
-			int top = Math.max(0, from - margin);
-			int bottom = Math.min(h, to + margin);
-			BufferedImage done = op.filter(in.getSubimage(0, top, w, bottom - top), null);
-			Object rows = done.getRaster().getDataElements(0, from - top, w, to - from, null);
-			out.getRaster().setDataElements(0, from, w, to - from, rows);
-		});
-		return out;
+	private static int level(int sum, int divisor) {
+		return sum <= 0 ? 0 : Math.min(255, (sum + divisor / 2) / divisor);
 	}
 
 	private static BufferedImage pixelate(BufferedImage src, int block) {
@@ -1382,7 +1397,7 @@ public final class ImageEdit {
 				double mag = Math.sqrt((double) gx * gx + (double) gy * gy);
 				double v = Math.min(1.0, Math.pow(mag / 220.0, 0.7));
 				int color = hsv(Math.atan2(gy, gx) / (2 * Math.PI) + 0.5, 1, v, 0xff000000);
-				out[i] = 0xff000000 | Math.max(0x0a0a14, color);
+				out[i] = 0xff000000 | Math.max(0x0a, color >> 16 & 0xff) << 16 | Math.max(0x0a, color >> 8 & 0xff) << 8 | Math.max(0x14, color & 0xff);
 			}
 		});
 		return fromPixels(out, w, h);

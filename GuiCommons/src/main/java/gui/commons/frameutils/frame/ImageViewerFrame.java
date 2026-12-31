@@ -193,7 +193,7 @@ public class ImageViewerFrame extends JFrame {
 	private JPanel buildTabHeader(final ImageStudioPanel panel) {
 		JPanel header = new JPanel(new MigLayout("insets 0, gapx 6", "[][]", "[]"));
 		header.setOpaque(false);
-		JLabel label = new JLabel(panel.getTitle());
+		JLabel label = I18n.userContent(new JLabel(panel.getTitle()));
 		label.setName("title");
 		JButton close = new JButton("x");
 		close.putClientProperty("JButton.buttonType", "toolBarButton");

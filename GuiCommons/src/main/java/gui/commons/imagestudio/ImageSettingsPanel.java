@@ -658,10 +658,8 @@ public class ImageSettingsPanel extends JPanel {
 			changed();
 		});
 		JLabel bgLabel = ToolStyle.mutedLabel(I18n.t("gui.transparency"));
-		btnBackground = new JButton("  ");
-		btnBackground.setBackground(settings.background);
+		btnBackground = swatch(settings.background);
 		btnBackground.setToolTipText(I18n.t("gui.color_used_instead_of_transparency_in"));
-		btnBackground.setPreferredSize(new Dimension(60, 22));
 		btnBackground.addActionListener(e -> {
 			Color picked = JColorChooser.showDialog(this, "Color for transparent areas", settings.background);
 			if (picked != null) {
@@ -860,10 +858,17 @@ public class ImageSettingsPanel extends JPanel {
 		return slider;
 	}
 
-	private JButton colorButton(final String title, final java.util.function.Supplier<Color> getter, final java.util.function.Consumer<Color> setter) {
-		final JButton button = new JButton("  ");
+	/** A button that shows a chosen color: the dark theme must not replace it, it would turn white into gray */
+	private static JButton swatch(Color color) {
+		JButton button = new JButton("  ");
+		button.putClientProperty(gui.commons.guistyle.laf.DarkColorAdapter.EXCLUDE_PROPERTY, Boolean.TRUE);
 		button.setPreferredSize(new Dimension(60, 22));
-		button.setBackground(getter.get());
+		button.setBackground(color);
+		return button;
+	}
+
+	private JButton colorButton(final String title, final java.util.function.Supplier<Color> getter, final java.util.function.Consumer<Color> setter) {
+		final JButton button = swatch(getter.get());
 		button.setToolTipText(title);
 		button.addActionListener(e -> {
 			Color picked = JColorChooser.showDialog(this, title, getter.get());
@@ -1208,7 +1213,7 @@ public class ImageSettingsPanel extends JPanel {
 					on++;
 				}
 			}
-			chip.setText(on > 0 ? category.label + " " + on : category.label);
+			chip.setText(on > 0 ? I18n.tr(category.label) + " " + on : I18n.tr(category.label));
 		}
 	}
 
@@ -1426,12 +1431,12 @@ public class ImageSettingsPanel extends JPanel {
 		int effects = (settings.sharpness != 0 ? 1 : 0) + (settings.blur != 0 ? 1 : 0) + (settings.vignette != 0 ? 1 : 0) + (settings.grain != 0 ? 1 : 0);
 		refreshAnimationToggles();
 		badge(SEC_PSY, "", Animation.PSYCHEDELIA);
-		badge(SEC_EFFECTS, effects > 0 ? effects + " on" : "", Animation.EFFECTS);
+		badge(SEC_EFFECTS, effects > 0 ? String.valueOf(effects) : "", Animation.EFFECTS);
 		badge(SEC_CROP, !settings.hasCrop() ? "" : settings.cropRatio != ImageSettings.CropRatio.FREE ? settings.cropRatio.w + ":" + settings.cropRatio.h : "margins", Animation.CROP);
 		int decoration = (settings.borderWidth > 0 ? 1 : 0) + (settings.corners > 0 ? 1 : 0) + (settings.hasWatermark() ? 1 : 0);
-		badge(SEC_DECORATE, decoration > 0 ? decoration + " on" : "", Animation.DECORATE);
-		badge(SEC_ADJUST, adjustments > 0 ? adjustments + " set" : "", Animation.ADJUSTMENTS);
-		badge(SEC_FILTERS, settings.filters.isEmpty() ? "" : settings.filters.size() + " on", Animation.FILTERS);
+		badge(SEC_DECORATE, decoration > 0 ? String.valueOf(decoration) : "", Animation.DECORATE);
+		badge(SEC_ADJUST, adjustments > 0 ? String.valueOf(adjustments) : "", Animation.ADJUSTMENTS);
+		badge(SEC_FILTERS, settings.filters.isEmpty() ? "" : String.valueOf(settings.filters.size()), Animation.FILTERS);
 		String transform = (settings.straighten != 0 ? settings.straighten + "\u00b0 fine " : "") + (settings.rotation != 0 ? settings.rotation + "\u00b0 " : "") + (settings.flipH ? "H " : "") + (settings.flipV ? "V" : "");
 		badge(SEC_TRANSFORM, transform.trim(), Animation.TRANSFORM);
 	}
