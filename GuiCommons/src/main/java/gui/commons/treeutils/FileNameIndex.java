@@ -20,22 +20,20 @@ package gui.commons.treeutils;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.FileVisitOption;
 import java.nio.file.FileVisitResult;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntConsumer;
 
+import gui.commons.utils.ntfs.FastFileTree;
 import various.common.light.files.om.FileNamed;
 import various.common.light.utility.string.WildcardPattern;
 
@@ -45,7 +43,7 @@ import various.common.light.utility.string.WildcardPattern;
  * <p>
  * Compact on purpose: all the names are written one after the other in a single char array (each followed by a NUL), with three
  * primitive arrays (where a name starts, its parent, its kind): about 40 bytes per entry, no object per name. The disk is read with
- * {@link Files#walkFileTree}, which gives the attributes together with the listing (no extra call for each file). Folders
+ * {@link FastFileTree}, which gives the attributes together with the listing (no extra call for each file). Folders
  * excluded by the {@link TreeFilterRules} are not read at all; symbolic links and junctions are listed but never followed.
  * <p>
  * An index is immutable once built: a new one is built when the folder or the rules change, so a search never sees a half
@@ -55,6 +53,8 @@ public final class FileNameIndex {
 
 	/** Entries kept at most (memory about 25 MB): over it the index is cut and {@link #isTruncated()} tells it */
 	public static final int MAX_ENTRIES = 600000;
+	/** The same when the names come from the table of the drive: a whole drive is a matter of seconds (memory about 80 MB) */
+	private static final int MAX_ENTRIES_FAST = 2000000;
 
 	private static final byte DIR = 1;
 	private static final byte LINK = 2;
@@ -68,6 +68,7 @@ public final class FileNameIndex {
 	private byte[] flags = new byte[1 << 12];
 	private int size;
 	private boolean truncated;
+	private final int limit = FastFileTree.isAvailable() ? MAX_ENTRIES_FAST : MAX_ENTRIES;
 
 	private FileNameIndex(File root) {
 		this.root = root;
@@ -97,7 +98,7 @@ public final class FileNameIndex {
 		final int[] depth = { 0 };
 		final boolean[] stopped = { false };
 		try {
-			Files.walkFileTree(rootPath, EnumSet.noneOf(FileVisitOption.class), Integer.MAX_VALUE, new SimpleFileVisitor<Path>() {
+			FastFileTree.walk(rootPath, new SimpleFileVisitor<Path>() {
 				private int[] parents = stack;
 
 				private FileVisitResult check() {
@@ -105,7 +106,7 @@ public final class FileNameIndex {
 						stopped[0] = true;
 						return FileVisitResult.TERMINATE;
 					}
-					if (index.size >= MAX_ENTRIES) {
+					if (index.size >= index.limit) {
 						index.truncated = true;
 						return FileVisitResult.TERMINATE;
 					}
@@ -217,6 +218,11 @@ public final class FileNameIndex {
 
 	public boolean isTruncated() {
 		return truncated;
+	}
+
+	/** Entries this index can keep */
+	public int getLimit() {
+		return limit;
 	}
 
 	public long getBuiltAt() {

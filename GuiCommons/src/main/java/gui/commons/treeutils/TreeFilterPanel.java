@@ -596,7 +596,7 @@ public class TreeFilterPanel extends JPanel {
 		if (count == 0) {
 			text = I18n.t("tree.filter_none");
 		} else if (index.isTruncated()) {
-			text = I18n.fmt("tree.filter_matches_truncated", count, FileNameIndex.MAX_ENTRIES);
+			text = I18n.fmt("tree.filter_matches_truncated", count, index.getLimit());
 		} else {
 			text = I18n.fmt("tree.filter_matches", count);
 		}
