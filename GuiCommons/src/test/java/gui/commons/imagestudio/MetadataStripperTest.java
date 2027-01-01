@@ -205,6 +205,26 @@ public class MetadataStripperTest {
 		return false;
 	}
 
+	/** Bytes out of place are skipped by every reader: what is hidden behind them has to go too */
+	@Test
+	public void bytesOutOfPlaceDoNotHideTheMetadata() throws IOException {
+		byte[] plain = encode(image(40, 30), "jpg");
+		byte[] dirty = withSegments(plain, new byte[] { 0, 7 }, exifSegment(tiff(false, 1, true)));
+		MetadataStripper.Result r = MetadataStripper.process(dirty, all());
+		assertTrue(r.supported);
+		assertTrue(r.changed());
+		assertFalse(contains(r.output, ascii(SECRET_MAKE)));
+		assertSamePixels(plain, r.output);
+	}
+
+	@Test
+	public void aPictureWithoutItsEndIsNotSaidToBeClean() throws IOException {
+		byte[] plain = encode(image(40, 30), "jpg");
+		byte[] cut = Arrays.copyOf(plain, plain.length - 2);
+		assertFalse(MetadataStripper.process(concat(cut, exifSegment(tiff(false, 1, true))), all()).supported);
+		assertTrue("nothing is hidden in it", MetadataStripper.process(cut, all()).supported);
+	}
+
 	private static MetadataStripper.Options all() {
 		return new MetadataStripper.Options();
 	}

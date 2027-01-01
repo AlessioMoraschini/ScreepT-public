@@ -214,9 +214,12 @@ public final class MetadataStripper {
 		out.write(0xD8);
 		int i = 2;
 		boolean changed = false;
+		boolean damaged = false;
 		while (i + 4 <= d.length) {
-			if ((d[i] & 0xff) != 0xFF) {
-				break;
+			if ((d[i] & 0xff) != 0xFF) { // bytes out of place: the readers skip them, and what comes after can be anything
+				i++;
+				changed = true;
+				continue;
 			}
 			int m = d[i + 1] & 0xff;
 			if (m == 0xFF) {
@@ -234,6 +237,7 @@ public final class MetadataStripper {
 			int len = ((d[i + 2] & 0xff) << 8) | (d[i + 3] & 0xff);
 			int end = i + 2 + len;
 			if (len < 2 || end > d.length) {
+				damaged = true;
 				break;
 			}
 			int payload = i + 4;
@@ -312,6 +316,7 @@ public final class MetadataStripper {
 		if (i + 2 <= d.length && (d[i] & 0xff) == 0xFF && (d[i + 1] & 0xff) == 0xDA) {
 			int eoi = findJpegEnd(d, i);
 			if (eoi < 0) {
+				damaged = hidesMetadata(d, i); // no end: what is added after the picture cannot be told from it
 				out.write(d, i, d.length - i);
 			} else {
 				out.write(d, i, eoi - i);
@@ -322,6 +327,14 @@ public final class MetadataStripper {
 			changed |= handleTrailing(d, i + 2, out, o, r);
 		} else if (i < d.length) {
 			out.write(d, i, d.length - i);
+		}
+		if (damaged) { // never said to be clean when it is not known
+			Result unknown = new Result();
+			unknown.format = r.format;
+			unknown.gps = r.gps;
+			unknown.supported = false;
+			unknown.message = "Format not supported for direct cleaning";
+			return unknown;
 		}
 		if (changed) {
 			r.output = out.toByteArray();
@@ -339,6 +352,15 @@ public final class MetadataStripper {
 			return true;
 		}
 		out.write(d, from, rest);
+		return false;
+	}
+
+	private static boolean hidesMetadata(byte[] d, int from) {
+		for (String sign : new String[] { "Exif\0\0", "http://ns.adobe.com/", "Photoshop 3.0", "GPSLatitude", "ftyp" }) {
+			if (indexOf(d, from, d.length, sign) >= 0) {
+				return true;
+			}
+		}
 		return false;
 	}
 
