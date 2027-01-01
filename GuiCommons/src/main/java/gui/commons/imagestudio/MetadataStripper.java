@@ -722,6 +722,34 @@ public final class MetadataStripper {
 		return u32(d, pos, d[base] == 'I');
 	}
 
+	/** How a JPEG has to be turned to be seen as it was taken: 1..8 as in the EXIF, 1 when nothing is said */
+	public static int orientation(byte[] d) {
+		if (d.length < 4 || (d[0] & 0xff) != 0xFF || (d[1] & 0xff) != 0xD8) {
+			return 1;
+		}
+		for (int i = 2; i + 10 < d.length && (d[i] & 0xff) == 0xFF;) {
+			int kind = d[i + 1] & 0xff;
+			if (kind == 0xDA || kind == 0xD9) {
+				break;
+			}
+			int end = i + 2 + ((d[i + 2] & 0xff) << 8 | d[i + 3] & 0xff);
+			if (kind == 0xE1 && d[i + 4] == 'E' && d[i + 5] == 'x' && d[i + 6] == 'i' && d[i + 7] == 'f') {
+				return Math.max(1, exifOrientation(d, i + 10, Math.min(end, d.length)));
+			}
+			i = Math.max(end, i + 2);
+		}
+		return 1;
+	}
+
+	/** The same, reading only the beginning of the file */
+	public static int orientation(File file) throws IOException {
+		try (java.io.DataInputStream in = new java.io.DataInputStream(new java.io.FileInputStream(file))) {
+			byte[] head = new byte[(int) Math.min(file.length(), 256 * 1024)];
+			in.readFully(head);
+			return orientation(head);
+		}
+	}
+
 	/** Orientation 1..8 of the EXIF, or -1 */
 	static int exifOrientation(byte[] d, int base, int end) {
 		try {

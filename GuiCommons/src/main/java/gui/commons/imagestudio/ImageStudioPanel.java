@@ -661,7 +661,8 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 					psdInfo = PsdReader.read(source);
 					return psdInfo.image;
 				}
-				return ImageIO.read(source);
+				BufferedImage image = ImageIO.read(source);
+				return image == null ? null : ImageEdit.upright(image, MetadataStripper.orientation(source));
 			}
 
 			@Override
@@ -1178,7 +1179,8 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 	}
 
 	/** Base image with every pending edit, rendered now (the preview may still be on its way) */
-	private BufferedImage currentResult() {
+	/** The picture with the edits, as it would be exported; null while it is loading */
+	public BufferedImage currentResult() {
 		if (base == null) {
 			return null;
 		}

@@ -410,6 +410,13 @@ public final class ImageEdit {
 		return out;
 	}
 
+	/** As it was seen when it was taken; {@code orientation} is the one of the EXIF, 1..8 */
+	public static BufferedImage upright(BufferedImage src, int orientation) {
+		int turn = orientation == 3 ? 180 : orientation == 6 || orientation == 7 ? 90 : orientation == 5 || orientation == 8 ? 270 : 0; // rotateFlip mirrors first
+		boolean mirrored = orientation == 2 || orientation == 5 || orientation == 7;
+		return turn == 0 && !mirrored && orientation != 4 ? src : rotateFlip(src, turn, mirrored, orientation == 4);
+	}
+
 	/** Clockwise rotation by multiples of 90 degrees, then optional flips */
 	public static BufferedImage rotateFlip(BufferedImage src, int degreesClockwise, boolean flipH, boolean flipV) {
 		int w = src.getWidth();
@@ -1620,7 +1627,8 @@ public final class ImageEdit {
 		if (PsdReader.isPsd(file)) {
 			return PsdReader.read(file).image;
 		}
-		return ImageIO.read(file);
+		BufferedImage image = ImageIO.read(file);
+		return image == null ? null : upright(image, MetadataStripper.orientation(file));
 	}
 
 	public static boolean isImageFile(File file) {
