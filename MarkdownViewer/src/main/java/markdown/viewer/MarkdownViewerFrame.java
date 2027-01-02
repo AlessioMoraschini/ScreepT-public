@@ -205,6 +205,7 @@ public class MarkdownViewerFrame extends ParentFrame {
 
 		htmlFile = html;
 		markdownFile = markdown;
+		File unread = null; // a file that is there but cannot be read is never attached: a save would empty it
 
 		String htmlStr, markdownStr;
 		if(html == null)
@@ -213,6 +214,9 @@ public class MarkdownViewerFrame extends ParentFrame {
 			try {
 				htmlStr = TextFile.textOf(html);
 			} catch (IOException e) {
+				logger.error("Cannot read " + html, e);
+				unread = html.exists() ? html : null;
+				htmlFile = unread == null ? html : null;
 				htmlStr = "";
 			}
 
@@ -222,10 +226,19 @@ public class MarkdownViewerFrame extends ParentFrame {
 			try {
 				markdownStr = textFile.read(markdown);
 			} catch (IOException e) {
+				logger.error("Cannot read " + markdown, e);
+				if(markdown.exists()) {
+					unread = markdown;
+					markdownFile = null;
+				}
 				markdownStr = "";
 			}
 
 		init(htmlStr, markdownStr);
+		if(unread != null) {
+			String name = unread.getName();
+			SwingUtilities.invokeLater(() -> dialogHelper.error("Cannot read " + name));
+		}
 	}
 
 	/**

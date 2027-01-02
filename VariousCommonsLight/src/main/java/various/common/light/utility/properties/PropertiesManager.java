@@ -23,7 +23,6 @@ import java.awt.Dimension;
 import java.awt.Font;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.text.SimpleDateFormat;
@@ -36,6 +35,7 @@ import java.util.List;
 import java.util.Properties;
 import java.util.TreeSet;
 
+import various.common.light.files.FileWorker;
 import various.common.light.utility.log.SafeLogger;
 import various.common.light.utility.manipulation.ArrayHelper;
 import various.common.light.utility.manipulation.ConversionUtils;
@@ -239,7 +239,6 @@ public class PropertiesManager {
 
 	public void saveCommentedProperty(String propertyName, String value, boolean saveToFile) {
 
-		java.io.OutputStream out = null;
 		try {
 			dynamicFileBindingsDef.put(propertyName, value);
         	logger.info("Saving property in " + dynamicFileBindingsDefSource + "\n\n[" + propertyName + " : " + value);
@@ -250,22 +249,16 @@ public class PropertiesManager {
         		commentedProperties.add(propertyName, value);
         	}
         	if (saveToFile) {
-				out = new FileOutputStream(dynamicFileBindingsDefSource);
-				commentedProperties.store(out, "# Updated on " + GENERIC_FORMATTER.format(new Date()));
+				FileWorker.saveSafely(dynamicFileBindingsDefSource, out -> commentedProperties.store(out, null));
 				logger.info("Saved!");
 			}
 		} catch (Throwable e) {
 			logger.error("Cannot save commented properties", e);
-		} finally {
-			if (saveToFile && out != null) {
-				try {
-					out.flush();
-					out.close();
-				} catch (Exception e1) {
-					logger.error("Cannot close streams", e1);
-				}
-			}
 		}
+	}
+
+	private void store(String header) throws IOException {
+		FileWorker.saveSafely(dynamicFileBindingsDefSource, out -> dynamicFileBindingsDef.store(out, header));
 	}
 
 	/**
@@ -275,19 +268,11 @@ public class PropertiesManager {
 	 * @param value
 	 */
 	public boolean savePropertyChecked(String key, String value){
-		FileOutputStream out = null;
-
 		try {
-			out = new FileOutputStream(dynamicFileBindingsDefSource);
 			dynamicFileBindingsDef.put(key, value);
-			dynamicFileBindingsDef.store(out, null);
+			store(null);
 		} catch (Exception e) {
 			return false;
-		} finally {
-			try {
-				out.close();
-			} catch (Exception e2) {
-			}
 		}
 		return true;
 	}
@@ -303,43 +288,18 @@ public class PropertiesManager {
 	@Deprecated
 	public void saveProperty(String propertyName, String value) {
 		dynamicFileBindingsDef.setProperty(propertyName, value);
-		dynamicFileBindingsDef.put(propertyName, value);
-		java.io.OutputStream out = null;
-		try {
-			logger.info("Saving property in " + dynamicFileBindingsDefSource + "\n\n[" + propertyName + " : " + value);
-			out = new FileOutputStream(dynamicFileBindingsDefSource);
-			dynamicFileBindingsDef.store(out, "# Updated on " + GENERIC_FORMATTER.format(new Date()));
-        	logger.info("Saved!");
-		} catch (IOException e1) {
-			logger.error("", e1);
-		} finally {
-			try {
-				out.flush();
-				out.close();
-			} catch (IOException e1) {
-				logger.error("", e1);
-			}
-		}
+		saveAllProperties();
 	}
 
 	public boolean saveAllProperties() {
-		java.io.OutputStream out = null;
 		try {
 			logger.info("Saving properties in " + dynamicFileBindingsDefSource + "\n\n");
-			out = new FileOutputStream(dynamicFileBindingsDefSource);
-			dynamicFileBindingsDef.store(out, "# Updated on " + GENERIC_FORMATTER.format(new Date()));
+			store("# Updated on " + GENERIC_FORMATTER.format(new Date()));
         	logger.info("Saved!");
         	return true;
-		} catch (IOException e1) {
+		} catch (IOException | RuntimeException e1) {
 			logger.error("An error occurred while saving all properties", e1);
 			return false;
-		} finally {
-			try {
-				out.flush();
-				out.close();
-			} catch (IOException e1) {
-				logger.error("Cannot close streams", e1);
-			}
 		}
 	}
 
@@ -348,27 +308,16 @@ public class PropertiesManager {
 	}
 
 	public boolean removeProperty(String key, boolean writeFile){
-		FileOutputStream out = null;
-
 		logger.debug("Removing property: " + key);
 
 		try {
 			dynamicFileBindingsDef.remove(key);
 			if(writeFile) {
-				out = new FileOutputStream(dynamicFileBindingsDefSource);
-				dynamicFileBindingsDef.store(out, null);
+				store(null);
 			}
 		} catch (IOException e) {
 			logger.error("Cannot remove property: " + key);
 			return false;
-		} finally {
-			try {
-				if (out != null) {
-					out.close();
-				}
-			} catch (Exception e2) {
-				logger.error("Cannot close properties file stream: " + dynamicFileBindingsDef);
-			}
 		}
 
 		logger.debug("Property removed succesfully: " + key);

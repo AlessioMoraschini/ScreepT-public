@@ -100,6 +100,9 @@ public class JFontChooserExtended extends JComponent {
 		"8", "9", "10", "11", "12", "14", "16", "18", "20",
 		"22", "24", "26", "28", "36", "48", "72",
 	};
+	/** The same limits of the size slider of the editor: with 0 no text is seen, with thousands the painting stops everything */
+	static final int MIN_FONT_SIZE = 4;
+	static final int MAX_FONT_SIZE = 100;
 	protected int dialogResultValue = ERROR_OPTION;
 	private ResourceBundle messageCatalog = ResourceBundle.getBundle("i18n/JFontChooser", getLocale());
 	private static String TEST_STRING = "Always be a poet, even in prose. (C. Baudelaire)";
@@ -324,7 +327,12 @@ public class JFontChooserExtended extends JComponent {
 			}
 		}
 
-		return fontSize;
+		int allowed = Math.max(MIN_FONT_SIZE, Math.min(MAX_FONT_SIZE, fontSize));
+		if (allowed != fontSize)
+		{
+			getFontSizeTextField().setText(String.valueOf(allowed));
+		}
+		return allowed;
 	}
 
 	/**

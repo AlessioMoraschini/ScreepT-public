@@ -179,4 +179,32 @@ public class ImageStudioHistoryTest {
 			}
 		});
 	}
+
+	@Test
+	public void aPictureTooBigForTheMemoryIsToldInsteadOfDoingNothing() throws Exception {
+		File file = tmp.newFile("big.png");
+		ImageIO.write(new BufferedImage(60, 40, BufferedImage.TYPE_INT_RGB), "png", file);
+		SwingUtilities.invokeAndWait(() -> panel = new ImageStudioPanel(file));
+		Field base = ImageStudioPanel.class.getDeclaredField("base");
+		base.setAccessible(true);
+		boolean[] exported = { true };
+		SwingUtilities.invokeAndWait(() -> {
+			try {
+				((ImageSettings) get("settings")).flipH = true;
+				base.set(panel, new BufferedImage(60, 40, BufferedImage.TYPE_INT_RGB) {
+					@Override
+					public int getWidth() {
+						throw new OutOfMemoryError("Java heap space");
+					}
+				});
+				exported[0] = panel.exportAs();
+				base.set(panel, null);
+			} catch (Exception e) {
+				throw new IllegalStateException(e);
+			}
+		});
+		org.junit.Assert.assertFalse(exported[0]);
+		String status = ((javax.swing.JLabel) get("lblStatus")).getText();
+		org.junit.Assert.assertTrue(status, status.contains("Java heap space"));
+	}
 }

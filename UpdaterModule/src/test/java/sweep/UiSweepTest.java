@@ -23,15 +23,21 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 import test.util.gui.UiSweep;
+import various.common.light.i18n.I18n;
 
 /** Builds, lays out, paints and disposes every window and panel of the module (never shown): see {@link UiSweep} */
 public class UiSweepTest {
 
 	@Test
 	public void everyWindowAndPanelThatCanBeBuiltRenders() throws Exception {
-		UiSweep.Result r = UiSweep.run(updater.module.gui.PluginManagerGUI.class, null);
-		UiSweep.runMethods(updater.module.gui.PluginManagerGUI.class, null);
-		java.nio.file.Files.write(java.nio.file.Paths.get("target", "uisweep.txt"), (r + " BUILT " + r.builtNames + " FAILED " + r.failedNames).getBytes("UTF-8"));
-		assertTrue("the interface thread got stuck on " + r.hung, r.hung.isEmpty());
+		String language = I18n.getLanguage();
+		try {
+			UiSweep.Result r = UiSweep.run(updater.module.gui.PluginManagerGUI.class, null);
+			UiSweep.runMethods(updater.module.gui.PluginManagerGUI.class, null);
+			java.nio.file.Files.write(java.nio.file.Paths.get("target", "uisweep.txt"), (r + " BUILT " + r.builtNames + " FAILED " + r.failedNames).getBytes("UTF-8"));
+			assertTrue("the interface thread got stuck on " + r.hung, r.hung.isEmpty());
+		} finally {
+			I18n.setLanguage(language); // the license window has a list of languages, and the sweep chooses the last one
+		}
 	}
 }

@@ -98,6 +98,7 @@ public class SimpleCalculatorGui extends JLabel{
 		jButtonPoint.setBackground(new Color(210, 210, 190));
 		jButtonPoint.setText("."); jButtonPoint.setBounds(110, 320, 50, 40);
 		jButtonPoint.setFont(new Font("Vrinda", 0, 26));
+		jButtonPoint.setBorder(null);
 			
 		//Operator Buttons
 		for(int i=0; i<7; i++){

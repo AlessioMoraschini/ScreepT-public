@@ -245,4 +245,22 @@ public class CalculatorsLogicTest {
 					d.Date(a.getDayOfMonth(), a.getMonthValue(), a.getYear(), b.getDayOfMonth(), b.getMonthValue(), b.getYear()).trim());
 		}
 	}
+
+	@Test
+	public void parallelPlanesAndRootsFarApartAreNotMadeOfRounding() {
+		EquationSovlerOperation e = new EquationSovlerOperation();
+		String none = com.minhasKamal.ultimateCalculator.utils.CalculatorText.tr("No Answer!");
+		assertArrayEquals(new String[] { none, none, none }, e.AXBYCZD("0.1", "0.2", "0.3", "1", "0.2", "0.4", "0.6", "3", "0.7", "0.1", "0.9", "2"));
+		assertArrayEquals(new String[] { none, none, none }, e.AXBYCZD("0.1", "0.2", "0.3", "1", "0.3", "0.6", "0.9", "5", "0.7", "0.1", "0.9", "2"));
+		assertArrayEquals(new String[] { none, none }, e.AXBYC("0.1", "0.3", "1", "0.3", "0.9", "1"));
+		assertArrayEquals("big whole numbers have their solution", new String[] { "-1", "1" }, e.AXBYC("1000001", "1000000", "-1", "1000000", "999999", "-1"));
+		for (String b : new String[] { "-100000000", "100000000" }) {
+			String[] x = e.AX2BXC("1", b, "-1");
+			double first = com.minhasKamal.ultimateCalculator.utils.NumberText.parse(x[0], '#'), second = com.minhasKamal.ultimateCalculator.utils.NumberText.parse(x[1], '#');
+			assertTrue("the larger one first", first > second);
+			assertEquals(1e-8, Math.min(Math.abs(first), Math.abs(second)), 1e-14);
+		}
+		assertArrayEquals(new String[] { "0", "-5" }, e.AX2BXC("1", "5", "0"));
+		assertArrayEquals(new String[] { "2", "-2" }, e.AX2BXC("1", "0", "4"));
+	}
 }

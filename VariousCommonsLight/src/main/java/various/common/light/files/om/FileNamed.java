@@ -121,6 +121,10 @@ public class FileNamed{
 
     @Override 
     public String toString() {
-        return (mFile != null)? mFile.getName() : "null_file";
+		if (mFile == null) {
+			return "null_file";
+		}
+		String name = mFile.getName();
+		return name.isEmpty() ? mFile.getPath() : name; // a disk has no name
     }
 }

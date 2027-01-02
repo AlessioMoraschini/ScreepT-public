@@ -39,6 +39,7 @@ import javax.sound.sampled.AudioInputStream;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 
+import gui.commons.imagestudio.ImageEdit;
 import multimedia.conversion.media.MediaEngine;
 import multimedia.conversion.media.MediaEngines;
 import multimedia.conversion.media.MediaPlayback;
@@ -129,7 +130,8 @@ public class JvmImageEngine implements MediaEngine {
 
 	@Override
 	public void convert(File source, File target, OutputFormat format, ProgressSink sink) throws IOException {
-		BufferedImage image = ImageIO.read(source);
+		// turned as it was taken: the written file has no EXIF that says it
+		BufferedImage image = ImageEdit.read(source);
 		if (image == null) {
 			throw new IOException(source.getName() + ": not an image");
 		}

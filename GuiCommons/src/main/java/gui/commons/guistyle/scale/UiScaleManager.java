@@ -121,6 +121,11 @@ public final class UiScaleManager {
 		return everApplied ? scaledFont(base, settings.general, settings.family) : base;
 	}
 
+	/** To be used for a font derived from the one of a component or of the look and feel, that is already zoomed */
+	public static Font derived(Font font) {
+		return ZoomedFont.of(font);
+	}
+
 	private static void install() {
 
 		if (installed) {
@@ -273,6 +278,8 @@ public final class UiScaleManager {
 		if (base instanceof UIResource && isFlatLafActive()) {
 			// LAF fonts are already zoomed by FlatLaf
 			factor /= UIScale.getZoomFactor();
+		} else if (base instanceof ZoomedFont) {
+			factor /= ((ZoomedFont) base).zoom;
 		}
 
 		Font target = scaledFont(base, factor, settings.family);

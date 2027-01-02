@@ -19,6 +19,10 @@
 package various.common.light.utility.manipulation;
 
 import java.io.UnsupportedEncodingException;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Base64.Decoder;
 import java.util.Base64.Encoder;
@@ -37,6 +41,24 @@ public class EncodingUtils {
 		encoderBase64 = Base64.getEncoder();
 	}
 	
+	/** The text as UTF-8, the encoding every other program expects inside Base64 */
+	public static String textToBase64(String text) {
+		return Base64.getEncoder().encodeToString(text.getBytes(StandardCharsets.UTF_8));
+	}
+
+	/**
+	 * Accepts also the lines of a mail or a certificate, the web variant (- and _) and no = at the end.
+	 * @throws IllegalArgumentException when it is not Base64
+	 */
+	public static String base64ToText(String base64) {
+		byte[] bytes = Base64.getDecoder().decode(base64.replaceAll("\\s+", "").replace('-', '+').replace('_', '/'));
+		try {
+			return StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
+		} catch (CharacterCodingException e) {
+			return new String(bytes, Charset.forName("windows-1252")); // written by a program that used the old Windows encoding
+		}
+	}
+
 	public String encodeBase64(byte[] source) throws UnsupportedEncodingException {
 		return new String(encoderBase64.encode(source), stringEncoding);
 	}

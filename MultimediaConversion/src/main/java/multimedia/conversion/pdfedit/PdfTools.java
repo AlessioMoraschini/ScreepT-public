@@ -46,6 +46,7 @@ import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink;
 import org.apache.pdfbox.util.Matrix;
 
 import gui.commons.treeutils.WrittenFiles;
+import various.common.light.files.FileWorker;
 
 /** Operations on whole pages and files */
 public final class PdfTools {
@@ -66,9 +67,10 @@ public final class PdfTools {
 
 	public static void writeAtomically(File target, Writer writer) throws IOException {
 		Path destination = target.getAbsoluteFile().toPath();
-		Path temporary = Files.createTempFile(destination.getParent(), ".screept-", ".pdf.tmp");
+		Path temporary = File.createTempFile(".screept-", ".pdf.tmp", destination.getParent().toFile()).toPath(); // Files would make it readable only by the user
 		try {
 			writer.writeTo(temporary.toFile());
+			FileWorker.keepPermissions(target, temporary.toFile());
 			try {
 				Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
 			} catch (AtomicMoveNotSupportedException e) {

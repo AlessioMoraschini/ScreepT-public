@@ -607,6 +607,31 @@ public class PsdReaderTest {
 	}
 
 	@Test
+	public void absurdLengthsInsideADamagedFileAreNotRuntimeExceptions() throws IOException {
+		// a resource that says to be 2 GB long is left out, the picture is read
+		Spec s = new Spec();
+		s.planes = rgbPlanes();
+		s.resources = resource(1060, new byte[40]);
+		ByteBuffer.wrap(s.resources).putInt(8, 0x7FFFFFF0);
+		assertRgb2x2(PsdReader.read(file(s)).image);
+		// a compressed row of a big document with a negative length
+		Spec big = new Spec();
+		big.version = 2;
+		big.compression = 1;
+		big.planes = rgbPlanes();
+		byte[] bytes = big.build();
+		ByteBuffer.wrap(bytes).putInt(26 + 4 + 4 + 8 + 2, -5);
+		File f = new File(tmp.getRoot(), "row.psb");
+		Files.write(f.toPath(), bytes);
+		try {
+			PsdReader.read(f);
+			fail();
+		} catch (IOException expected) {
+			assertTrue(expected.getMessage().contains("Damaged"));
+		}
+	}
+
+	@Test
 	public void randomDamageNeverEscapesAsARuntimeException() throws IOException {
 		Spec s = new Spec();
 		s.compression = 1;
@@ -633,5 +658,37 @@ public class PsdReaderTest {
 				fail("round " + round + ": " + e + " at " + e.getStackTrace()[0]);
 			}
 		}
+	}
+
+	private static Spec withExtraChannel(int layerCount) {
+		Spec s = new Spec();
+		s.channels = 4;
+		s.planes = concat(rgbPlanes(), new byte[4]); // the fourth channel is all black
+		s.layerContent = concat(be(4, 10), be(2, layerCount & 0xffff), new byte[8]);
+		return s;
+	}
+
+	@Test
+	public void aSavedSelectionIsNotTheTransparencyOfThePicture() throws IOException {
+		PsdReader.Psd selection = PsdReader.read(file(withExtraChannel(1)));
+		assertEquals(1, selection.layers);
+		assertRgb2x2(selection.image);
+		PsdReader.Psd transparent = PsdReader.read(file(withExtraChannel(-1)));
+		assertEquals(1, transparent.layers);
+		assertEquals(0, transparent.image.getRGB(0, 0) >>> 24);
+	}
+
+	@Test
+	public void aBlankMergedPictureIsNotShownAsTheRealOne() throws IOException {
+		Spec s = withExtraChannel(-1);
+		s.resources = resource(1057, concat(be(4, 1), new byte[] { 0 }, new byte[8]));
+		try {
+			PsdReader.read(file(s));
+			fail("saved without Maximize Compatibility");
+		} catch (IOException expected) {
+			assertTrue(expected.getMessage(), expected.getMessage().contains("no merged picture"));
+		}
+		s.resources = resource(1057, concat(be(4, 1), new byte[] { 1 }, new byte[8]));
+		assertNotNull(PsdReader.read(file(s)).image);
 	}
 }

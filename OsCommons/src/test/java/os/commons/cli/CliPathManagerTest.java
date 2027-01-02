@@ -38,6 +38,21 @@ import os.commons.cli.CliPathManager.State;
 /** The PATH manager on fake backends: never the real registry or the real startup files of the user */
 public class CliPathManagerTest {
 
+	/** "No answer" read as "no PATH" would write the PATH again with our entry only */
+	@Test
+	public void onlyAnExplicitAnswerOfPowerShellIsBelieved() throws Exception {
+		assertEquals("NONE", CliPathManager.PowerShellEnv.answer("#< CLIXML\nscpt>NONE\n<Objs/>"));
+		assertEquals("REG_SZ:QQ==", CliPathManager.PowerShellEnv.answer("scpt>REG_SZ:QQ=="));
+		for (String none : new String[] { "", "NONE", "#< CLIXML", "Cannot invoke method. Only core types are supported: NONE" }) {
+			try {
+				CliPathManager.PowerShellEnv.answer(none);
+				org.junit.Assert.fail(none);
+			} catch (java.io.IOException expected) {
+				// the PATH is not touched
+			}
+		}
+	}
+
 	@Rule
 	public TemporaryFolder tmp = new TemporaryFolder();
 
@@ -274,5 +289,16 @@ public class CliPathManagerTest {
 		CliPathManager m = new CliPathManager(null, true, false, new FakeEnv("REG_SZ", "C:\\x"), tmp.newFolder("h6"), null, null);
 		assertEquals(State.UNAVAILABLE, m.status().state);
 		assertEquals(Outcome.UNAVAILABLE, m.install().outcome);
+	}
+
+	/** The startup file of the shell belongs to the user: a full disk or a crash must not cut it */
+	@Test
+	public void posixReplacesTheStartupFileAndNeverWritesItInPlace() throws Exception {
+		File home = tmp.newFolder("home7"), rc = new File(home, ".bashrc"), link = new File(tmp.getRoot(), "link"); // the link changes too when the file is written in place
+		Files.write(rc.toPath(), "export A=1\n".getBytes(StandardCharsets.UTF_8));
+		Files.createLink(link.toPath(), rc.toPath());
+		assertEquals(Outcome.INSTALLED, posix(bin(), home, "/bin/bash", "/usr/bin", false).install().outcome);
+		assertTrue(new String(Files.readAllBytes(rc.toPath()), StandardCharsets.UTF_8).startsWith("export A=1\n# >>> scpt"));
+		assertEquals("export A=1\n", new String(Files.readAllBytes(link.toPath()), StandardCharsets.UTF_8));
 	}
 }

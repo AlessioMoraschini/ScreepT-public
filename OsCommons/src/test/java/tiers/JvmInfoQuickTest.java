@@ -9,15 +9,20 @@ import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.List;
 
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 import os.commons.utils.JvmInfo;
 
 /** QUICK tier: names of the installed Javas shown in the launcher */
 public class JvmInfoQuickTest {
 
-	private static String fakeHome(String release) throws Exception {
-		File home = Files.createTempDirectory("fakejava").toFile();
+	@Rule
+	public TemporaryFolder tmp = new TemporaryFolder();
+
+	private String fakeHome(String release) throws Exception {
+		File home = tmp.newFolder();
 		new File(home, "bin").mkdirs();
 		new File(home, "bin/java.exe").createNewFile();
 		Files.write(new File(home, "release").toPath(), release.getBytes("UTF-8"));

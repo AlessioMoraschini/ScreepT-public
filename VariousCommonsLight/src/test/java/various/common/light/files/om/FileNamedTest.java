@@ -106,4 +106,12 @@ public class FileNamedTest {
 		assertEquals(Arrays.asList(new FileNamed("a"), new FileNamed("b")), list);
 		assertEquals(Collections.emptyList(), FileNamed.fromFileList(null));
 	}
+
+	/** In the menu of the last workspaces it was an entry without text */
+	@Test
+	public void aDiskIsShownWithItsPath() {
+		File disk = File.listRoots()[0];
+		assertEquals(disk.getPath(), new FileNamed(disk).toString());
+		assertEquals("a.txt", new FileNamed(new File(disk, "a.txt")).toString());
+	}
 }

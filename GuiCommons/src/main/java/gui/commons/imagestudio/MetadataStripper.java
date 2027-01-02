@@ -27,11 +27,14 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.zip.CRC32;
 
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
 
 import various.common.light.i18n.I18n;
 
@@ -79,6 +82,10 @@ public final class MetadataStripper {
 		public final List<String> removed = new ArrayList<String>();
 		public boolean gps;
 		public boolean supported = true;
+		/** Cut or damaged: what could be recognized has been cleaned, or nothing if {@link #supported} is false */
+		public boolean damaged;
+		/** Cleaned or not, a position is still in what follows the image (second picture, video), that was kept */
+		public boolean locationLeft;
 		public String format = "";
 		public String message = "";
 		/** The cleaned file; null when there is nothing to change */
@@ -141,7 +148,7 @@ public final class MetadataStripper {
 	/** Cleans the content of a file; with {@link Options#reencodeOthers} unsupported formats are re-saved */
 	public static Result processFile(File file, Options options) throws IOException {
 		Result result = process(Files.readAllBytes(file.toPath()), options);
-		if (!result.supported && options.reencodeOthers) {
+		if (!result.supported && options.reencodeOthers && !hasMorePages(file)) {
 			String name = file.getName().toLowerCase(Locale.ROOT);
 			String ext = name.substring(name.lastIndexOf('.') + 1);
 			ext = ext.equals("jpeg") ? "jpg" : ext.equals("tif") ? "tiff" : ext;
@@ -159,6 +166,25 @@ public final class MetadataStripper {
 			}
 		}
 		return result;
+	}
+
+	/** Only the first page of a scan would be saved again. When it cannot be told, the file is left as it is */
+	private static boolean hasMorePages(File file) throws IOException {
+		try (ImageInputStream in = ImageIO.createImageInputStream(file)) {
+			Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
+			if (!readers.hasNext()) {
+				return false;
+			}
+			ImageReader reader = readers.next();
+			try {
+				reader.setInput(in);
+				return reader.getNumImages(true) > 1;
+			} catch (IOException | RuntimeException e) {
+				return true;
+			} finally {
+				reader.dispose();
+			}
+		}
 	}
 
 	/** Writes the bytes next to the target and moves them in place, so a failure never leaves a half written file */
@@ -316,6 +342,7 @@ public final class MetadataStripper {
 		if (i + 2 <= d.length && (d[i] & 0xff) == 0xFF && (d[i + 1] & 0xff) == 0xDA) {
 			int eoi = findJpegEnd(d, i);
 			if (eoi < 0) {
+				r.damaged = true;
 				damaged = hidesMetadata(d, i); // no end: what is added after the picture cannot be told from it
 				out.write(d, i, d.length - i);
 			} else {
@@ -333,6 +360,7 @@ public final class MetadataStripper {
 			unknown.format = r.format;
 			unknown.gps = r.gps;
 			unknown.supported = false;
+			unknown.damaged = true;
 			unknown.message = "Format not supported for direct cleaning";
 			return unknown;
 		}
@@ -347,11 +375,32 @@ public final class MetadataStripper {
 		if (rest <= 0) {
 			return false;
 		}
+		boolean location = hasLocation(d, from);
+		r.gps |= location;
 		if (o.mode == Mode.ALL && o.removeTrailing) {
 			r.removed.add("Data after the image end (" + size(rest) + ")");
 			return true;
 		}
 		out.write(d, from, rest);
+		r.locationLeft = location;
+		return false;
+	}
+
+	/** In a second picture (EXIF or XMP) or in the video of a motion photo (a "\u00a9xyz" box: size, language, then +45.6...) */
+	private static boolean hasLocation(byte[] d, int from) {
+		if (indexOf(d, from, d.length, "GPSLatitude") >= 0) {
+			return true;
+		}
+		for (int p = from; (p = indexOf(d, p, d.length, "Exif\0\0")) >= 0; p++) {
+			if (exifHasGps(d, p + 6, d.length)) {
+				return true;
+			}
+		}
+		for (int p = from; (p = indexOf(d, p, d.length, "\u00a9xyz")) >= 0; p++) {
+			if (p + 8 < d.length && (d[p + 8] == '+' || d[p + 8] == '-')) {
+				return true;
+			}
+		}
 		return false;
 	}
 
@@ -501,7 +550,8 @@ public final class MetadataStripper {
 		}
 		if (finished) {
 			changed |= handleTrailing(d, pos, out, o, r);
-		} else if (pos < d.length) {
+		} else {
+			r.damaged = true;
 			out.write(d, pos, d.length - pos);
 		}
 		if (changed) {

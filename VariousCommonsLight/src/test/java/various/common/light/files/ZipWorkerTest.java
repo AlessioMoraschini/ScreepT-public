@@ -89,4 +89,21 @@ public class ZipWorkerTest {
 			assertFalse(new File(tmp.getRoot(), "outside.txt").exists());
 		}
 	}
+
+	/** The same name as an older zip, and one file that cannot be read: the older zip must still be there */
+	@Test
+	public void aZipThatFailsLeavesTheOneThatWasThere() throws Exception {
+		Assume.assumeTrue(File.separatorChar == '\\');
+		File source = tmp.newFolder("half"), zips = tmp.newFolder("zips");
+		Files.write(new File(source, "a.txt").toPath(), new byte[10]);
+		File locked = new File(source, "b.txt"), zip = new File(zips, "backup.zip");
+		Files.write(locked.toPath(), new byte[10]);
+		byte[] good = { 'P', 'K', 1, 2, 3 }; // enough to see that nobody touches it
+		Files.write(zip.toPath(), good);
+		try (RandomAccessFile raf = new RandomAccessFile(locked, "rw"); FileLock lock = raf.getChannel().lock()) {
+			assertNull(ZipWorker.zipFolderToFile(source.getPath(), zip, true, true));
+		}
+		assertArrayEquals(new String[] { "backup.zip" }, zips.list());
+		assertArrayEquals(good, Files.readAllBytes(zip.toPath()));
+	}
 }

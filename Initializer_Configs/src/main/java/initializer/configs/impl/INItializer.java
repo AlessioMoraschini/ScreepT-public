@@ -20,7 +20,10 @@ package initializer.configs.impl;
 
 import various.common.light.files.om.FileTreeSort;
 import java.awt.Color;
+import java.awt.Font;
 import java.io.File;
+import java.nio.charset.Charset;
+import java.nio.charset.IllegalCharsetNameException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -128,8 +131,15 @@ public class INItializer extends INItializerParent {
 				writeSection(section);
 			}
 			logger.info("Configuration written to: " + iniFile.getFile().getAbsolutePath() + toStringa());
-			super.store();
+			store();
 		}
+	}
+
+	/** Only the list of the texts never saved is taken from the disk: for everything else the last ScreepT that saves wins */
+	@Override
+	public void store() {
+		takeFromDisk(TEXT_EDITOR_OPT, "loadedTempFilesAtStart");
+		super.store();
 	}
 
 	public void loadFileOptions() { loadSection(FILE_OPT); }
@@ -243,7 +253,7 @@ public class INItializer extends INItializerParent {
 
 	private void declareGeneralKeys() {
 		text(GEN_OPT, "userName", GenericOption.DEFAULT_USERNAME, genOpt::getUserName, genOpt::setUserName);
-		text(GEN_OPT, "charset", GenericOption.DEFAULT_CHARSET, genOpt::getCharset, genOpt::setCharset);
+		text(GEN_OPT, "charset", GenericOption.DEFAULT_CHARSET, genOpt::getCharset, name -> genOpt.setCharset(knownCharset(name)));
 		key(GEN_OPT, "lastKnownPositionX",
 				raw -> genOpt.setLastKnownPositionX(restoredWindowPosition(raw, GenericOption.DEFAULT_POS_X)), genOpt::getLastKnownPositionX);
 		key(GEN_OPT, "lastKnownPositionY",
@@ -337,15 +347,15 @@ public class INItializer extends INItializerParent {
 		flag(TEXT_EDITOR_OPT, "inlineTabs", false, te::isInlinedTabs, te::setInlinedTabs);
 
 		// look
-		key(TEXT_EDITOR_OPT, "font", raw -> te.setFont(isBlank(raw) ? TextEditorOption.DEFAULT_FONT : getFontFromString(raw)), () -> getFontString(te.font));
+		key(TEXT_EDITOR_OPT, "font", raw -> te.setFont(isBlank(raw) ? TextEditorOption.DEFAULT_FONT : readable(getFontFromString(raw))), () -> getFontString(te.font));
 		color(TEXT_EDITOR_OPT, "filePanelBackgroundCol", TextEditorOption.DEFAULT_FILE_PANEL_BACKGROUND_COL, () -> te.filePanelBackCol, te::setFilePanelBackCol);
 		color(TEXT_EDITOR_OPT, "backgroundCol", TextEditorOption.DEFAULT_BACKGROUND_COL, () -> te.backCol, te::setBackCol);
 		color(TEXT_EDITOR_OPT, "foregroundCol", TextEditorOption.DEFAULT_FOREGROUND_COL, () -> te.foreCol, te::setForeCol);
 		text(TEXT_EDITOR_OPT, "preferredTheme", TextEditorOption.DEFAULT_SELECTED_THEME, () -> te.selectedTheme, te::setSelectedTheme);
-		integer(TEXT_EDITOR_OPT, "margin", TextEditorOption.DEFAULT_MARGIN, () -> te.margin, te::setMargin);
-		integer(TEXT_EDITOR_OPT, "tabSize", TextEditorOption.DEFAULT_TAB_SIZE, () -> te.tabSize, te::setTabSize);
-		integer(TEXT_EDITOR_OPT, "interline", TextEditorOption.DEF_interline, () -> te.interline, te::setInterline);
-		integer(TEXT_EDITOR_OPT, "maxFileSizeMb", TextEditorOption.DEF_maxFileSizeMb, () -> te.maxFileSizeMb, te::setMaxFileSizeMb);
+		integer(TEXT_EDITOR_OPT, "margin", TextEditorOption.DEFAULT_MARGIN, 0, 100, () -> te.margin, te::setMargin);
+		integer(TEXT_EDITOR_OPT, "tabSize", TextEditorOption.DEFAULT_TAB_SIZE, 1, 9, () -> te.tabSize, te::setTabSize);
+		integer(TEXT_EDITOR_OPT, "interline", TextEditorOption.DEF_interline, 0, 20, () -> te.interline, te::setInterline);
+		integer(TEXT_EDITOR_OPT, "maxFileSizeMb", TextEditorOption.DEF_maxFileSizeMb, 1, 100000, () -> te.maxFileSizeMb, te::setMaxFileSizeMb);
 
 		// texts
 		text(TEXT_EDITOR_OPT, "selectedFileAtStart", TextEditorOption.DEFAULT_SELECTED_FILE_AT_START, () -> te.selectedAtStart, te::setSelectedAtStart);
@@ -377,7 +387,7 @@ public class INItializer extends INItializerParent {
 		flag(TEXT_EDITOR_OPT, "subHeaderVisible", TextEditorOption.DEF_subHeaderVisible, () -> te.subHeaderVisible, te::setSubHeaderVisible);
 		flag(TEXT_EDITOR_OPT, "clipboardSyncStyle", false, () -> te.clipboardSyncStyle, te::setClipboardSyncStyle);
 		key(TEXT_EDITOR_OPT, "dividerBottomPosRatio",
-				raw -> te.setDividerBottomPosRatio(parseDouble(raw, TextEditorOption.DEF_dividerBottomPosRatio)), () -> te.dividerBottomPosRatio);
+				raw -> te.setDividerBottomPosRatio(ratio(parseDouble(raw, TextEditorOption.DEF_dividerBottomPosRatio), TextEditorOption.DEF_dividerBottomPosRatio)), () -> te.dividerBottomPosRatio);
 		integer(TEXT_EDITOR_OPT, "dividerFileTreePosX", TextEditorOption.DEFAULT_DIVIDER_POS_X, () -> te.dividerFileTreePosX, te::setDividerFileTreePosX);
 		integer(TEXT_EDITOR_OPT, "dividerRightPanePosX", TextEditorOption.DEF_dividerRightPanePosX, () -> te.dividerRightPanePosX, te::setDividerRightPanePosX);
 		integer(TEXT_EDITOR_OPT, "dividerRightPanePosXClipboard", TextEditorOption.DEF_dividerRightPanePosXClipboard,
@@ -506,6 +516,30 @@ public class INItializer extends INItializerParent {
 		key(section, name, raw -> set.accept(parseInt(raw, def)), get);
 	}
 
+	/** A number out of the limits of its option (the ones of the preferences) is taken to the nearest one: some of them stop the editor */
+	private void integer(String section, String name, int def, int min, int max, Supplier<Integer> get, Consumer<Integer> set) {
+		key(section, name, raw -> set.accept(Math.max(min, Math.min(max, parseInt(raw, def)))), get);
+	}
+
+	/** With a name that this Java does not know no file could be read */
+	private static String knownCharset(String name) {
+		try {
+			return Charset.isSupported(name.trim()) ? name.trim() : GenericOption.DEFAULT_CHARSET;
+		} catch (IllegalCharsetNameException e) {
+			return GenericOption.DEFAULT_CHARSET;
+		}
+	}
+
+	private static double ratio(double value, double def) {
+		return value >= 0 && value <= 1 ? value : def;
+	}
+
+	/** The sizes that the editor lets choose */
+	private static Font readable(Font font) {
+		int size = Math.max(4, Math.min(100, font.getSize()));
+		return size == font.getSize() ? font : font.deriveFont((float) size);
+	}
+
 	/** Text where blank means the default, both when read and when written */
 	private void text(String section, String name, String def, Supplier<String> get, Consumer<String> set) {
 		keys.add(new IniKey(section, name, raw -> set.accept(orDefault(raw, def)), () -> orDefault(get.get(), def), true, true));
@@ -531,7 +565,9 @@ public class INItializer extends INItializerParent {
 				raw -> {
 					Vector<FileNamed> files = new Vector<>();
 					for (String path : savedList(StringWorker.trimToEmpty(raw), separator)) {
-						files.add(new FileNamed(path));
+						if (!path.isEmpty()) { // saved as an absolute path it would become the folder of ScreepT
+							files.add(new FileNamed(path));
+						}
 					}
 					list.get().setList(files);
 				},

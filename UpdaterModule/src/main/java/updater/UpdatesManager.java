@@ -26,6 +26,7 @@ import updater.signing.UpdateTrust;
 import static java.lang.System.out;
 
 import java.awt.Dialog.ModalityType;
+import java.awt.EventQueue;
 import java.io.File;
 import java.io.IOException;
 import java.net.MalformedURLException;
@@ -46,6 +47,7 @@ import various.common.light.network.utils.DownloadUtils;
 import various.common.light.om.exception.ProgressBarInterruptedException;
 import various.common.light.utility.hash.ChecksumHasher;
 import various.common.light.utility.hash.HashingFunction;
+import various.common.light.utility.hash.UnreadableFileException;
 import various.common.light.utility.log.SafeLogger;
 import various.common.light.utility.manipulation.ConversionUtils;
 import various.common.light.utility.properties.PropertiesManager;
@@ -278,6 +280,9 @@ public class UpdatesManager {
 		return lastUpdatesDownloaded;
 	}
 	
+	/** How long a downloaded file can be held by another program, as an antivirus, before giving up */
+	public static final long READ_WAIT_MILLIS = 5000;
+
 	/** Manifest of the last check for updates, verified */
 	private volatile Properties verifiedManifest;
 
@@ -292,18 +297,20 @@ public class UpdatesManager {
 		requireSignedHash(license, manifest == null ? new Properties() : manifest, "License_ScreepT.html");
 	}
 	
+	/** @throws UnreadableFileException if the file cannot be read: it is not installed, but nobody can say that it is a wrong one */
 	private static void requireSignedHash(File file, Properties signedManifest, String name) throws Exception {
-		String expected = signedManifest.getProperty(name, "").trim();
-		boolean ok = false;
-		try {
-			ok = !expected.isEmpty() && ChecksumHasher.checkFileHash(file, expected, HashingFunction.SHA512);
-		} catch (Throwable e) {
-			logger.error("Cannot hash " + file, e);
-		}
-		if (!ok) {
-			Files.deleteIfExists(file.toPath());
+		if (!ChecksumHasher.isExpectedHash(hashOf(file), signedManifest.getProperty(name, ""))) {
+			try {
+				Files.deleteIfExists(file.toPath());
+			} catch (IOException e) {
+				logger.error("Cannot delete the refused file " + file, e);
+			}
 			throw new UpdateSignatureException("<html><b>Download refused:</b> " + name + " is not the file signed by the author of ScreepT.<br>Nothing was installed.</html>");
 		}
+	}
+	
+	private static String hashOf(File file) throws Exception {
+		return ChecksumHasher.getReadableFileHash(file, HashingFunction.SHA512, EventQueue.isDispatchThread() ? 0 : READ_WAIT_MILLIS);
 	}
 	
 	/**
@@ -322,15 +329,8 @@ public class UpdatesManager {
 		}
 		
 		File newTempManifest = DownloadUtils.downloadFile(true, manifestRemoteUrl, TEMP_DIR + localTempManifestName, null);
-		boolean fileIsTheSame = false;
 		
-		try {
-			fileIsTheSame = ChecksumHasher.equalsFilesChecksum(newTempManifest, originalManifest, HashingFunction.SHA512);
-		} catch (Throwable e) {
-			logger.error("The was an error while comparing new temp manifest checksum", e);
-		}
-		
-		if(!fileIsTheSame) {
+		if(!hashOf(newTempManifest).equals(hashOf(originalManifest))) {
 			Exception exc = new UpdatesUnavailableException(getUpdatesUnavailableMessage());
 			logger.error("New manifest does not match the original one: launching exception!", exc);
 			throw exc;

@@ -161,6 +161,20 @@ public class FileWorkerTest {
 
 	// ---------------------------------------------------------------- writing
 
+	/** Some network disks refuse the sync: the save goes on */
+	@Test
+	public void aDiskThatRefusesTheSyncIsNotAnError() throws IOException {
+		File device = new File(File.separatorChar == '\\' ? "NUL" : "/dev/null");
+		try (java.io.FileOutputStream out = new java.io.FileOutputStream(device)) {
+			try {
+				out.getFD().sync();
+				org.junit.Assume.assumeTrue("this system accepts it", false);
+			} catch (java.io.SyncFailedException refused) {
+				FileWorker.sync(out, new File(work, "x"));
+			}
+		}
+	}
+
 	@Test
 	public void writeStringToNewFile() throws IOException {
 		File f = new File(work, "out file.txt");
@@ -323,7 +337,8 @@ public class FileWorkerTest {
 		File src = tmp.newFolder("photos");
 		write(new File(src, "A.PNG"), "a");
 		File dest = tmp.newFolder("vault");
-		FileWorker.copyDirectoryContents(src, dest, true, "png");
+		assertEquals("who imports tells when there was nothing", 0, FileWorker.copyDirectoryContents(src, dest, true, "none"));
+		assertTrue(FileWorker.copyDirectoryContents(src, dest, true, "png") > 0);
 		assertEquals("a", read(new File(dest, "A.PNG")));
 	}
 
@@ -680,6 +695,205 @@ public class FileWorkerTest {
 		assertEquals("key", read(f));
 	}
 
+	/** "Move here" deletes the original when it gets a file back: over itself it must get nothing */
+	@Test
+	public void aCopyIntoItsOwnFolderIsNotACopy() throws IOException {
+		File f = write(new File(work, "only.txt"), "the only one");
+		assertNull(FileWorker.copyFileIntoDir(f, work, true, work.getPath() + File.separator));
+		assertEquals("the only one", read(f));
+		assertEquals(new File(work, "only(1).txt"), FileWorker.copyFileIntoDir(f, work, false, work.getPath() + File.separator));
+		assertEquals(Arrays.asList("only(1).txt", "only.txt"), sortedNames(work));
+	}
+
+	@Test
+	public void aFailedCopyLeavesTheDestinationAndNoEmptyFile() throws Exception {
+		assumeTrue(File.separatorChar == '\\');
+		File source = write(new File(work, "source.txt"), "new"), other = tmp.newFolder("other");
+		File old = write(new File(other, "source.txt"), "old");
+		assertEquals(0, new ProcessBuilder("icacls", source.getPath(), "/deny", "*S-1-1-0:(RD)").start().waitFor()); // no permission to read it
+		try {
+			assertNull(FileWorker.copyFile(source, old, true));
+			assertNull(FileWorker.copyFile(source, new File(other, "fresh.txt"), true));
+			assertNull(FileWorker.copyFileIntoDir(source, other, true, work.getPath() + File.separator));
+			assertNull("an empty copy taken for good would delete the original", FileWorker.copyFileIntoDir(source, other, false, work.getPath() + File.separator));
+			try {
+				FileWorker.copyDirectoryContents(work, other, true, "");
+				fail("IOException expected");
+			} catch (IOException expected) {
+				// ok
+			}
+		} finally {
+			new ProcessBuilder("icacls", source.getPath(), "/remove:d", "*S-1-1-0").start().waitFor();
+		}
+		assertEquals("old", read(old));
+		assertEquals(Arrays.asList("source.txt"), sortedNames(other));
+	}
+
+	@Test
+	public void aDestinationInUseIsNotReplacedAndNothingIsLeft() throws IOException {
+		assumeTrue(File.separatorChar == '\\');
+		File source = write(new File(work, "a.txt"), "new"), dest = write(new File(tmp.newFolder("busy"), "b.txt"), "old");
+		try (java.nio.channels.FileChannel busy = java.nio.channels.FileChannel.open(dest.toPath(), java.nio.file.StandardOpenOption.READ,
+				com.sun.nio.file.ExtendedOpenOption.NOSHARE_WRITE, com.sun.nio.file.ExtendedOpenOption.NOSHARE_DELETE)) {
+			assertNull(FileWorker.copyFile(source, dest, true));
+		}
+		assertEquals("old", read(dest));
+		assertEquals(Arrays.asList("b.txt"), sortedNames(dest.getParentFile()));
+	}
+
+	@Test
+	public void copyReplacesAReadOnlyFile() throws IOException {
+		File source = write(new File(work, "a.txt"), "new"), dest = write(new File(work, "b.txt"), "old");
+		assertTrue(source.setLastModified(1000000000000L) && dest.setWritable(false));
+		assertEquals(dest, FileWorker.copyFile(source, dest, true));
+		assertEquals("new", read(dest));
+		assertEquals(1000000000000L, dest.lastModified());
+	}
+
+	@Test(timeout = 20000)
+	public void aLinkToItsOwnParentIsNotFollowedForEver() throws Exception {
+		File root = treeWithFilesAndFolders("loop"), link = new File(root, "sub/back");
+		if (File.separatorChar == '\\') {
+			assertEquals(0, new ProcessBuilder("cmd", "/c", "mklink", "/J", link.getPath(), root.getPath()).inheritIO().start().waitFor());
+		} else {
+			java.nio.file.Files.createSymbolicLink(link.toPath(), root.toPath());
+		}
+		assertEquals(4, FileWorker.getAllContent(root, CustomFileFilters.ALL_FOUND).size());
+		File copy = tmp.newFolder("structure");
+		assertTrue(FileWorker.copyDirStructure(root, copy, true));
+		assertEquals(Arrays.asList("deeper"), sortedNames(new File(copy, "loop/sub")));
+		assertTrue(FileWorker.deleteDirContentInclRoot(root));
+	}
+
+	@Test
+	public void settingsThatCannotBeProducedLeaveTheOldFile() throws IOException {
+		File f = write(new File(work, "settings.ini"), "old");
+		try {
+			FileWorker.saveSafely(f, out -> {
+				out.write(1);
+				throw new IOException("half way");
+			});
+			fail("IOException expected");
+		} catch (IOException expected) {
+			// ok
+		}
+		assertEquals("old", read(f));
+		FileWorker.saveSafely(f, out -> out.write("new".getBytes()));
+		assertEquals("new", read(f));
+		FileWorker.saveSafely(new File(work, "fresh.ini"), out -> out.write("x".getBytes()));
+		assertEquals(Arrays.asList("fresh.ini", "settings.ini"), sortedNames(work));
+	}
+
+	/** A shared folder where the files can be changed but not added */
+	/** Windows: a part of the file locked by another program lets it be neither replaced nor written */
+	@Test
+	public void aFileLockedByAnotherProgramKeepsItsContent() throws Exception {
+		org.junit.Assume.assumeTrue(System.getProperty("os.name").startsWith("Windows"));
+		File target = tmp.newFile("locked.txt"), source = tmp.newFile("source.txt");
+		java.nio.file.Files.write(target.toPath(), "old content".getBytes());
+		java.nio.file.Files.write(source.toPath(), "the new content is longer".getBytes());
+		try (java.io.RandomAccessFile other = new java.io.RandomAccessFile(target, "rw")) {
+			other.getChannel().lock();
+			try {
+				FileWorker.copyAndReplace(source, target);
+				org.junit.Assert.fail();
+			} catch (java.io.IOException expected) {
+				// told
+			}
+			try {
+				FileWorker.saveSafely(target, out -> out.write("new".getBytes()));
+				org.junit.Assert.fail();
+			} catch (java.io.IOException expected) {
+				// told
+			}
+		}
+		org.junit.Assert.assertEquals("old content", new String(java.nio.file.Files.readAllBytes(target.toPath())));
+	}
+
+	/** Windows: open in a program that lets nobody write it. It was told "damaged", and a copy stayed in the temporary folder at every try */
+	@Test
+	public void aFileThatCannotBeOpenedForWritingIsNotCalledDamaged() throws Exception {
+		org.junit.Assume.assumeTrue(System.getProperty("os.name").startsWith("Windows"));
+		File target = tmp.newFile("held.txt"), source = tmp.newFile("source.txt"), temp = new File(System.getProperty("java.io.tmpdir"));
+		java.nio.file.Files.write(target.toPath(), "old content".getBytes());
+		java.nio.file.Files.write(source.toPath(), "the new content".getBytes());
+		java.util.Set<String> before = new java.util.HashSet<String>(java.util.Arrays.asList(temp.list((dir, name) -> name.startsWith("old"))));
+		try (java.nio.channels.FileChannel other = java.nio.channels.FileChannel.open(target.toPath(), java.nio.file.StandardOpenOption.READ,
+				com.sun.nio.file.ExtendedOpenOption.NOSHARE_WRITE, com.sun.nio.file.ExtendedOpenOption.NOSHARE_DELETE)) {
+			for (boolean save : new boolean[] { true, false }) {
+				try {
+					if (save) {
+						FileWorker.saveSafely(target, out -> out.write("new".getBytes()));
+					} else {
+						FileWorker.copyAndReplace(source, target);
+					}
+					org.junit.Assert.fail();
+				} catch (java.io.IOException expected) {
+					org.junit.Assert.assertFalse(expected.getMessage(), expected.getMessage().contains("damaged"));
+				}
+			}
+		}
+		org.junit.Assert.assertEquals("old content", new String(java.nio.file.Files.readAllBytes(target.toPath())));
+		java.util.Set<String> after = new java.util.HashSet<String>(java.util.Arrays.asList(temp.list((dir, name) -> name.startsWith("old"))));
+		after.removeAll(before);
+		org.junit.Assert.assertTrue(after.toString(), after.isEmpty());
+	}
+
+	@Test
+	public void aFolderWithoutNewFilesStillLetsTheOldOneBeOverwritten() throws Exception {
+		File closed = tmp.newFolder("closed"), dest = write(new File(closed, "a.txt"), "old"), source = write(new File(work, "new.txt"), "new");
+		boolean windows = File.separatorChar == '\\';
+		if (windows) {
+			assertEquals(0, new ProcessBuilder("icacls", closed.getPath(), "/deny", "*S-1-1-0:(WD,AD,DC)").start().waitFor());
+		} else {
+			assertTrue(closed.setWritable(false));
+		}
+		try {
+			assumeTrue(!canCreateIn(closed)); // root can everywhere
+			FileWorker.copyAndReplace(source, dest);
+			assertEquals("new", read(dest));
+			FileWorker.saveSafely(dest, out -> out.write("saved".getBytes()));
+			assertEquals("saved", read(dest));
+			try {
+				FileWorker.copyAndReplace(new File(work, "missing.txt"), dest);
+				fail("IOException expected");
+			} catch (IOException expected) {
+				assertEquals("the old content is still there", "saved", read(dest));
+			}
+			try {
+				FileWorker.copyAndReplace(source, new File(closed, "another.txt"));
+				fail("IOException expected");
+			} catch (IOException expected) {
+				assertEquals(Arrays.asList("a.txt"), sortedNames(closed));
+			}
+		} finally {
+			if (windows) {
+				new ProcessBuilder("icacls", closed.getPath(), "/remove:d", "*S-1-1-0").start().waitFor();
+			} else {
+				closed.setWritable(true);
+			}
+		}
+	}
+
+	private static boolean canCreateIn(File folder) {
+		try {
+			return File.createTempFile("try", null, folder).delete();
+		} catch (IOException e) {
+			return false;
+		}
+	}
+
+	/** Another program is reading the file: on Windows it cannot be replaced, only written */
+	@Test
+	public void settingsInUseAreWrittenInPlace() throws IOException {
+		File f = write(new File(work, "settings.ini"), "a longer old text");
+		try (java.io.FileInputStream reader = new java.io.FileInputStream(f)) {
+			FileWorker.saveSafely(f, out -> out.write("new".getBytes()));
+		}
+		assertEquals("new", read(f));
+		assertEquals(Arrays.asList("settings.ini"), sortedNames(work));
+	}
+
 	@Test
 	public void renameChangingOnlyTheCaseKeepsTheFile() throws IOException {
 		File f = write(new File(work, "readme.txt"), "text");
@@ -737,6 +951,32 @@ public class FileWorkerTest {
 		assertTrue(new File(outside, "sub/c.txt").exists());
 	}
 
+	/** Linux and Mac: what takes the place of a file is another file, it must not become readable by everybody or lose the right to run */
+	@Test
+	public void theReplacedFileKeepsItsPermissions() throws Exception {
+		assumeTrue(java.nio.file.FileSystems.getDefault().supportedFileAttributeViews().contains("posix"));
+		for (String permissions : new String[] { "rw-------", "rwxr-xr-x", "r--r--r--" }) {
+			File source = write(new File(work, "source"), "new"), dest = write(new File(work, "dest"), "old");
+			Files.setPosixFilePermissions(dest.toPath(), java.nio.file.attribute.PosixFilePermissions.fromString(permissions));
+			FileWorker.copyAndReplace(source, dest);
+			assertEquals("new", new String(Files.readAllBytes(dest.toPath()), StandardCharsets.UTF_8));
+			String after = java.nio.file.attribute.PosixFilePermissions.toString(Files.getPosixFilePermissions(dest.toPath()));
+			assertEquals("a read only one becomes writable, as always", permissions.replaceFirst("^r-", "rw"), after);
+			assertTrue(dest.delete());
+		}
+	}
+
+	/** Windows does not let an open file be replaced: what could be overwritten before still can */
+	@Test
+	public void aFileOpenInAnotherProgramIsStillOverwritten() throws Exception {
+		File source = write(new File(work, "new.log"), "new"), dest = write(new File(work, "open.log"), "old, longer");
+		try (java.io.FileOutputStream open = new java.io.FileOutputStream(dest, true)) {
+			FileWorker.copyAndReplace(source, dest);
+		}
+		assertEquals("new", new String(Files.readAllBytes(dest.toPath()), StandardCharsets.UTF_8));
+		assertEquals("no copies left behind", 2, work.list().length);
+	}
+
 	@Test
 	public void theTextAreaGetsExactlyTheLinesOfTheFile() throws Exception {
 		String[][] cases = {{"a\nb", "a\nb"}, {"a\r\nb\r\n", "a\nb\n"}, {"a\rb\r\r\nc", "a\nb\n\nc"}, {"\n", "\n"}, {"", ""}, {"a\n\r\n", "a\n\n"}};
@@ -745,5 +985,25 @@ public class FileWorkerTest {
 			FileWorker.appendFileTxtArea(write(new File(work, "area.txt"), one[0]), area, true, EOL.LF, "UTF-8");
 			assertEquals(one[1], area.getText());
 		}
+	}
+
+	/** The old file was deleted before the new one was read */
+	@Test
+	public void aSourceThatCannotBeReadNeverCostsTheFileThatWasThere() throws Exception {
+		assumeTrue(File.separatorChar == '\\');
+		File source = write(new File(work, "key.png"), "new"), other = tmp.newFolder("other keys");
+		File old = write(new File(other, "key.png"), "old");
+		assertEquals(0, new ProcessBuilder("icacls", source.getPath(), "/deny", "*S-1-1-0:(RD)").start().waitFor()); // no permission to read it
+		try {
+			FileWorker.copyFile(source, old, true);
+			assertTrue(old.isFile());
+			assertEquals("old", read(old));
+			FileWorker.copyFileIntoDir(source, other, true, work.getPath() + File.separator);
+			assertTrue(old.isFile());
+			assertEquals("old", read(old));
+		} finally {
+			new ProcessBuilder("icacls", source.getPath(), "/remove:d", "*S-1-1-0").start().waitFor();
+		}
+		assertEquals(Arrays.asList("key.png"), sortedNames(other));
 	}
 }

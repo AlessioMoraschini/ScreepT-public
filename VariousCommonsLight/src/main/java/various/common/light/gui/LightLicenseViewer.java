@@ -39,6 +39,7 @@ import javax.swing.KeyStroke;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
+import javax.swing.plaf.FontUIResource;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.text.BadLocationException;
@@ -179,7 +180,7 @@ public class LightLicenseViewer extends JDialog {
 		JPanel headerPanel = new JPanel(new MigLayout("insets 0, gapy 2, hidemode 3", "[grow,fill][]"));
 		headerPanel.setOpaque(false);
 		lblNewLabel = new JLabel(correctHeader);
-		lblNewLabel.setFont(deriveFont(base, 6f, Font.BOLD));
+		lblNewLabel.setFont(new FontUIResource(deriveFont(base, 6f, Font.BOLD))); // of the look and feel: already as big as the interface
 		headerPanel.add(lblNewLabel, "cell 0 0, wmin 0");
 		lblSubtitle = new JLabel(" ");
 		lblSubtitle.setForeground(muted());
@@ -641,6 +642,15 @@ public class LightLicenseViewer extends JDialog {
 	private void exitAccepting() {
 		userChoice = UserLicenseChoice.ACCEPTED;
 		dispose();
+	}
+
+	/** A closed window is never given again with its old answer: another license has to be read */
+	@Override
+	public void dispose() {
+		if (instance == this) {
+			instance = null;
+		}
+		super.dispose();
 	}
 
 	public JButton getBtnDecline() {

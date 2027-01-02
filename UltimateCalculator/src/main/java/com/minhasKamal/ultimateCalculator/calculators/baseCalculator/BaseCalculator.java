@@ -484,7 +484,9 @@ public class BaseCalculator extends UltimateCalculatorFrame{
 	
 	//operand buttons
 	private void jButtonOperatorActionPerformed(ActionEvent evt){
-		
+		if(number.equals("-")){
+			number="";						//only the sign: no number to work on
+		}
 		if(evt.getActionCommand().equals("=")){			//when '=' is pressed
 			operand2=number;	//take the input
 			
@@ -494,6 +496,11 @@ public class BaseCalculator extends UltimateCalculatorFrame{
 			
 			operator="";					//empty operator
 		}else{										//when operator is pressed
+			if(number.isEmpty() && operator.isEmpty() && jLabelDisplay[1].getText().isEmpty() && evt.getActionCommand().equals("-")){
+				number="-";							//nothing before it: it is the sign of the number, eg. -5 + 3
+				jLabelDisplay[0].setText(number);
+				return;
+			}
 			if(!number.isEmpty()){
 				if(operator.isEmpty()){	//general time
 					operand1=number;
@@ -507,6 +514,8 @@ public class BaseCalculator extends UltimateCalculatorFrame{
 					operand1=ans;	//take the ans as the input
 					operator=evt.getActionCommand();	//get the operator
 				}
+			}else if(!operator.isEmpty() && !operand1.isEmpty()){	//the operator just pressed is changed, eg. 5 + x 3
+				operator=evt.getActionCommand();
 			}else{	//when some thing is done to the answer, eg.  ..=3 + 2 ...
 				operand1=jLabelDisplay[1].getText();	//get the ans.
 				operator=evt.getActionCommand();		//get the operator

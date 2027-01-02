@@ -151,11 +151,29 @@ public class OfficeTest {
 		}
 	}
 
-	@Test(expected = IOException.class)
-	public void notAZip() throws IOException {
-		File file = tmp.newFile("fake.xlsx");
-		Files.write(file.toPath(), "hello".getBytes(StandardCharsets.UTF_8));
-		OfficeReader.readSpreadsheet(file);
+	/** The reason is told in the words of who opens the document, not with the error of a zip */
+	@Test
+	public void aFileThatIsNotADocumentSaysWhy() throws IOException {
+		byte[] withPassword = { (byte) 0xD0, (byte) 0xCF, 0x11, (byte) 0xE0, (byte) 0xA1, 0, 0, 0 };
+		Object[][] cases = { { "hello".getBytes(StandardCharsets.UTF_8), "office.damaged" }, { new byte[0], "office.damaged" },
+				{ withPassword, "office.protected" } };
+		for (Object[] one : cases) {
+			File file = tmp.newFile();
+			Files.write(file.toPath(), (byte[]) one[0]);
+			for (boolean sheet : new boolean[] { true, false }) {
+				try {
+					if (sheet) {
+						OfficeReader.readSpreadsheet(file);
+					} else {
+						OfficeReader.readDocumentHtml(file);
+					}
+					fail();
+				} catch (IOException expected) {
+					assertEquals(various.common.light.i18n.I18n.t((String) one[1]), expected.getMessage());
+				}
+			}
+			assertTrue("not kept open", file.delete());
+		}
 	}
 
 	@Test
@@ -185,6 +203,18 @@ public class OfficeTest {
 		byte[] original = "﻿a,b\r\nc,d\r\n".getBytes(StandardCharsets.UTF_8);
 		File file = csv("t.csv", original);
 		CsvTable.load(file).save(file);
+		assertArrayEquals(original, Files.readAllBytes(file.toPath()));
+	}
+
+	/** What Excel saves as "Unicode text": it was shown as single characters with empty ones between them */
+	@Test
+	public void aUtf16TableIsReadAndStaysUtf16() throws IOException {
+		byte[] original = "\uFEFFcitt\u00E0\tx\r\n1\t2\r\n".getBytes(StandardCharsets.UTF_16LE);
+		File file = csv("t.tsv", original);
+		CsvTable table = CsvTable.load(file);
+		assertEquals("citt\u00E0", table.getValueAt(0, 0));
+		assertEquals("2", table.getValueAt(1, 1));
+		table.save(file);
 		assertArrayEquals(original, Files.readAllBytes(file.toPath()));
 	}
 

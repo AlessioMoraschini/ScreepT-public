@@ -65,9 +65,19 @@ final class ShellCommands {
 	static File writeScript(String commands) throws IOException {
 		File script = File.createTempFile("TEMP_SHELL_", WINDOWS ? ".bat" : ".sh", new File("").getAbsoluteFile());
 		script.deleteOnExit();
-		Charset charset = consoleCharset().newEncoder().canEncode(commands) ? consoleCharset() : StandardCharsets.UTF_8;
-		Files.write(script.toPath(), commands.getBytes(charset));
+		Files.write(script.toPath(), encode(commands));
 		return script;
+	}
+
+	private static byte[] encode(String text) {
+		return text.getBytes(consoleCharset().newEncoder().canEncode(text) ? consoleCharset() : StandardCharsets.UTF_8);
+	}
+
+	/** Answers a running program with one line: most of them wait for its end. Empty text is Enter alone */
+	static void answer(Process process, String text) throws IOException {
+		String line = text.endsWith("\n") || text.endsWith("\r") ? text : text + System.lineSeparator();
+		process.getOutputStream().write(encode(line));
+		process.getOutputStream().flush();
 	}
 
 	/** Next line without its end, null when the output is over. Many programs write UTF-8, cmd and the system ones do not: every line is read as what it is */

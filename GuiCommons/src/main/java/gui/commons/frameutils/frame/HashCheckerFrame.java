@@ -202,9 +202,9 @@ public class HashCheckerFrame extends ParentFrame {
 		fileCard.add(pathField, "growx");
 		fileCard.add(browseButton);
 		fileCard.add(recalcButton, "wrap");
-		fileCard.add(fileInfoLabel, "growx, wmin 0");
+		fileCard.add(fileInfoLabel, "span, split 3, growx, pushx, wmin 0");
 		fileCard.add(progressBar, "w 220!");
-		fileCard.add(cancelButton, "wrap");
+		fileCard.add(cancelButton);
 		content.add(fileCard);
 
 		// EXPECTED HASH
@@ -504,7 +504,7 @@ public class HashCheckerFrame extends ParentFrame {
 			long start = System.nanoTime();
 			try {
 				final Map<Algo, String> result;
-				final long[] stats = new long[2];
+				final long[] stats = new long[3]; // bytes, files, not read
 				if (folder) {
 					result = hashFolder(file, todo, uppercase, run, stats);
 				} else {
@@ -523,6 +523,7 @@ public class HashCheckerFrame extends ParentFrame {
 					}
 					refreshValues();
 					statusLabel.setText(summary(folder, stats, seconds));
+					statusLabel.setForeground(stats[2] > 0 ? ToolStyle.RED : ToolStyle.muted());
 				});
 			} catch (CancelledException e) {
 				// a newer run or a stop: nothing to show
@@ -553,7 +554,7 @@ public class HashCheckerFrame extends ParentFrame {
 	private static String summary(boolean folder, long[] stats, double seconds) {
 		String time = seconds < 1 ? Math.round(seconds * 1000) + " ms" : String.format(Locale.ROOT, "%.1f s", seconds);
 		if (folder) {
-			return I18n.fmt("{0} files, {1} in {2}", stats[1], ToolStyle.size(stats[0]), time);
+			return I18n.fmt("{0} files, {1} in {2}", stats[1], ToolStyle.size(stats[0]), time) + (stats[2] > 0 ? " - " + I18n.fmt("ui.files_not_read", stats[2]) : "");
 		}
 		if (seconds > 0.3) {
 			return I18n.fmt("Done in {0} ({1}/s)", time, ToolStyle.size((long) (stats[0] / seconds)));
@@ -644,6 +645,8 @@ public class HashCheckerFrame extends ParentFrame {
 	private void folderAccumulate(File folder, List<Algo> algos, boolean uppercase, int run, long[] stats, Map<Algo, byte[]> accumulators) throws Exception {
 		File[] contents = folder.listFiles();
 		if (contents == null) {
+			stats[2]++;
+			logger.warn("Cannot read the folder " + folder);
 			return;
 		}
 		List<Algo> digestAlgos = new ArrayList<>();
@@ -671,6 +674,7 @@ public class HashCheckerFrame extends ParentFrame {
 					throw e;
 				} catch (Exception e) {
 					// unreadable file: it contributes nothing, as in the old folder hash
+					stats[2]++;
 					logger.warn("Cannot hash " + current + ": " + e.getMessage());
 					continue;
 				}

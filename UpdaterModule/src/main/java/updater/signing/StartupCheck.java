@@ -26,6 +26,8 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.FutureTask;
 
+import various.common.light.network.utils.DownloadUtils;
+
 /** What the launcher asks before it starts ScreepT: are the program files the ones the author signed? */
 public final class StartupCheck {
 
@@ -76,7 +78,7 @@ public final class StartupCheck {
 			}
 			for (String name : report.added) {
 				// the jar of a previous version that an update could not delete: nothing starts it
-				if (!name.matches("ScreepT_[0-9._]+\\.jar")) {
+				if (!isMainJar(name)) {
 					found.add("added: " + name);
 				}
 			}
@@ -112,6 +114,49 @@ public final class StartupCheck {
 			}
 			throw new IllegalStateException(e.getCause());
 		}
+	}
+
+	/**
+	 * An update that was cut after its files and before the launcher settings leaves everything in place, except that the settings
+	 * name the jar of the previous version, which is not started any more.
+	 *
+	 * @return the jar to start instead, null if this is not the case
+	 */
+	public static String jarOfCutUpdate(File appDir, String jarToLaunch) {
+		if (!isMainJar(jarToLaunch) || AppIntegrity.listed(appDir).contains(jarToLaunch) || problem(appDir, null, false) != null) {
+			return null;
+		}
+		String signed = null;
+		for (String name : AppIntegrity.listed(appDir)) {
+			if (isMainJar(name)) {
+				if (signed != null) {
+					return null;
+				}
+				signed = name;
+			}
+		}
+		boolean newer = signed != null && DownloadUtils.compareNewVersion(SecurityPolicy.versionOfJar(signed), SecurityPolicy.versionOfJar(jarToLaunch));
+		return newer && problem(appDir, null, false, signed) == null ? signed : null; // asked again with the name: it can be a link
+	}
+
+	/** Main jars of previous versions beside the signed one that is started: an update was cut, or could not delete them */
+	public static List<File> leftoverJars(File appDir, String jarToLaunch) {
+		List<File> out = new ArrayList<File>();
+		java.util.Set<String> listed = AppIntegrity.listed(appDir);
+		String[] names = appDir.list();
+		if (names == null || !isMainJar(jarToLaunch) || !listed.contains(jarToLaunch)) {
+			return out;
+		}
+		for (String name : names) {
+			if (isMainJar(name) && !listed.contains(name) && DownloadUtils.compareNewVersion(SecurityPolicy.versionOfJar(jarToLaunch), SecurityPolicy.versionOfJar(name))) {
+				out.add(new File(appDir, name));
+			}
+		}
+		return out;
+	}
+
+	private static boolean isMainJar(String name) {
+		return name.matches("ScreepT_[0-9._]+\\.jar");
 	}
 
 	/** Old jars left behind by an update are tolerated because nothing starts them: make sure that stays true */

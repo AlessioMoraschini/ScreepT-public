@@ -52,4 +52,22 @@ public class HtmlViewerTabTest {
 			assertTrue(part + " in " + out, out.contains(part));
 		}
 	}
+
+	@Test
+	public void absurdSpansAreLimitedAndOrdinaryOnesStay() throws Exception {
+		String out = readable("<table><tr><td rowspan=99999 colspan=99999>a</td></tr><tr><td rowspan=x colspan=3>b</td></tr></table>");
+		assertFalse(out, out.contains("99999"));
+		assertTrue(out, out.contains("rowspan=\"2\" colspan=\"100\""));
+		assertTrue(out, out.contains("<td colspan=\"3\">"));
+	}
+
+	@Test
+	public void theSourceIsReadWithTheCharsetOfThePage() throws Exception {
+		File f = File.createTempFile("page", ".html");
+		Files.write(f.toPath(), "<html><head><meta charset=windows-1252></head><body>perch\u00e9</body></html>".getBytes("windows-1252"));
+		java.lang.reflect.Field source = HtmlViewerTab.class.getDeclaredField("source");
+		source.setAccessible(true);
+		assertTrue(((javax.swing.JTextArea) source.get(new HtmlViewerTab(f))).getText().contains("perch\u00e9"));
+		assertTrue(f.delete());
+	}
 }

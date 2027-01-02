@@ -749,4 +749,60 @@ public class MetadataStripperTest {
 			various.common.light.i18n.I18n.setLanguage(before);
 		}
 	}
+
+	@Test
+	public void aCutPictureIsSaidToBeDamaged() throws Exception {
+		for (String format : new String[] { "jpg", "png" }) {
+			java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+			javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(40, 40, java.awt.image.BufferedImage.TYPE_INT_RGB), format, out);
+			byte[] whole = out.toByteArray();
+			assertFalse(format, MetadataStripper.process(whole, new MetadataStripper.Options()).damaged);
+			assertTrue(format, MetadataStripper.process(java.util.Arrays.copyOf(whole, whole.length - 20), new MetadataStripper.Options()).damaged);
+			assertTrue(format, MetadataStripper.process(java.util.Arrays.copyOf(whole, 50), new MetadataStripper.Options()).damaged);
+		}
+	}
+
+	@Test
+	public void aLocationThatStaysAfterThePictureIsTold() throws IOException {
+		byte[] clean = encode(image(16, 16), "jpg");
+		byte[] second = withSegments(encode(image(8, 8), "jpg"), exifSegment(tiff(false, 1, true)));
+		byte[] video = ascii("....\u00a9xyz\0\u0012\u0015\u00c7+45.6495+009.6053/");
+		byte[] xmp = ascii("<x GPSLatitude=\"45\"/>");
+		for (byte[] tail : new byte[][] { second, video, xmp }) {
+			MetadataStripper.Result r = MetadataStripper.process(concat(clean, tail), location());
+			assertTrue(r.locationLeft);
+			assertFalse(r.changed());
+			MetadataStripper.Result dropped = MetadataStripper.process(concat(clean, tail), all());
+			assertFalse("gone with the tail", dropped.locationLeft);
+			assertArrayEquals(clean, dropped.output);
+			assertTrue(dropped.gps);
+		}
+		byte[] plain = withSegments(encode(image(8, 8), "jpg"), exifSegment(tiff(true, 1, false)));
+		assertFalse(MetadataStripper.process(concat(clean, plain), location()).locationLeft);
+		assertFalse(MetadataStripper.process(concat(clean, ascii("\u00a9xyz in a text")), location()).locationLeft);
+	}
+
+	/** Java 8 cannot write TIFF at all: there is nothing to lose there */
+	@Test
+	public void aScanWithMorePagesIsNotSavedAgainWithTheFirstOnly() throws Exception {
+		java.util.Iterator<javax.imageio.ImageWriter> writers = ImageIO.getImageWritersByFormatName("tiff");
+		org.junit.Assume.assumeTrue("needs the TIFF writer of Java 9+", writers.hasNext());
+		javax.imageio.ImageWriter writer = writers.next();
+		MetadataStripper.Options o = all();
+		o.reencodeOthers = true;
+		for (int pages = 1; pages <= 3; pages += 2) {
+			File scan = tmp.newFile("scan" + pages + ".tif");
+			try (javax.imageio.stream.ImageOutputStream out = ImageIO.createImageOutputStream(scan)) {
+				writer.setOutput(out);
+				writer.prepareWriteSequence(null);
+				for (int i = 0; i < pages; i++) {
+					writer.writeToSequence(new javax.imageio.IIOImage(image(20, 20), null, null), null);
+				}
+				writer.endWriteSequence();
+			}
+			MetadataStripper.Result r = MetadataStripper.processFile(scan, o);
+			assertEquals(pages == 1, r.supported);
+			assertEquals(pages == 1, r.changed());
+		}
+	}
 }

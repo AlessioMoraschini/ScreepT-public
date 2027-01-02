@@ -80,7 +80,7 @@ public class CopyDown {
         return output.replaceAll("^[\\t\\n\\r]+", "").replaceAll("[\\t\\r\\n\\s]+$", "");
     }
     private String process (CopyNode node) {
-        String result = "";
+        StringBuilder result = new StringBuilder();
         for (Node child : node.element.childNodes()) {
             CopyNode copyNodeChild = new CopyNode(child, node);
             String replacement = "";
@@ -90,10 +90,29 @@ public class CopyDown {
             } else if (NodeUtils.isNodeType1(child)) {
                 replacement = replacementForNode(copyNodeChild);
             }
-            result = join(result, replacement);
+            append(result, replacement);
         }
-        return result;
+        return result.toString();
     }
+
+    /** As {@link #join}, looking only at the end of the text written so far: on a long page reading it all at every node took minutes */
+    private static void append (StringBuilder text, String next) {
+        int end = text.length();
+        while (end > 0 && text.charAt(end - 1) == '\n') {
+            end--;
+        }
+        int start = 0;
+        while (start < next.length() && next.charAt(start) == '\n') {
+            start++;
+        }
+        int newLines = Math.min(2, Math.max(start, text.length() - end));
+        text.setLength(end);
+        for (int i = 0; i < newLines; i++) {
+            text.append('\n');
+        }
+        text.append(next, start, next.length());
+    }
+
     private String replacementForNode (CopyNode node) {
         Rule rule = rules.findRule(node.element);
         String content = process(node);

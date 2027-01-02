@@ -26,7 +26,9 @@ import static org.junit.Assert.assertTrue;
 
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.concurrent.CountDownLatch;
@@ -111,6 +113,27 @@ public class MediaCoreTest {
 		assertEquals(1d, sink.last, 0.001);
 		assertNotNull(MediaEngines.forFile(first));
 		assertEquals(3, folder.getRoot().list().length);
+	}
+
+	/** The phone writes the photo lying down and says in the EXIF how to turn it: a PNG has no EXIF, it must be already turned */
+	@Test
+	public void aPhotoIsConvertedAsItWasTaken() throws IOException {
+		ByteArrayOutputStream jpeg = new ByteArrayOutputStream();
+		ImageIO.write(new BufferedImage(40, 20, BufferedImage.TYPE_INT_RGB), "jpg", jpeg);
+		byte[] data = jpeg.toByteArray();
+		byte[] turnRight = { (byte) 0xFF, (byte) 0xE1, 0, 34, 'E', 'x', 'i', 'f', 0, 0, 'M', 'M', 0, 42, 0, 0, 0, 8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0,
+				0, 0, 0, 0 };
+		File photo = folder.newFile("photo.jpg");
+		try (FileOutputStream out = new FileOutputStream(photo)) {
+			out.write(data, 0, 2);
+			out.write(turnRight);
+			out.write(data, 2, data.length - 2);
+		}
+		for (String format : new String[] { "png", "jpg" }) {
+			BufferedImage written = ImageIO.read(BatchConverter.convert(photo, null, new OutputFormat(format, format, OutputFormat.Kind.IMAGE), new Sink()));
+			assertEquals(format, 20, written.getWidth());
+			assertEquals(format, 40, written.getHeight());
+		}
 	}
 
 	@Test

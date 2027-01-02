@@ -80,6 +80,10 @@ public class UpdaterUpdateTest {
 		runs.put("askAgain", new Run("askAgain", "ok", "back up the current=Cancel;exit the update=No;back up the current=No"));
 		runs.put("cancelConfirmed", new Run("cancelConfirmed", "ok", "back up the current=Cancel;exit the update=Yes"));
 		runs.put("noini", new Run("noini", "noini"));
+		runs.put("locked", new Run("locked", "locked", "back up the current=No;lib=No"));
+		runs.put("lockedroot", new Run("lockedroot", "lockedroot", "back up the current=No;license.txt=No"));
+		runs.put("readonly", new Run("readonly", "readonly"));
+		runs.put("openlog", new Run("openlog", "openlog"));
 		runs.put("fail", new Run("fail", "fail"));
 		runs.put("noexitOk", new Run("noexitOk", "noexit:ok"));
 		runs.put("noexitBadhash", new Run("noexitBadhash", "noexit:badhash"));
@@ -225,6 +229,54 @@ public class UpdaterUpdateTest {
 		Run run = runs.get("cancelConfirmed");
 		assertTrue("nothing is updated", new File(run.app, "ScreepT_old.jar").exists());
 		assertFalse(new File(run.app, "ScreepT_new.jar").exists());
+	}
+
+	/** A file in use, and the user gives up: the previous version is all there and the launcher starts it */
+	@Test
+	public void anUpdateThatCannotBeCompletedPutsTheOldFilesBack() throws Exception {
+		Assume.assumeTrue(File.separatorChar == '\\');
+		ChildJvm r = ended("locked", 0);
+		File app = runs.get("locked").app;
+		assertTrue(r.output, r.output.contains("dep.jar"));
+		assertEquals("old dep", text(new File(app, "lib/dep.jar")));
+		assertEquals("old", text(new File(app, "ScreepT_old.jar")));
+		assertFalse(new File(app, "ScreepT_new.jar").exists());
+		assertTrue(text(new File(app, "resourcesFilePathsMappings.properties")).contains("OTHER=old"));
+		assertTrue(text(new File(app, "LAUNCHER/Launcher_Configuration.ini")).contains("ScreepT_old.jar"));
+	}
+
+	/** The same when the file is one of the folder above: the application must not go on alone to the new version */
+	@Test
+	public void aStarterThatCannotBeReplacedStopsTheWholeUpdate() throws Exception {
+		Assume.assumeTrue(File.separatorChar == '\\');
+		ChildJvm r = ended("lockedroot", 0);
+		File app = runs.get("lockedroot").app, root = app.getParentFile();
+		assertTrue(r.output, r.output.contains("license.txt"));
+		assertEquals("old dep", text(new File(root, "license.txt")));
+		assertEquals("old", text(new File(root, "Libraries_licenses/Kept_License.html")));
+		assertTrue(new File(root, "Libraries_licenses/Removed_License.html").exists());
+		assertEquals("old", text(new File(app, "ScreepT_old.jar")));
+		assertFalse(new File(app, "ScreepT_new.jar").exists());
+		assertFalse(new File(app, "ROOT_DIR_APP_FILES").exists());
+		assertTrue(text(new File(app, "LAUNCHER/Launcher_Configuration.ini")).contains("ScreepT_old.jar"));
+	}
+
+	/** The logs of the pack are often open in another window: this must not stop the update */
+	@Test
+	public void aLogOpenInAnotherProgramDoesNotStopTheUpdate() throws Exception {
+		ended("openlog", 0);
+		File app = runs.get("openlog").app;
+		assertEquals("new", text(new File(app, "ScreepT_new.jar")));
+		assertEquals("new log", text(new File(app, "LOG/trace.log")));
+	}
+
+	@Test
+	public void readOnlyFilesAreUpdatedToo() throws Exception {
+		ended("readonly", 0);
+		File app = runs.get("readonly").app;
+		assertEquals("dep", text(new File(app, "lib/dep.jar")));
+		assertTrue(text(new File(app, "LAUNCHER/Launcher_Configuration.ini")).contains("ScreepT_new.jar"));
+		assertFalse(new File(app, "ScreepT_old.jar").exists());
 	}
 
 	@Test

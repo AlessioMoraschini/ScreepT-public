@@ -23,6 +23,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.PrintStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Locale;
@@ -45,14 +47,14 @@ public class TextCliTool implements CliTool {
 			"  upper, lower, sentence, invert     case of the letters",
 			"  camel, pascal, snake, kebab        identifiers: \"hello big world\" -> helloBigWorld, HelloBigWorld, hello_big_world, hello-big-world",
 			"  constant                           HELLO_BIG_WORLD",
-			"  base64, unbase64                   encode / decode in UTF-8",
+			"  base64, unbase64                   encode / decode in UTF-8 (the standard input can be any file)",
 			"",
 			"EXAMPLES",
 			"  scpt text snake \"Payment Gateway Timeout\"",
 			"  type names.txt | scpt text pascal > Names.txt",
 			"",
 			"EXIT CODE",
-			"  0 done, 2 error (unknown operation, text that is not base64)",
+			"  0 done, 2 error (unknown operation, text that is not base64, standard input that is not UTF-8)",
 			"");
 
 	@Override
@@ -77,31 +79,45 @@ public class TextCliTool implements CliTool {
 		}
 		String op = args[0].toLowerCase(Locale.ROOT);
 		try {
-			String text;
+			if (apply(op, "") == null) {
+				err.println("scpt text: unknown operation \"" + args[0] + "\". Try scpt text --help");
+				return 2;
+			}
+			byte[] input;
 			if (args.length > 1) {
 				StringBuilder sb = new StringBuilder();
 				for (int i = 1; i < args.length; i++)
 					sb.append(i > 1 ? " " : "").append(args[i]);
-				text = sb.toString();
+				input = sb.toString().getBytes(StandardCharsets.UTF_8);
 			} else {
-				text = new String(readAll(System.in), StandardCharsets.UTF_8);
+				input = readAll(System.in);
 			}
-			String result = apply(op, text);
-			if (result == null) {
-				err.println("scpt text: unknown operation \"" + args[0] + "\". Try scpt text --help");
-				return 2;
+			if ("base64".equals(op)) {
+				out.write(Base64.getEncoder().encode(input));
+			} else if ("unbase64".equals(op)) {
+				out.write(unbase64(new String(input, StandardCharsets.UTF_8)));
+			} else {
+				out.write(apply(op, StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(input)).toString()).getBytes(StandardCharsets.UTF_8));
 			}
-			out.write(result.getBytes(StandardCharsets.UTF_8));
 			if (args.length > 1)
 				out.write(System.lineSeparator().getBytes(StandardCharsets.UTF_8));
 			return 0;
 		} catch (IllegalArgumentException e) {
 			err.println("scpt text: the text is not valid base64");
 			return 2;
+		} catch (CharacterCodingException e) {
+			err.println("scpt text: the standard input is not UTF-8 text");
+			return 2;
 		} catch (IOException e) {
 			err.println("scpt text: " + e.getMessage());
 			return 2;
 		}
+	}
+
+	/** Lines and spaces are allowed, and the variant for the web addresses; anything else is an error, never skipped */
+	private static byte[] unbase64(String text) {
+		String code = text.replaceAll("[\\s\uFEFF]", "");
+		return (code.indexOf('-') >= 0 || code.indexOf('_') >= 0 ? Base64.getUrlDecoder() : Base64.getDecoder()).decode(code);
 	}
 
 	/** The transformed text, or null when the operation does not exist */
@@ -128,7 +144,7 @@ public class TextCliTool implements CliTool {
 		case "base64":
 			return Base64.getEncoder().encodeToString(text.getBytes(StandardCharsets.UTF_8));
 		case "unbase64":
-			return new String(Base64.getMimeDecoder().decode(text.trim()), StandardCharsets.UTF_8);
+			return new String(unbase64(text), StandardCharsets.UTF_8);
 		default:
 			return null;
 		}

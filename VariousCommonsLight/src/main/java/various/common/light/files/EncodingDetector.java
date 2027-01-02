@@ -33,6 +33,11 @@ public final class EncodingDetector {
 
 	/** @param fallback encoding chosen by the user: kept when the file does not say (ASCII only, unreadable) */
 	public static String detect(File file, String fallback) {
+		return detect(file, fallback, false);
+	}
+
+	/** @param growing somebody is writing it now: its last character can be there only in part */
+	public static String detect(File file, String fallback, boolean growing) {
 		String chosen = fallback == null || fallback.trim().isEmpty() ? DEFAULT : fallback.trim();
 		if (file == null || !file.isFile()) {
 			return chosen;
@@ -43,7 +48,7 @@ public final class EncodingDetector {
 			while (total < buffer.length && (read = in.read(buffer, total, buffer.length - total)) > 0) {
 				total += read;
 			}
-			return detect(buffer, total, chosen, total < buffer.length);
+			return detect(buffer, total, chosen, !growing && total < buffer.length);
 		} catch (IOException e) {
 			return chosen;
 		}

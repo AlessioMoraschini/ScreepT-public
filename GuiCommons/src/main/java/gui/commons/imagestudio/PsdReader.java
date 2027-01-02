@@ -57,6 +57,10 @@ public final class PsdReader {
 		public int depth;
 		public int colorMode;
 		public int layers = -1;
+		/** The channels after the colors are selections saved by the user, not the transparency of the picture */
+		boolean savedSelections;
+		/** Saved without Maximize Compatibility: the merged picture is there, but it is blank */
+		boolean emptyComposite;
 		public boolean big;
 		public String xmp = "";
 		public boolean iccProfile;
@@ -181,7 +185,9 @@ public final class PsdReader {
 				long infoLength = psd.big ? in.readLong() : (in.readInt() & 0xffffffffL);
 				left -= psd.big ? 8 : 4;
 				if (infoLength > 1) {
-					psd.layers = Math.abs((short) in.readUnsignedShort());
+					short count = in.readShort();
+					psd.layers = Math.abs(count);
+					psd.savedSelections = count > 0; // negative: the first extra channel is the transparency of the picture
 					left -= 2;
 				}
 				skipFully(in, left);
@@ -191,13 +197,13 @@ public final class PsdReader {
 				return psd;
 			}
 			String refusal = refusalReason(psd);
-			if (refusal == null) {
+			if (refusal == null && !(psd.emptyComposite && layerSection > 0)) {
 				try {
 					psd.image = readComposite(in, psd, modeData, file.length());
 				} catch (EOFException e) {
 					psd.image = null;
 				}
-			} else {
+			} else if (refusal != null) {
 				psd.note = refusal;
 			}
 			if (psd.image == null && previewJpeg != null) {
@@ -256,7 +262,7 @@ public final class PsdReader {
 			}
 			int size = ((r[sizePos] & 0xff) << 24) | ((r[sizePos + 1] & 0xff) << 16) | ((r[sizePos + 2] & 0xff) << 8) | (r[sizePos + 3] & 0xff);
 			int data = sizePos + 4;
-			if (size < 0 || data + size > r.length) {
+			if (size < 0 || size > r.length - data) {
 				break;
 			}
 			if (id == 1005 && size >= 16) {
@@ -264,6 +270,8 @@ public final class PsdReader {
 				psd.dpiY = fixed(r, data + 8);
 			} else if (id == 1039 && size > 0) {
 				psd.iccProfile = true;
+			} else if (id == 1057 && size >= 5) {
+				psd.emptyComposite = r[data + 4] == 0;
 			} else if (id == 1060 && size > 0) {
 				psd.xmp = new String(r, data, size, StandardCharsets.UTF_8);
 			} else if ((id == 1036 || id == 1033) && size > 28 && preview == null) {
@@ -342,7 +350,7 @@ public final class PsdReader {
 		if (channels < colorChannels) {
 			throw new IOException("The Photoshop file has fewer channels than its color mode needs");
 		}
-		boolean alpha = channels > colorChannels && psd.colorMode != 2 && psd.colorMode != 0;
+		boolean alpha = channels > colorChannels && psd.colorMode != 2 && psd.colorMode != 0 && !psd.savedSelections;
 		int used = Math.min(channels, colorChannels + (alpha ? 1 : 0));
 
 		// planes: 8 bit value per pixel and per used channel
@@ -354,6 +362,9 @@ public final class PsdReader {
 			for (int y = 0; y < h; y++) {
 				if (compression == 1) {
 					int n = rowLengths[c * h + y];
+					if (n < 0 || n > fileSize) {
+						throw new IOException("Damaged Photoshop file: a compressed row is bigger than the file");
+					}
 					if (n > packed.length) {
 						packed = new byte[n];
 					}

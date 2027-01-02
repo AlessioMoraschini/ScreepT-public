@@ -20,13 +20,18 @@
 package com.minhasKamal.ultimateCalculator.mainFrame;
 
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.Dimension;
+import java.awt.FontMetrics;
 import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.event.ContainerAdapter;
 import java.awt.event.ContainerEvent;
 import java.awt.event.KeyListener;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 
+import javax.swing.AbstractButton;
 import javax.swing.ImageIcon;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JFrame;
@@ -34,6 +39,7 @@ import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
 import javax.swing.JSeparator;
+import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 
@@ -169,9 +175,40 @@ public class UltimateCalculatorFrameGui extends JFrame {
 		getContentPane().addContainerListener(new ContainerAdapter() {
 			@Override
 			public void componentAdded(ContainerEvent e) {
-				SwingUtilities.invokeLater(() -> fitToContent());
+				SwingUtilities.invokeLater(() -> {
+					fitToContent();
+					fitTexts(getContentPane());
+				});
 			}
 		});
+		addWindowListener(new WindowAdapter() {
+			@Override
+			public void windowOpened(WindowEvent e) {
+				SwingUtilities.invokeLater(() -> fitTexts(getContentPane())); // after the interface size has enlarged them
+			}
+		});
+	}
+
+	/** The keys have a fixed size: with a big interface a text wider than its key would become "..." */
+	static void fitTexts(Container container) {
+		for (Component c : container.getComponents()) {
+			if (container.getLayout() == null && c instanceof AbstractButton && !(c instanceof JToggleButton)) {
+				AbstractButton key = (AbstractButton) c;
+				Insets insets = key.getInsets();
+				int room = key.getWidth() - insets.left - insets.right - 4;
+				String text = key.getText();
+				if (text == null || text.startsWith("<html")) {
+					continue;
+				}
+				FontMetrics metrics = key.getFontMetrics(key.getFont());
+				while (key.getFont().getSize() > 9 && (metrics.stringWidth(text) > room || metrics.getAscent() > key.getHeight())) {
+					key.setFont(key.getFont().deriveFont(key.getFont().getSize2D() - 1f));
+					metrics = key.getFontMetrics(key.getFont());
+				}
+			} else if (c instanceof Container) {
+				fitTexts((Container) c);
+			}
+		}
 	}
 
 	/** Sizes the window so that the whole mode panel is visible, keeping it centered on the caller */

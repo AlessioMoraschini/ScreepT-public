@@ -197,7 +197,6 @@ public class ColorPickerFrame extends ParentFrame implements MousePointerCaller 
 		pickToggle = new JToggleButton();
 		pickToggle.setIcon(ToolIcons.of(ToolIcons.Kind.EYEDROPPER, 16, Color.WHITE));
 		pickToggle.setIconTextGap(6);
-		pickToggle.setFocusable(false);
 		pickToggle.setToolTipText(I18n.t("gui.turn_color_picking_on_or_off"));
 		ToolStyle.accent(pickToggle, ToolStyle.BLUE);
 		JLabel hint = ToolStyle.mutedLabel(I18n.t("gui.click_anywhere_in_screept_or_hold"));
@@ -213,12 +212,12 @@ public class ColorPickerFrame extends ParentFrame implements MousePointerCaller 
 		content.add(topBar, "growx, wrap");
 
 		// FORMATS
-		JPanel formats = new JPanel(new MigLayout("insets 0, gap 8, fillx", "[grow,fill,sg chip][grow,fill,sg chip][grow,fill,sg chip][grow,fill,sg chip]"));
+		JPanel formats = new JPanel(new MigLayout("insets 0, gap 8, fillx", "[grow,fill][grow,fill][grow,fill][grow,fill]"));
 		formats.setOpaque(false);
-		txtRgb = field("Red, green, blue (0-255): type a value or use the Up/Down arrows");
-		txtHex = field("Hexadecimal #rrggbb: type a value or use the Up/Down arrows");
-		txtHsb = field("Hue, saturation, brightness (0-1): type a value or use the Up/Down arrows");
-		txtHsl = field("Hue (0-360), saturation and lightness (0-100): type a value or use the Up/Down arrows");
+		txtRgb = field(11, "Red, green, blue (0-255): type a value or use the Up/Down arrows");
+		txtHex = field(9, "Hexadecimal #rrggbb: type a value or use the Up/Down arrows");
+		txtHsb = field(20, "Hue, saturation, brightness (0-1): type a value or use the Up/Down arrows");
+		txtHsl = field(11, "Hue (0-360), saturation and lightness (0-100): type a value or use the Up/Down arrows");
 		formats.add(chip("RGB", txtRgb));
 		formats.add(chip("HEX", txtHex));
 		formats.add(chip("HSB / HSV", txtHsb));
@@ -250,8 +249,9 @@ public class ColorPickerFrame extends ParentFrame implements MousePointerCaller 
 		setContentPane(scroll);
 	}
 
-	private static JTextField field(String tooltip) {
-		JTextField field = new JTextField(9);
+	/** @param characters the longest value it shows: nothing must be cut */
+	private static JTextField field(int characters, String tooltip) {
+		JTextField field = new JTextField(characters);
 		field.setFont(ToolStyle.mono(2f));
 		field.setHorizontalAlignment(SwingConstants.CENTER);
 		field.putClientProperty("JComponent.roundRect", Boolean.TRUE);

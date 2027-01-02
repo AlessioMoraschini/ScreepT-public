@@ -323,10 +323,56 @@ public class SysUtilsTest {
 
 	// ------------------------------------------------------------------ browsers
 
+	/** "open" starts also for a browser that is not installed: without its exit code the next browser was never tried */
+	@Test
+	public void aMissingBrowserIsNoticedOnMacOnly() throws Exception {
+		assertFalse(SysUtils.hasOpened(MAC, ended(1)));
+		assertTrue(SysUtils.hasOpened(MAC, ended(0)));
+		assertTrue(SysUtils.hasOpened(LINUX, ended(1)));
+		assertTrue(SysUtils.hasOpened(WIN, ended(1)));
+	}
+
+	private static Process ended(final int code) {
+		return new Process() {
+			@Override
+			public java.io.OutputStream getOutputStream() {
+				return null;
+			}
+
+			@Override
+			public java.io.InputStream getInputStream() {
+				return null;
+			}
+
+			@Override
+			public java.io.InputStream getErrorStream() {
+				return null;
+			}
+
+			@Override
+			public int waitFor() {
+				return code;
+			}
+
+			@Override
+			public int exitValue() {
+				return code;
+			}
+
+			@Override
+			public void destroy() {
+				// already ended
+			}
+		};
+	}
+
 	@Test
 	public void browserCommandsDependOnTheOs() {
 		assertEquals("cmd /c start chrome \"http://x\"", SysUtils.browserCommand(WIN, Browser.CHROME, "http://x"));
 		assertEquals(" open -a firefox http://x", SysUtils.browserCommand(MAC, Browser.FIREFOX, "http://x"));
+		// the names of these two have a space on macOS, the identifier has not
+		assertEquals(" open -b com.google.Chrome http://x", SysUtils.browserCommand(MAC, Browser.CHROME, "http://x"));
+		assertEquals(" open -b com.microsoft.edgemac http://x", SysUtils.browserCommand(MAC, Browser.EDGE, "http://x"));
 		assertEquals(" opera http://x", SysUtils.browserCommand(LINUX, Browser.OPERA, "http://x"));
 		for (Browser b : Browser.values()) {
 			assertEquals(b.winProgamName, b.launchName(WIN));

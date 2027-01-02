@@ -301,7 +301,8 @@ public class FileVariousTest {
 
 	@Test
 	public void insertNumberBeforeExtensionOfOddNamesDoesNotThrow() {
-		assertEquals("(1).gitignore", FileVarious.insertNumberBeforeExtension(".gitignore", 1));
+		assertEquals(".gitignore(1)", FileVarious.insertNumberBeforeExtension(".gitignore", 1));
+		assertEquals("a (draft)(1).txt", FileVarious.insertNumberBeforeExtension("a (draft).txt", 1));
 		assertEquals("file)(1).txt", FileVarious.insertNumberBeforeExtension("file).txt", 1));
 	}
 
@@ -321,10 +322,42 @@ public class FileVariousTest {
 	}
 
 	@Test
-	public void uniqueNameOfAFileWithoutExtensionEndsWithADot_legacy() throws IOException {
-		File readme = new File(d, "README");
-		write(readme, "x");
-		assertEquals(new File(d, "README(1).").getPath(), FileVarious.getUniqueNameFile(readme));
+	public void uniqueNameChangesOnlyTheNameAndLosesNothingOfIt() throws IOException {
+		File dotted = new File(d, "my.dir");
+		assertTrue(dotted.mkdirs());
+		String[][] names = { { "README", "README(1)" }, { "foo(1)", "foo(2)" }, { ".gitignore", ".gitignore(1)" }, { "a (draft).txt", "a (draft)(1).txt" },
+				{ "Report (2024).txt", "Report (2024)(1).txt" }, { "a.tar.gz", "a.tar(1).gz" }, { "(1).txt", "(1)(1).txt" }, { "caff\u00e8 \u4f60 \ud83d\ude00", "caff\u00e8 \u4f60 \ud83d\ude00(1)" } };
+		write(new File(dotted, "foo(1)"), "x");
+		for (String[] n : names) {
+			File file = new File(dotted, n[0]);
+			write(file, "x");
+			File expected = new File(dotted, n[0].equals("foo(1)") ? "foo(2)" : n[1]);
+			assertEquals(expected, FileVarious.uniqueJavaObjFile(file));
+			assertEquals(expected.getPath(), FileVarious.getUniqueNameFile(file));
+			assertTrue("it can be created", expected.createNewFile());
+			assertTrue(expected.delete());
+		}
+		File version = new File(dotted, "v1.5");
+		assertTrue(version.mkdirs());
+		assertEquals(new File(dotted, "v1.5(1)"), FileVarious.uniqueJavaObjFile(version));
+	}
+
+	@Test
+	public void uniqueNamesGoOnWithManyCopies() throws IOException {
+		File a = new File(d, "many.txt");
+		for (int i = 0; i < 120; i++) {
+			File next = FileVarious.uniqueJavaObjFile(a);
+			assertEquals(i == 0 ? "many.txt" : "many(" + i + ").txt", next.getName());
+			write(next, "x");
+		}
+		assertEquals("many(120).txt", FileVarious.uniqueJavaObjFile(new File(d, "many(119).txt")).getName());
+	}
+
+	@Test
+	public void changeExtensionOfANameThatBeginsOrEndsWithADot() {
+		assertEquals(".gitignore.md", FileVarious.changeExtension(new File(d, ".gitignore"), ".md").getName());
+		assertEquals("a.md", FileVarious.changeExtension(new File(d, "a."), ".md").getName());
+		assertEquals(new File(new File(d, "my.dir"), "a.md").getAbsolutePath(), FileVarious.changeExtension(new File(new File(d, "my.dir"), "a"), ".md").getAbsolutePath());
 	}
 
 	@Test
@@ -560,6 +593,26 @@ public class FileVariousTest {
 		File fresh = new File(d, "created.txt");
 		assertTrue(FileVarious.clearFileContent(fresh.getPath()));
 		assertTrue(fresh.exists());
+	}
+
+	@Test
+	public void renameFirstLetterInAWholeFolder() throws Exception {
+		File root = new File(d, "root");
+		File inner = new File(root, "folder/inner");
+		assertTrue(inner.mkdirs());
+		assertTrue(new File(inner, "deep.txt").createNewFile());
+		assertTrue(new File(root, "1st.txt").createNewFile());
+		// where the case of the names counts (Linux) the file already called so is not overwritten
+		assertTrue(new File(root, "same.txt").createNewFile());
+		boolean twoFiles = new File(root, "Same.txt").createNewFile();
+		assertEquals(twoFiles ? 1 : 0, FileVarious.upperCaseSubFolder(root));
+		assertTrue(Arrays.asList(d.list()).contains("Root"));
+		File renamed = new File(d, "Root/Folder/Inner");
+		assertEquals(Arrays.asList("Deep.txt"), Arrays.asList(renamed.list()));
+		assertEquals(twoFiles ? 4 : 3, new File(d, "Root").list().length);
+		// the root of a disk has no name to change, a missing file is an error
+		assertFalse(FileVarious.renameFileUpperFirst(File.listRoots()[0]));
+		assertEquals(1, FileVarious.upperCaseSubFolder(new File(d, "missing")));
 	}
 
 	@Test

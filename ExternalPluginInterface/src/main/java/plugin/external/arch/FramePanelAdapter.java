@@ -41,6 +41,8 @@ public final class FramePanelAdapter {
 	}
 
 	public static JComponent wrap(JFrame frame) {
+		// the keys registered for the hidden window: moved without this, they keep the window in memory for ever
+		frame.getRootPane().removeNotify();
 		JPanel host = new JPanel(new BorderLayout());
 
 		JMenuBar menuBar = frame.getJMenuBar();

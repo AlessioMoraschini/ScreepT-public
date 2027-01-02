@@ -86,6 +86,87 @@ public class INItializerParentTest {
 
 	// ---------------------------------------------------------------- scalar parsing
 
+	private static void write(File f, String text) throws IOException {
+		java.nio.file.Files.write(f.toPath(), text.getBytes("UTF-8"));
+	}
+
+	/** Two ScreepT: each one writes what it changed, not its old copy of everything else */
+	@Test
+	public void oneValueWrittenKeepsWhatAnotherScreepTChanged() throws Exception {
+		write(ini, "[A]\nx = 1\ny = 1\n");
+		assertTrue(ini.setLastModified(1000000000000L));
+		TestInit first = new TestInit(ini.getPath()), second = new TestInit(ini.getPath());
+		assertTrue(first.writeSingleValue("A", "x", "first"));
+		assertTrue(second.writeSingleValue("A", "y", "second"));
+		assertEquals("first", INItializerParent.readFromFile(ini.getPath(), "A", "x"));
+		assertEquals("second", INItializerParent.readFromFile(ini.getPath(), "A", "y"));
+	}
+
+	@Test
+	public void aValueAlreadyInTheFileIsNotWrittenAgain() throws Exception {
+		File file = tmp.newFile("same.ini");
+		TestInit one = new TestInit(file.getPath()), other = new TestInit(file.getPath());
+		assertTrue(one.writeSingleValue("A", "k", "1"));
+		assertTrue(file.setLastModified(1000000000000L));
+		assertTrue(one.writeSingleValue("A", "k", "1"));
+		assertEquals("not touched", 1000000000000L, file.lastModified());
+
+		assertTrue(other.writeSingleValue("A", "k", "2"));
+		assertTrue("in memory it is still 1, in the file it is not", one.writeSingleValue("A", "k", "1"));
+		assertEquals("1", new org.ini4j.Wini(file).get("A", "k"));
+		assertTrue(other.writeSingleValue("A", "k", "1"));
+		assertEquals("the memory follows", "1", other.getIniFile().get("A", "k"));
+	}
+
+	@Test
+	public void aMissingOrEmptyFileIsCreatedAtTheFirstSave() throws Exception {
+		TestInit empty = new TestInit(ini.getPath());
+		assertTrue(empty.writeSingleValue("A", "x", 1));
+		File missing = new File(tmp.getRoot(), "none.ini");
+		TestInit none = new TestInit(missing.getPath());
+		assertEquals("def", none.getSafeStringConf("A", "x", "def"));
+		assertTrue(none.writeSingleValue("A", "x", "C:\\dir \u00e8 = %TEMP%;a"));
+		assertEquals("C:\\dir \u00e8 = %TEMP%;a", INItializerParent.readFromFile(missing.getPath(), "A", "x"));
+	}
+
+	/** A line that is not an option stopped ScreepT from starting */
+	@Test
+	public void theReadableLinesOfADamagedFileAreUsed() throws Exception {
+		String damaged = "garbage before\n[A]\nx = 1\nno value here\n\0\0\0\0\n[broken\ny = 2\n";
+		write(ini, damaged);
+		INItializerParent.open(ini);
+		INItializerParent.open(ini);
+		assertEquals("one copy, not one for each opening", 1, ini.getAbsoluteFile().getParentFile().list((dir, name) -> name.contains("damaged")).length);
+		TestInit init = new TestInit(ini.getPath());
+		assertEquals("1", init.getSafeStringConf("A", "x", "def"));
+		assertEquals("2", init.getSafeStringConf("A", "y", "def"));
+		assertTrue(init.writeSingleValue("A", "x", "3"));
+		assertEquals("3", new org.ini4j.Wini(ini).get("A", "x"));
+		boolean kept = false;
+		for (File f : tmp.getRoot().listFiles()) {
+			kept |= f.getName().contains("damaged") && new String(java.nio.file.Files.readAllBytes(f.toPath()), "UTF-8").equals(damaged);
+		}
+		assertTrue("a copy of the damaged file stays", kept);
+	}
+
+	@Test
+	public void aFileThatCannotBeWrittenIsToldAndStaysAsItWas() throws Exception {
+		write(ini, "[A]\nx = 1\n");
+		TestInit init = new TestInit(ini.getPath());
+		assertTrue(ini.setWritable(false));
+		try {
+			assertFalse(init.writeSingleValue("A", "x", "2"));
+			init.store();
+			assertFalse(init.isStored());
+			assertEquals("1", INItializerParent.readFromFile(ini.getPath(), "A", "x"));
+		} finally {
+			ini.setWritable(true);
+		}
+		init.store();
+		assertTrue(init.isStored());
+		assertEquals("nothing left beside it", 1, tmp.getRoot().list().length);
+	}
+
 	@Test
 	public void intParsingFallsBackToTheDefault() {
 		assertEquals(42, INItializerParent.getIntVarFromString("42", 7));
@@ -363,9 +444,12 @@ public class INItializerParentTest {
 	}
 
 	@Test
-	public void constructorOnAMissingFileLeavesTheIniUnset() {
-		TestInit init = new TestInit(new File(tmp.getRoot(), "does not exist.ini").getPath());
-		assertNull(init.getIniFile());
+	public void constructorOnAMissingFileGivesAnEmptyIniBoundToIt() {
+		File missing = new File(tmp.getRoot(), "does not exist.ini");
+		TestInit init = new TestInit(missing.getPath());
+		assertTrue(init.getIniFile().isEmpty());
+		assertEquals(missing, init.getIniFile().getFile());
+		assertFalse("not created by reading", missing.exists());
 	}
 
 	@Test
@@ -384,10 +468,10 @@ public class INItializerParentTest {
 	}
 
 	@Test
-	public void constructorWithoutWiniOnAMissingFileLeavesTheIniUnset() {
+	public void constructorWithoutWiniOnAMissingFileGivesAnEmptyIni() {
 		TestWini init = new TestWini(null, new File(tmp.getRoot(), "missing.ini").getPath());
-		assertNull(init.getIniFile());
-		assertNull(init.getIniReadFile());
+		assertTrue(init.getIniFile().isEmpty());
+		assertTrue(init.getIniReadFile().isEmpty());
 	}
 
 	@Test
@@ -416,5 +500,25 @@ public class INItializerParentTest {
 		assertSame(other, init.getIniFile());
 		assertSame(other, init.getIniReadFile());
 		assertNotNull("fields of the concrete class only", init.toStringa());
+	}
+
+	/** One bad line, as a crash or a wrong edit leaves it: ScreepT did not start */
+	@Test
+	public void aDamagedLineDoesNotStopTheStart() throws Exception {
+		write(ini, "[A]\nx = 1\n[broken\ny = 2\n");
+		TestInit init = new TestInit(ini.getPath());
+		assertNotNull(init.getIniFile());
+		assertEquals("2", init.getSafeStringConf("A", "y", "def"));
+	}
+
+	/** Written in place, a full disk or a crash leaves the settings empty */
+	@Test
+	public void theSettingsAreReplacedNotWrittenInPlace() throws Exception {
+		write(ini, "[A]\nx = 1\n");
+		File link = new File(tmp.newFolder("links"), "link"); // changes too when the file is written in place
+		java.nio.file.Files.createLink(link.toPath(), ini.toPath());
+		assertTrue(new TestInit(ini.getPath()).writeSingleValue("A", "x", "2"));
+		assertEquals("1", INItializerParent.readFromFile(link.getPath(), "A", "x"));
+		assertEquals("2", INItializerParent.readFromFile(ini.getPath(), "A", "x"));
 	}
 }

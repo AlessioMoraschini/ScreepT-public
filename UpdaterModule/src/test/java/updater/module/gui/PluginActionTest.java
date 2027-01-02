@@ -139,7 +139,7 @@ public class PluginActionTest {
 		final PluginDTO plugin;
 		final JTable table = new JTable(new DefaultTableModel(new Object[][] { { "PLUG.zip", "x" } }, new Object[] { "Name", "Action" }));
 		boolean installing;
-		int restarts;
+		volatile int restarts;
 		boolean restartFails;
 		final List<Boolean> installingHistory = new ArrayList<Boolean>();
 
@@ -255,6 +255,17 @@ public class PluginActionTest {
 
 		assertEquals("[error:" + I18n.fmt("plug.hash_mismatch", "PLUG") + "]", dialogs.shown.toString());
 		assertEquals("only the usual \"install it?\"", 1, dialogs.questions.size());
+	}
+
+	@Test
+	public void aFileHeldByAnotherProgramIsNotCalledTampered() {
+		PluginDTO plugin = notInstalled();
+		RecordingManager held = new RecordingManager(plugin);
+		held.installFails = new various.common.light.utility.hash.UnreadableFileException(new java.io.File("PLUG.zip"), null);
+
+		new PluginAction(new FakeGui(held, plugin), button, "PLUG.zip").run();
+
+		assertEquals("[error:" + I18n.fmt("editor.cannot_read_file", "PLUG.zip") + "]", dialogs.shown.toString());
 	}
 
 	@Test
@@ -383,7 +394,7 @@ public class PluginActionTest {
 
 		run(plugin);
 
-		assertTrue(dialogs.questions.get(0).contains("Other note"));
+		assertTrue(dialogs.questions.toString(), dialogs.questions.get(0).contains("Other note"));
 		assertFalse(dialogs.questions.get(0).contains(problem));
 		assertTrue(dialogs.questions.get(1).startsWith(problem));
 	}
@@ -485,11 +496,10 @@ public class PluginActionTest {
 	}
 
 	@Test
-	public void editorGivesBackTheButtonStyledForTheClickedPlugin() {
+	public void editorGivesBackTheButtonStyledForTheClickedPlugin() throws Exception {
 		PluginDTO plugin = installed("1.2.0");
 		FakeGui gui = new FakeGui(new RecordingManager(plugin), plugin);
 		ButtonEditor editor = new ButtonEditor(gui);
-		// the click runs the action on the EDT queue: no plugin lookup is possible here, so it only has to be created
 		Runnable action = editor.getActionOnClick("PLUG.zip");
 		assertTrue(action instanceof PluginAction);
 
@@ -500,6 +510,12 @@ public class PluginActionTest {
 		assertEquals("Uninstall", editor.button.getText());
 		assertEquals("Uninstall PLUG.zip", editor.getCellEditorValue());
 		editor.cancelCellEditing();
+		// that value starts the action on a thread of its own: left running, its question went to the dialogs of the next test
+		for (int i = 0; i < 1000 && gui.restarts == 0; i++) {
+			Thread.sleep(10);
+		}
+		assertEquals("the click did its work", 1, gui.restarts);
+		assertEquals("[Uninstall PLUG.zip ?]", dialogs.questions.toString());
 	}
 
 	private static MouseEvent click(JTable table, Point p, int button) {

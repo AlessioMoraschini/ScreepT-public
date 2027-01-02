@@ -78,8 +78,8 @@ public class HashCliTool implements CliTool {
 	public int run(String[] args, OutputStream rawOut, PrintStream err) {
 		PrintStream out = new PrintStream(rawOut, false);
 		try {
-			String algorithm = "SHA-256", check = null;
-			boolean quiet = false;
+			String algorithm = "SHA-256";
+			boolean quiet = false, check = false;
 			List<String> files = new ArrayList<String>();
 			for (int i = 0; i < args.length; i++) {
 				String a = args[i];
@@ -93,9 +93,7 @@ public class HashCliTool implements CliTool {
 					if (algorithm == null)
 						return fail(err, "unknown algorithm \"" + args[i] + "\" (md5, sha1, sha256, sha512)");
 				} else if ("-c".equals(a) || "--check".equals(a)) {
-					if (++i >= args.length)
-						return fail(err, a + " needs a file");
-					check = args[i];
+					check = true;
 				} else if ("-q".equals(a) || "--quiet".equals(a)) {
 					quiet = true;
 				} else if (a.length() > 1 && a.startsWith("-")) {
@@ -104,15 +102,21 @@ public class HashCliTool implements CliTool {
 					files.add(a);
 				}
 			}
-			if (check != null)
-				return check(new File(check), quiet, out, err);
+			if (check) {
+				if (files.isEmpty())
+					return fail(err, "-c needs a file");
+				int worst = 0;
+				for (String sums : files)
+					worst = Math.max(worst, check(new File(sums), quiet, out, err));
+				return worst;
+			}
 			if (files.isEmpty())
 				files.add("-");
 			int code = 0;
 			for (String f : files) {
 				try {
 					if ("-".equals(f)) {
-						out.println(hex(digest(System.in, algorithm)) + "  -");
+						out.print(hex(digest(System.in, algorithm)) + "  -\n"); // never \r: sha256sum would look for a file with it in the name
 					} else {
 						File file = new File(f);
 						if (!file.isFile()) {
@@ -121,7 +125,7 @@ public class HashCliTool implements CliTool {
 							continue;
 						}
 						try (InputStream in = new FileInputStream(file)) {
-							out.println(hex(digest(in, algorithm)) + "  " + f);
+							out.print(hex(digest(in, algorithm)) + "  " + f + "\n");
 						}
 					}
 				} catch (IOException e) {
@@ -204,6 +208,8 @@ public class HashCliTool implements CliTool {
 		} catch (IOException | NoSuchAlgorithmException e) {
 			return fail(err, e.getMessage());
 		}
+		if (total == 0)
+			return fail(err, sums + ": no checksum lines, nothing was checked");
 		if (bad > 0)
 			err.println("scpt hash: " + bad + " of " + total + " do not match");
 		return bad > 0 ? 1 : 0;

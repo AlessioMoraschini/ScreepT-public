@@ -279,4 +279,18 @@ public class MarkdownTextTest {
 		assertTrue(math.markdown.contains("never closed"));
 		assertTrue(math.formulas.isEmpty());
 	}
+
+	/** At every save the text between the markers is replaced: two that were only mentioned in the document took away all that was between them */
+	@Test
+	public void markersOnlyMentionedAreNotATableOfContents() {
+		assertNull(MarkdownText.tocRange("Put `<!-- TOC -->` here\n\nprecious\n\nclose with `<!-- /TOC -->`.\n"));
+		assertNull(MarkdownText.tocRange("```\n<!-- TOC -->\n```\nprecious\n```\n<!-- /TOC -->\n```\n"));
+		assertNull(MarkdownText.tocRange("    <!-- TOC -->\nprecious\n    <!-- /TOC -->\n"));
+		String doc = "the `<!-- TOC -->` marker\n<!-- TOC -->\r\nno end\n\n<!-- TOC -->\r\n- [T](#t)\r\n  <!-- /TOC -->\r\nbody";
+		int[] range = MarkdownText.tocRange(doc);
+		assertNotNull(range);
+		assertEquals("the last one before the end", "- [T](#t)\r\n", doc.substring(range[0], range[1]));
+		int[] empty = MarkdownText.tocRange("<!-- TOC -->\n<!-- /TOC -->");
+		assertEquals(empty[0], empty[1]);
+	}
 }

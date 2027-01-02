@@ -202,6 +202,7 @@ public class ViewerAssociationsDialog extends JDialog {
 		});
 		JButton cancel = ToolStyle.button(I18n.t("common.cancel"), null, "Close without changing anything");
 		cancel.addActionListener(e -> dispose());
+		setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
 		// extra extensions: a labelled row of its own, so it is clear what the field is for
 		javax.swing.JPanel extra = new javax.swing.JPanel(new MigLayout("insets 0, gapx 8", "[][180!][]", "[]"));

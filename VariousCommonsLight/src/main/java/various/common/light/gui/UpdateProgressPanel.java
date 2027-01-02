@@ -233,7 +233,8 @@ public class UpdateProgressPanel {
 //        dialog.setBounds(new Rectangle(LeftStart, TopStart, PanelWidth, PanelHeight));
         dialog.setTitle("Processing");
         dialog.setLayout(gridBagLayout);
-        dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+        // the listener below decides: disposed by the X it came back at once, also when the answer was still awaited
+        dialog.setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
         dialog.setAlwaysOnTop(true);
 
         GridBagConstraints gbc_label = new GridBagConstraints();
@@ -268,6 +269,10 @@ public class UpdateProgressPanel {
 	        @Override
 			public void windowClosing(java.awt.event.WindowEvent windowEvent) {
 
+	        	if (stopProcess.get()) { // already stopped: nothing to ask
+	        		disposeDialog();
+	        		return;
+	        	}
 	        	if(!closable.get())
 	        		return;
 

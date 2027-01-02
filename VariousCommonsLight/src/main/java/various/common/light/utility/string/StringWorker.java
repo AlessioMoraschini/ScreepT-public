@@ -40,7 +40,6 @@ import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import various.common.light.om.SelectionDtoFull;
 import various.common.light.utility.log.SafeLogger;
 
 public class StringWorker {
@@ -133,7 +132,7 @@ public class StringWorker {
 
 	public static String lowerAfterDots(String source, char trigger) {
 
-		String result="";
+		StringBuilder result = new StringBuilder();
 		// first letter lowercase
 		boolean flagNewUp = false;
 		boolean firstChanged = false;
@@ -143,17 +142,17 @@ public class StringWorker {
 			char character_i = source.charAt(i);
 			if(!firstChanged && Character.isAlphabetic(character_i)) {
 				// First alphabetic letter is always changed
-				result+=String.valueOf(character_i).toLowerCase();
+				result.append(Character.toLowerCase(character_i));
 				firstChanged = true;
 
 			}else if (flagNewUp==true) {
-				result+=String.valueOf(character_i).toLowerCase();
+				result.append(Character.toLowerCase(character_i));
 				// space and still to lowercase handler
 				if(!(character_i == ' ') && !(TXT_EDITOR_UPPERCASE_SEPARATORS.contains(String.valueOf(character_i)))) {
 					flagNewUp=false;
 				}
 			} else {
-				result+=String.valueOf(character_i);
+				result.append(character_i);
 			}
 
 			// finally update flag according to char value il blacklist
@@ -161,12 +160,12 @@ public class StringWorker {
 				flagNewUp=true;
 			}
 		}
-		return result;
+		return result.toString();
 	}
 
 	public static String upperAfterDots(String source, char trigger) {
 
-		String result="";
+		StringBuilder result = new StringBuilder();
 		// first letter uppercase
 		boolean flagNewUp = false;
 		boolean firstChanged = false;
@@ -177,18 +176,18 @@ public class StringWorker {
 
 			if(!firstChanged && Character.isAlphabetic(character_i)) {
 				// First alphabetic letter is always changed
-				result+=String.valueOf(character_i).toUpperCase();
+				result.append(Character.toUpperCase(character_i));
 				firstChanged = true;
 
 			} else if (flagNewUp==true) {
-				result+=String.valueOf(character_i).toUpperCase();
+				result.append(Character.toUpperCase(character_i));
 				// space and still to uppercase handler
 				if(!(character_i == ' ') && !(TXT_EDITOR_UPPERCASE_SEPARATORS.contains(String.valueOf(character_i)))) {
 					flagNewUp=false;
 				}
 
 			} else {
-				result+=String.valueOf(character_i);
+				result.append(character_i);
 			}
 
 			// finally update flag according to char value il blacklist
@@ -198,7 +197,7 @@ public class StringWorker {
 		}
 
 
-		return result;
+		return result.toString();
 	}
 
 	public static String fitToMaxLentgh(String source, int lim) {
@@ -305,23 +304,6 @@ public class StringWorker {
 	}
 
 	/**
-	 * this function take a string parameter and a jtextarea to remove from all occurrences of parameter
-	 *
-	 * @return the integer new selection end of the string
-	 */
-	public static SelectionDtoFull removeCharacterFromTxtArea(String toRemove, SelectionDtoFull dto) {
-
-		if (dto.isSomethingSelected(false)) {
-			dto.replaceSelection(dto.selection.replaceAll(toRemove, ""), true, false);
-
-		} else {
-			dto.replaceAllText(dto.getCompleteString().replaceAll(toRemove, ""), false);
-		}
-
-		return dto;
-	}
-
-	/**
 	 * this method extract from the source string the elements starting from N elements to end element, and return it.
 	 * the elements are calculated as separated by the given separator.
 	 * @param source
@@ -350,93 +332,55 @@ public class StringWorker {
 	}
 
 	public static String uppercaseEveryFirstLetterNoSpace(String sourceString) {
-		String result="";
-		String separator=" ";
-		StringTokenizer tokenizer = new StringTokenizer(sourceString, separator);
-		while(tokenizer.hasMoreTokens()) {
-			String word = tokenizer.nextToken();
-			int spaceEluder = 0;
-			boolean eluded=false;
-			while(!eluded && spaceEluder<=word.length()) { // elude spaces
-				char first = word.charAt(spaceEluder);
-				if(!String.valueOf(first).equals(separator)) {
-					eluded=true;
-					word=word.substring(0, spaceEluder)+String.valueOf(first).toUpperCase()+word.substring(spaceEluder+1, word.length());
-				}
-				//fine lettera
-				spaceEluder++;
-			}
-			// fine parola
-			if(tokenizer.hasMoreElements()) {
-				result+=word+separator; // aggiungo spazio solo se sono alla fine
-			}
-			else {
-				result+=word;
-			}
-		}
-
-		return result;
+		return changeFirstLetters(sourceString, true);
 	}
 
 	public static String lowerCaseEveryFirstLetterNoSpace(String sourceString) {
-		String result="";
-		String separator=" ";
-		StringTokenizer tokenizer = new StringTokenizer(sourceString, separator);
-		while(tokenizer.hasMoreTokens()) {
-			String word = tokenizer.nextToken();
-			int spaceEluder = 0;
-			boolean eluded=false;
-			while(!eluded && spaceEluder<=word.length()) { // elude spaces
-				char first = word.charAt(spaceEluder);
-				if(!String.valueOf(first).equals(separator)) {
-					eluded=true;
-					word=word.substring(0, spaceEluder)+String.valueOf(first).toLowerCase()+word.substring(spaceEluder+1, word.length());
-				}
-				//fine lettera
-				spaceEluder++;
-			}
-			// fine parola
-			if(tokenizer.hasMoreElements()) {
-				result+=word+separator; // aggiungo spazio solo se la parola continua
-			}
-			else {
-				result+=word;
-			}
-		}
+		return changeFirstLetters(sourceString, false);
+	}
 
-		return result;
+	/** The first character of every word; the spaces and the lines between the words stay as they are */
+	private static String changeFirstLetters(String source, boolean upper) {
+		StringBuilder result = new StringBuilder(source.length());
+		boolean start = true;
+		for (int i = 0; i < source.length(); i++) {
+			char c = source.charAt(i);
+			result.append(!start ? c : upper ? Character.toUpperCase(c) : Character.toLowerCase(c));
+			start = Character.isWhitespace(c);
+		}
+		return result.toString();
 	}
 
 	public static String removeSpacesAndLines(String source) {
-		String result="";
+		StringBuilder result = new StringBuilder();
 
 		// for every char in string if flag is true makeUpper case, else add the same original char
 		for(int i=0; i<source.length(); i++) {
 			char character_i = source.charAt(i);
 			// finally update flag according to char value il blacklist
 			if (!(character_i==' ' || character_i=='\r' || character_i=='\n')){
-				result+=String.valueOf(character_i);
+				result.append(character_i);
 			}
 		}
 
 
-		return result;
+		return result.toString();
 	}
 
 	public static String removeLines(String source) {
-		String result="";
+		StringBuilder result = new StringBuilder();
 
 		// for every char in string if flag is true makeUpper case, else add the same original char
 		for(int i=0; i<source.length(); i++) {
 			char character_i = source.charAt(i);
 			// finally update flag according to char value il blacklist
 			if (character_i!='\r' && character_i!='\n'){
-				result+=String.valueOf(character_i);
+				result.append(character_i);
 			}
 		}
 
 
-		return result;
+		return result.toString();
 	}
 
 	public static String[] getUpperCaseArray(String[] sourceStringArr) {
@@ -485,24 +429,19 @@ public class StringWorker {
 			}
 
 			int lineLength = line.length();
-			String convertedBlock = "";
-			String buffer = "";
+			int spaces = 0; // read and not written yet
 			for(int i = 0; i < lineLength; i++) {
-				Character current = line.charAt(i);
-				buffer += current;
-
-				if(!current.equals(' ')) {
-					convertedBlock += buffer;
-					buffer = "";
-				}
-
-				if (buffer.length() == tabSize ) {
-					convertedBlock += "\t";
-					buffer = "";
+				char current = line.charAt(i);
+				if (current != ' ') {
+					builder.append(getNTimesString(" ", spaces)).append(current);
+					spaces = 0;
+				} else if (++spaces == tabSize) {
+					builder.append('\t');
+					spaces = 0;
 				}
 			}
 
-			builder.append(convertedBlock).append(buffer);
+			builder.append(getNTimesString(" ", spaces));
 		}
 
 		return builder.toString();
@@ -817,9 +756,7 @@ public class StringWorker {
 	 */
 	public static String normalizeStringToEol(String source, EOL outputEOL) {
 
-		String output = normalizeStringToLF(source).replaceAll(EOL.LF.eol, outputEOL.eol);
-
-		return output;
+		return normalizeStringToEol(source, outputEOL.eol);
 	}
 
 	/**
@@ -829,9 +766,25 @@ public class StringWorker {
 	 */
 	public static String normalizeStringToEol(String source, String outputEOL) {
 
-		String output = normalizeStringToLF(source).replaceAll(EOL.LF.eol, outputEOL);
-
-		return output;
+		int length = source.length();
+		StringBuilder output = null; // made at the first line end to change: one reading, no regular expressions (big files are saved with this)
+		int copied = 0;
+		for (int i = 0; i < length; i++) {
+			char c = source.charAt(i);
+			if (c != '\n' && c != '\r') {
+				continue;
+			}
+			int end = c == '\r' && i + 1 < length && source.charAt(i + 1) == '\n' ? i + 2 : i + 1;
+			if (end - i != outputEOL.length() || !source.startsWith(outputEOL, i)) {
+				if (output == null) {
+					output = new StringBuilder(length + length / 16);
+				}
+				output.append(source, copied, i).append(outputEOL);
+				copied = end;
+			}
+			i = end - 1;
+		}
+		return output == null ? source : output.append(source, copied, length).toString();
 	}
 
 	/**
@@ -840,12 +793,7 @@ public class StringWorker {
 	 * @return
 	 */
 	public static String normalizeStringToLF(String source) {
-		String output = trimToEmpty(source);
-
-		output = source.replaceAll(EOL.CRLF.eolRegex, EOL.LF.eol);
-		output = output.replaceAll(EOL.CR.eolRegex, EOL.LF.eol);
-
-		return output;
+		return normalizeStringToEol(source, EOL.LF.eol);
 	}
 
 	/**

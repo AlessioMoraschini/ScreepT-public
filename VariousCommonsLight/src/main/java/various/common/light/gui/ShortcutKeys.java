@@ -26,6 +26,7 @@ import java.awt.event.KeyEvent;
 import java.util.Locale;
 
 import javax.swing.JComponent;
+import javax.swing.text.JTextComponent;
 
 /**
  * Cross-platform "main shortcut key": Ctrl on Windows and Linux, Cmd on macOS.
@@ -35,6 +36,8 @@ import javax.swing.JComponent;
 public final class ShortcutKeys {
 
 	public static final boolean IS_MAC = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("mac");
+
+	private static final boolean IS_WINDOWS = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows");
 
 	/** Legacy modifier mask (for KeyStroke.getKeyStroke(int, int)): CTRL_MASK, or META_MASK on macOS. */
 	public static final int MENU_MASK = IS_MAC ? InputEvent.META_MASK : InputEvent.CTRL_MASK;
@@ -52,6 +55,35 @@ public final class ShortcutKeys {
 	public static boolean isFocusOwnerCapturingKeys() {
 		Component owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
 		return owner instanceof JComponent && Boolean.TRUE.equals(((JComponent) owner).getClientProperty(CAPTURE_ALL_KEYS));
+	}
+
+	/**
+	 * True when the key writes a character with AltGr. Windows gives AltGr as Ctrl + Alt, so without this test the letters of some
+	 * keyboards (Polish, US-International...) are also shortcuts; a Ctrl + Alt that writes nothing (Italian, US) stays a shortcut.
+	 * On Linux AltGr is a key of its own, and Ctrl + Alt + a digit has the digit here even if it writes nothing.
+	 * The AltGraph bit says nothing on Windows: since Java 9 the right Alt has it also where it is a plain Alt (US).
+	 */
+	public static boolean isAltGrCharacter(KeyEvent e) {
+		return isAltGrCharacter(e, IS_WINDOWS);
+	}
+
+	static boolean isAltGrCharacter(KeyEvent e, boolean windows) {
+		return hasCharacter(e) && (windows ? e.isControlDown() && e.isAltDown() : e.isAltGraphDown());
+	}
+
+	/** The same; on macOS instead a character that Option, left or right, writes in the text with the focus. */
+	public static boolean writesCharacter(KeyEvent e) {
+		return IS_MAC ? isOptionCharacter(e, KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner()) : isAltGrCharacter(e);
+	}
+
+	static boolean isOptionCharacter(KeyEvent e, Component owner) {
+		return hasCharacter(e) && (e.isAltDown() || e.isAltGraphDown()) && !e.isMetaDown() && !e.isControlDown()
+				&& owner instanceof JTextComponent && ((JTextComponent) owner).isEditable() && owner.isEnabled();
+	}
+
+	private static boolean hasCharacter(KeyEvent e) {
+		char c = e.getKeyChar();
+		return c != KeyEvent.CHAR_UNDEFINED && !Character.isISOControl(c) && !Character.isSpaceChar(c);
 	}
 
 	private ShortcutKeys() {

@@ -33,6 +33,10 @@ import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
+import updater.UpdatesManager;
+import various.common.light.utility.hash.ChecksumHasher;
+import various.common.light.utility.hash.HashingFunction;
+
 /**
  * The last check before an update is copied over the installation. The download was verified when it arrived, but it
  * can wait on disk for a long time: signature, hashes and the extracted files are checked again, right before the copy.
@@ -79,7 +83,7 @@ public final class DownloadedUpdate {
 				if (expected.isEmpty()) {
 					return "the manifest has no hash for " + file.getName();
 				}
-				if (!file.isFile() || !expected.equalsIgnoreCase(hex(file, "SHA-512"))) {
+				if (!expected.equalsIgnoreCase(hash(file, HashingFunction.SHA512))) {
 					return file.getName() + " is not the file signed by the author";
 				}
 			}
@@ -111,7 +115,7 @@ public final class DownloadedUpdate {
 				try (InputStream in = zip.getInputStream(entry)) {
 					inZip = hex(in, "SHA-256");
 				}
-				if (!inZip.equals(hex(file, "SHA-256"))) {
+				if (!inZip.equalsIgnoreCase(hash(file, HashingFunction.SHA256))) {
 					return name + " was changed after the download";
 				}
 			}
@@ -138,9 +142,12 @@ public final class DownloadedUpdate {
 		return null;
 	}
 
-	private static String hex(File file, String algorithm) throws IOException {
-		try (InputStream in = Files.newInputStream(file.toPath())) {
-			return hex(in, algorithm);
+	/** @throws IOException if the file is missing or still in use after a while: it is not said to be a wrong one */
+	private static String hash(File file, HashingFunction algorithm) throws IOException {
+		try {
+			return ChecksumHasher.getReadableFileHash(file, algorithm, UpdatesManager.READ_WAIT_MILLIS);
+		} catch (NoSuchAlgorithmException e) {
+			throw new IllegalStateException(e);
 		}
 	}
 

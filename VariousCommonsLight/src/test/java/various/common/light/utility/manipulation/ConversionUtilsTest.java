@@ -70,6 +70,17 @@ public class ConversionUtilsTest {
 	// ---------------------------------------------------------------- percent
 
 	@Test
+	public void aFontWhoseNameHoldsTheSeparatorIsReadBack() {
+		java.awt.Font font = ConversionUtils.getFontFromString("Menlo-Regular-1-13");
+		org.junit.Assert.assertEquals("Menlo-Regular", font.getName());
+		org.junit.Assert.assertEquals(1, font.getStyle());
+		org.junit.Assert.assertEquals(13, font.getSize());
+		for (String wrong : new String[] { "", "-", "Arial", "Arial-1", "Arial-x-12", "-1-12" }) {
+			org.junit.Assert.assertEquals(wrong, 18, ConversionUtils.getFontFromString(wrong).getSize());
+		}
+	}
+
+	@Test
 	public void percentOfParts() {
 		assertEquals(50, ConversionUtils.getPercent(1, 2));
 		assertEquals(0, ConversionUtils.getPercent(0, 10));

@@ -18,6 +18,7 @@
  */
 package gui.commons.frameutils.frame.arch;
 
+import gui.commons.guistyle.scale.UiScaleManager;
 import gui.commons.help.GuideHelp;
 import java.awt.Color;
 import java.awt.Component;
@@ -80,13 +81,13 @@ public final class ToolStyle {
 		if (base == null) {
 			base = new Font(Font.SANS_SERIF, Font.PLAIN, 13);
 		}
-		return base.deriveFont(style, base.getSize2D() + delta);
+		return UiScaleManager.derived(base.deriveFont(style, base.getSize2D() + delta));
 	}
 
 	/** Monospaced font (for hashes, color codes, passwords), as big as the LAF font plus the given delta */
 	public static Font mono(float delta) {
 		Font base = font(delta, Font.PLAIN);
-		return various.common.light.gui.Fonts.of(monoFamily(), Font.PLAIN, Math.round(base.getSize2D()));
+		return UiScaleManager.derived(various.common.light.gui.Fonts.of(monoFamily(), Font.PLAIN, Math.round(base.getSize2D())));
 	}
 
 	private static synchronized String monoFamily() {

@@ -344,7 +344,7 @@ public class TextEditorOption {
 	 */
 	public synchronized void addFileToTopLimitedList(File toAdd, LimitedConcurrentList<FileNamed> targetList, String varToSave) {
 
-		if(toAdd == null || targetList == null || !toAdd.exists()) {return;}
+		if(toAdd == null || targetList == null || !toAdd.exists() || GeneralConfig.isTempDecrypted(toAdd)) {return;}
 
 		// FIRST REMOVE ALL REFERENCES
 		synchronized (targetList) {

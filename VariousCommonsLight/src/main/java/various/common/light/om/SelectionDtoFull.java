@@ -127,7 +127,7 @@ public class SelectionDtoFull {
 	}
 
 	public void replaceAllText(String textReplacement, boolean makeSelected) {
-		textReplacement = StringWorker.trimToEmpty(textReplacement);
+		textReplacement = StringWorker.nullToEmpty(textReplacement);
 		end = "";
 		if(makeSelected) {
 			prefix = "";

@@ -18,6 +18,7 @@
  */
 package multimedia.conversion.media.ui;
 
+import gui.commons.guistyle.scale.UiScaleManager;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.FlowLayout;
@@ -65,7 +66,7 @@ final class PlaylistView extends JPanel {
 		this.playlist = playlist;
 		JPanel header = new JPanel(new BorderLayout());
 		JLabel title = new JLabel(I18n.t("media.playlist"));
-		title.setFont(title.getFont().deriveFont(Font.BOLD));
+		title.setFont(UiScaleManager.derived(title.getFont()).deriveFont(Font.BOLD));
 		title.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 0));
 		header.add(title, BorderLayout.CENTER);
 		JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 2));

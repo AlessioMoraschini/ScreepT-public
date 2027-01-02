@@ -62,6 +62,7 @@ import gui.commons.frameutils.frame.arch.ToolStyle;
 import initializer.configs.impl.om.TextEditorOption;
 import net.miginfocom.swing.MigLayout;
 import resources.GeneralConfig;
+import various.common.light.files.FileWorker;
 import various.common.light.gui.GuiUtils;
 import various.common.light.gui.ShortcutKeys;
 import various.common.light.i18n.I18n;
@@ -443,7 +444,7 @@ public class ClipboardView extends JPanel implements Scrollable {
 		File file = new File(folder, loadedName);
 		try {
 			folder.mkdirs();
-			Files.write(file.toPath(), area.getText().getBytes(Charset.defaultCharset()));
+			FileWorker.saveSafely(file, out -> out.write(area.getText().getBytes(Charset.defaultCharset())));
 			loadedStamp = file.lastModified();
 			savedAt = System.currentTimeMillis();
 			dirty = false;
@@ -529,15 +530,16 @@ public class ClipboardView extends JPanel implements Scrollable {
 		if (name.equals(loadedName)) {
 			return null;
 		}
+		File source = new File(folder, loadedName);
 		File target = new File(folder, name);
-		if (target.exists()) {
+		if (target.exists() && !FileWorker.isCaseOnlyRename(source, target)) {
 			return I18n.fmt("clip.name_exists", name);
 		}
 		if (!save()) {
 			return I18n.t("clip.state_error");
 		}
 		try {
-			Files.move(new File(folder, loadedName).toPath(), target.toPath());
+			FileWorker.renameFile(source, target, false);
 		} catch (Exception e) {
 			logger.error("Cannot rename the clipboard " + loadedName, e);
 			return I18n.t("clip.rename_failed");

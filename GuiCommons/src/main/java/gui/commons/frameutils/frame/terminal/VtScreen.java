@@ -301,6 +301,7 @@ final class VtScreen {
 	}
 
 	private void scrollUp(int n) {
+		n = Math.min(n, bottom - top + 1); // the number comes from the output: a wrong one would never end
 		for (int k = 0; k < n; k++) {
 			Row removed = grid[top];
 			if (!altScreen && top == 0 && bottom == rows - 1) {
@@ -316,6 +317,7 @@ final class VtScreen {
 	}
 
 	private void scrollDown(int n) {
+		n = Math.min(n, bottom - top + 1);
 		for (int k = 0; k < n; k++) {
 			System.arraycopy(grid, top, grid, top + 1, bottom - top);
 			grid[top] = blankRow();
@@ -694,15 +696,28 @@ final class VtScreen {
 		if (newCols == cols && newRows == rows) {
 			return;
 		}
-		Row[] resized = newGrid(newCols, newRows);
+		if (altScreen) {
+			// the screen of the shell comes back when the full screen program ends: it follows the new size too
+			if (savedMainGrid != null) {
+				int away = Math.max(0, Math.min(rows - 1, savedY) - newRows + 1);
+				for (int y = 0; y < away; y++) {
+					scrollback.add(savedMainGrid[y]);
+				}
+				savedMainGrid = copyOf(Arrays.asList(savedMainGrid).subList(away, rows), newCols, newRows);
+				savedY = Math.max(0, savedY - away);
+			}
+			grid = copyOf(Arrays.asList(grid), newCols, newRows);
+			resized(newCols, newRows, curY);
+			return;
+		}
 		// when it gets shorter the lines above the cursor go to the scrollback, as a normal terminal does
-		int drop = (!altScreen && curY >= newRows) ? curY - newRows + 1 : 0;
+		int drop = curY >= newRows ? curY - newRows + 1 : 0;
 		for (int y = 0; y < drop; y++) {
 			scrollback.add(grid[y]);
 		}
 		// when it gets taller and the text filled the screen, the last lines of the scrollback come back at the top
 		int pull = 0;
-		if (!altScreen && newRows > rows && !scrollback.isEmpty() && lastUsedRow() + 1 >= rows) {
+		if (newRows > rows && !scrollback.isEmpty() && lastUsedRow() + 1 >= rows) {
 			pull = Math.min(scrollback.size(), newRows - rows);
 		}
 		List<Row> sources = new ArrayList<Row>();
@@ -715,20 +730,28 @@ final class VtScreen {
 		for (int y = drop; y < rows; y++) {
 			sources.add(grid[y]);
 		}
+		grid = copyOf(sources, newCols, newRows);
+		resized(newCols, newRows, curY - drop + pull);
+	}
+
+	private static Row[] copyOf(List<Row> sources, int newCols, int newRows) {
+		Row[] copy = newGrid(newCols, newRows);
 		for (int y = 0; y < Math.min(newRows, sources.size()); y++) {
 			Row source = sources.get(y);
-			Row target = resized[y];
+			Row target = copy[y];
 			int width = Math.min(newCols, source.ch.length);
 			System.arraycopy(source.ch, 0, target.ch, 0, width);
 			System.arraycopy(source.fg, 0, target.fg, 0, width);
 			System.arraycopy(source.bg, 0, target.bg, 0, width);
 			System.arraycopy(source.at, 0, target.at, 0, width);
 		}
-		grid = resized;
-		savedMainGrid = null;
+		return copy;
+	}
+
+	private void resized(int newCols, int newRows, int cursorRow) {
 		cols = newCols;
 		rows = newRows;
-		curY = Math.max(0, Math.min(newRows - 1, curY - drop + pull));
+		curY = Math.max(0, Math.min(newRows - 1, cursorRow));
 		curX = Math.min(curX, newCols - 1);
 		top = 0;
 		bottom = newRows - 1;

@@ -19,6 +19,7 @@
 package gui.commons.office;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -34,12 +35,15 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TimeZone;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
 
 import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
+
+import various.common.light.i18n.I18n;
 
 /**
  * Reads the content of docx, xlsx, odt and ods files with what the JDK has: zip and StAX. Documents come from anywhere,
@@ -92,6 +96,21 @@ final class OfficeReader {
 	}
 
 	// ------------------------------------------------------------------ plumbing
+
+	/** "error in opening zip file" says nothing to who opens a document: here is the real reason */
+	private static ZipFile open(File file) throws IOException {
+		try {
+			return new ZipFile(file);
+		} catch (ZipException e) {
+			byte[] start = new byte[4];
+			try (InputStream in = new FileInputStream(file)) { // in use or not readable: the system says it
+				int read = in.read(start);
+				// the container of xls and doc, and of every document with a password
+				boolean old = read == 4 && start[0] == (byte) 0xD0 && start[1] == (byte) 0xCF && start[2] == 0x11 && start[3] == (byte) 0xE0;
+				throw new IOException(I18n.t(old ? "office.protected" : "office.damaged"), e);
+			}
+		}
+	}
 
 	private static XMLStreamReader xml(InputStream in) throws XMLStreamException {
 		XMLInputFactory factory = XMLInputFactory.newInstance();
@@ -160,7 +179,7 @@ final class OfficeReader {
 	// ------------------------------------------------------------------ spreadsheets
 
 	static List<Sheet> readSpreadsheet(File file) throws IOException {
-		try (ZipFile zip = new ZipFile(file)) {
+		try (ZipFile zip = open(file)) {
 			return zip.getEntry("xl/workbook.xml") != null ? xlsx(zip) : ods(zip);
 		} catch (XMLStreamException e) {
 			throw new IOException(e.getMessage(), e);
@@ -453,7 +472,7 @@ final class OfficeReader {
 	// ------------------------------------------------------------------ text documents, as simple html
 
 	static String readDocumentHtml(File file) throws IOException {
-		try (ZipFile zip = new ZipFile(file)) {
+		try (ZipFile zip = open(file)) {
 			return zip.getEntry("word/document.xml") != null ? docx(zip) : odt(zip);
 		} catch (XMLStreamException e) {
 			throw new IOException(e.getMessage(), e);

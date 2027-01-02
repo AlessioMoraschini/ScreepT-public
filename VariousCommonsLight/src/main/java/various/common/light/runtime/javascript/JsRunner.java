@@ -32,8 +32,11 @@ import javax.script.ScriptException;
 
 import various.common.light.files.CustomFileFilters;
 import various.common.light.files.FileWorker;
+import various.common.light.utility.log.SafeLogger;
 
 public class JsRunner {
+
+	private static final SafeLogger logger = new SafeLogger(JsRunner.class);
 
 	public ScriptEngineManager manager;
 	public ScriptEngine engine;
@@ -55,12 +58,12 @@ public class JsRunner {
 	}
 
 	public void initRunnerFromFolderLib(File librayRootPath) {
-		File file = librayRootPath;
-		if(!file.isDirectory() || file == null || !file.exists()) {
-			file = new File("./");
+		if (librayRootPath == null || !librayRootPath.isDirectory()) {
+			logger.error("No scripts loaded, missing folder: " + librayRootPath);
+			return;
 		}
 
-		List<File> librariesToLoad = FileWorker.getAllContent(file, CustomFileFilters.FILE_ONLY);
+		List<File> librariesToLoad = FileWorker.getAllContent(librayRootPath, CustomFileFilters.FILE_ONLY);
 		for (File lib : librariesToLoad) {
 			try {
 				engine.eval(Files.newBufferedReader(Paths.get(lib.getAbsolutePath()), StandardCharsets.UTF_8));
@@ -70,18 +73,7 @@ public class JsRunner {
 	}
 
 	public void initRunnerFromFolderLib(String librayRootPath) {
-		File file = new File(librayRootPath);
-		if(!file.isDirectory() || file == null || !file.exists()) {
-			file = new File("./");
-		}
-
-		List<File> librariesToLoad = FileWorker.getAllContent(file, CustomFileFilters.FILE_ONLY);
-		for (File lib : librariesToLoad) {
-			try {
-				engine.eval(Files.newBufferedReader(Paths.get(lib.getAbsolutePath()), StandardCharsets.UTF_8));
-			} catch (Exception e) {
-			}
-		}
+		initRunnerFromFolderLib(librayRootPath == null ? null : new File(librayRootPath));
 	}
 
 	public Object invokeFunction(String function, Object... params) throws NoSuchMethodException, ScriptException {

@@ -18,6 +18,7 @@
  */
 package updater.module.plugins;
 
+import java.awt.EventQueue;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.io.File;
@@ -37,6 +38,7 @@ import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
 
 import main.MainStandAloneUpdater;
+import updater.UpdatesManager;
 import updater.module.gui.PluginManagerGUI;
 import various.common.light.files.FileVarious;
 import various.common.light.files.FileWorker;
@@ -49,6 +51,7 @@ import various.common.light.om.LimitedConcurrentList;
 import various.common.light.om.exception.ProgressBarInterruptedException;
 import various.common.light.utility.hash.ChecksumHasher;
 import various.common.light.utility.hash.HashingFunction;
+import various.common.light.utility.hash.UnreadableFileException;
 import various.common.light.utility.log.SafeLogger;
 import various.common.light.utility.manipulation.ArrayHelper;
 import various.common.light.utility.manipulation.ConversionUtils;
@@ -123,13 +126,14 @@ public class PluginManager {
 	 * (by design plugins zipped folders are supposed to be relative to main /application directory)
 	 * @throws PluginVerificationException if the hash of the file does not match or cannot be checked: nothing is installed,
 	 * 	and there is no way to go on
+	 * @throws UnreadableFileException if the file is missing or held by another program: nothing is installed, trying again can work
 	 * @throws Throwable if a generic error occur
 	 * @throws ProgressBarInterruptedException if user stopped the process
 	 */
 	public PluginDTO installPlugin(PluginDTO plugin) throws Throwable, ProgressBarInterruptedException {
 
 		// Input validation
-		if(plugin == null || plugin.localFile == null || !plugin.localFile.exists()) {
+		if(plugin == null || plugin.localFile == null) {
 			return plugin;
 		}
 
@@ -775,14 +779,15 @@ public class PluginManager {
 		return installed.contains(plugin.getName());
 	}
 
+	/** @throws UnreadableFileException if the downloaded file cannot be read: nothing is known about its hash */
 	public boolean checkPluginHash(PluginDTO pluginToCheck) throws Throwable {
 		if(pluginToCheck != null) {
 			String checkSum = pluginToCheck.getCheckSum();
 			File localZipFile = pluginToCheck.getLocalFile();
 
-			if(checkSum != null && !"".equals(checkSum.trim()) && localZipFile != null && localZipFile.exists() && localZipFile.isFile()) {
-				Boolean hashOk = ChecksumHasher.checkFileHash(localZipFile, checkSum, DEFAULT_HASHING_F_PLUGINS);
-				return hashOk;
+			if(checkSum != null && !"".equals(checkSum.trim()) && localZipFile != null) {
+				long wait = EventQueue.isDispatchThread() ? 0 : UpdatesManager.READ_WAIT_MILLIS;
+				return ChecksumHasher.isExpectedHash(ChecksumHasher.getReadableFileHash(localZipFile, DEFAULT_HASHING_F_PLUGINS, wait), checkSum);
 			}
 		}
 
@@ -839,9 +844,7 @@ public class PluginManager {
 				&& pluginCacheVal.completeURL != null
 				&& !"".equals(pluginCacheVal.completeURL);
 
-		Boolean hashOk = ChecksumHasher.checkFileHash(pluginCacheVal.localFile, pluginCacheVal.checkSum, DEFAULT_HASHING_F_PLUGINS);
-
-		if(usablePlugin && hashOk) {
+		if(usablePlugin && ChecksumHasher.checkFileHash(pluginCacheVal.localFile, pluginCacheVal.checkSum, DEFAULT_HASHING_F_PLUGINS)) {
 			return pluginCacheVal;
 		} else {
 			return null;

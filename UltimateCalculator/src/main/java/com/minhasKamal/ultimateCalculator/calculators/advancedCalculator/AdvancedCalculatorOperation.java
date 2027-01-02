@@ -199,6 +199,7 @@ public class AdvancedCalculatorOperation {
 		double a=Double.parseDouble(operand1);
 		double b=Double.parseDouble(operand2);
 		
+		if(b==0) throw refused("Cannot divide by zero.");
 		return ""+(a%b);
 	}
 	

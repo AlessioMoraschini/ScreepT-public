@@ -2,6 +2,11 @@ package gui.commons.textarea.om;
 
 import java.awt.*;
 import java.io.*;
+import java.nio.ByteBuffer;
+import java.nio.CharBuffer;
+import java.nio.charset.CharsetDecoder;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.List;
 import javax.swing.*;
@@ -12,6 +17,9 @@ public class TextAreaOutputStream extends OutputStream {
 	static private final String EOL2 = System.getProperty("line.separator", EOL1);
 	
 	private byte[] oneByte; // array for write(int val);
+	private final CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder()
+			.onMalformedInput(CodingErrorAction.REPLACE).onUnmappableCharacter(CodingErrorAction.REPLACE);
+	private byte[] half = new byte[0]; // first bytes of a letter that ends in the next write
 	public Appender appender; // most recent action
 
 	public TextAreaOutputStream(JTextArea txtara) {
@@ -34,6 +42,9 @@ public class TextAreaOutputStream extends OutputStream {
 	}
 
 	public synchronized void close() {
+		if (appender != null && half.length > 0) {
+			appender.append(decode(new byte[0], 0, 0, true));
+		}
 		appender = null;
 	}
 
@@ -51,16 +62,22 @@ public class TextAreaOutputStream extends OutputStream {
 
 	public synchronized void write(byte[] ba, int str, int len) {
 		if (appender != null) {
-			appender.append(bytesToString(ba, str, len));
+			String text = decode(ba, str, len, false);
+			if (!text.isEmpty()) {
+				appender.append(text);
+			}
 		}
 	}
 
-	static private String bytesToString(byte[] ba, int str, int len) {
-		try {
-			return new String(ba, str, len, "UTF-8");
-		} catch (UnsupportedEncodingException thr) {
-			return new String(ba, str, len);
-		} // all JVMs are required to support UTF-8
+	private String decode(byte[] ba, int str, int len, boolean end) {
+		ByteBuffer in = ByteBuffer.allocate(half.length + len);
+		in.put(half).put(ba, str, len).flip();
+		CharBuffer out = CharBuffer.allocate(in.remaining() + 1);
+		decoder.reset().decode(in, out, end);
+		half = new byte[in.remaining()];
+		in.get(half);
+		out.flip();
+		return out.toString();
 	}
 
 

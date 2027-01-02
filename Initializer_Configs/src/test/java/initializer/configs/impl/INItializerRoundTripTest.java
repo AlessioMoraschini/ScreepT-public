@@ -128,6 +128,34 @@ public class INItializerRoundTripTest {
 	}
 
 	@Test
+	public void absurdNumbersOfTheEditorAreTakenToTheNearestLimit() throws IOException {
+		String editor = INItializer.TEXT_EDITOR_OPT;
+		String low = String.valueOf(Integer.MIN_VALUE), high = String.valueOf(Integer.MAX_VALUE);
+		assertEquals(1, openWithDefaultsPlus(editor, "tabSize", "-1").getTextEditorOpt().getTabSize());
+		assertEquals(9, openWithDefaultsPlus(editor, "tabSize", high).getTextEditorOpt().getTabSize());
+		assertEquals(0, openWithDefaultsPlus(editor, "interline", low).getTextEditorOpt().getInterline());
+		assertEquals(20, openWithDefaultsPlus(editor, "interline", high).getTextEditorOpt().getInterline());
+		assertEquals(0, openWithDefaultsPlus(editor, "margin", low).getTextEditorOpt().getMargin());
+		assertEquals(100, openWithDefaultsPlus(editor, "margin", high).getTextEditorOpt().getMargin());
+		openWithDefaultsPlus(editor, "maxFileSizeMb", high);
+		assertTrue("every file would be too big", GeneralConfig.MAX_FILE_SIZE_TXT_EDITOR_KB > 0);
+		for (String wrong : new String[] { "-1", "7", "NaN" }) {
+			assertEquals(TextEditorOption.DEF_dividerBottomPosRatio,
+					openWithDefaultsPlus(editor, "dividerBottomPosRatio", wrong).getTextEditorOpt().getDividerBottomPosRatio());
+		}
+		assertEquals(100, openWithDefaultsPlus(editor, "font", "Dialog-0-100000").getTextEditorOpt().getFont().getSize());
+		assertEquals(4, openWithDefaultsPlus(editor, "font", "Dialog-0-1").getTextEditorOpt().getFont().getSize());
+	}
+
+	@Test
+	public void anEncodingThatDoesNotExistIsReplacedByTheDefaultOne() throws IOException {
+		for (String wrong : new String[] { "abc", "::?*", "-1" }) {
+			assertEquals(wrong, GenericOption.DEFAULT_CHARSET, openWithDefaultsPlus(INItializer.GEN_OPT, "charset", wrong).getGenOpt().getCharset());
+		}
+		assertEquals("windows-1252", openWithDefaultsPlus(INItializer.GEN_OPT, "charset", "windows-1252").getGenOpt().getCharset());
+	}
+
+	@Test
 	public void openingAFileKeepsTheOptionsSavedAfterTheStart() throws IOException {
 		INItializer w = open();
 		w.writeCurrentConfigIniFile();
@@ -714,6 +742,50 @@ public class INItializerRoundTripTest {
 		assertEquals(two.getAbsolutePath() + "," + one.getAbsolutePath(), stored);
 	}
 
+	/** Another ScreepT wrote the texts to open again after this one read the settings: only that list is taken from the disk */
+	@Test
+	public void aFullSaveKeepsTheDraftsWrittenByAnotherScreept() throws IOException {
+		open().writeCurrentConfigIniFile();
+		for (int how = 0; how < 2; how++) {
+			INItializer here = open();
+			here.readConfigIniFile();
+			INItializer other = open();
+			other.readConfigIniFile();
+			String drafts = "C:/drafts/" + how + ".txt";
+			assertTrue(other.writeSingleValue(INItializer.TEXT_EDITOR_OPT, "loadedTempFilesAtStart", drafts));
+			assertTrue(other.writeSingleValue(INItializer.TEXT_EDITOR_OPT, "tabSize", 7));
+
+			here.getTextEditorOpt().setTabSize(3);
+			if (how == 0) {
+				here.writeCurrentConfigIniFile();
+			} else { // the choice of the voice
+				here.writeSpeechOptions();
+				here.store();
+			}
+			Wini stored = new Wini(iniFile);
+			assertEquals(drafts, stored.get(INItializer.TEXT_EDITOR_OPT, "loadedTempFilesAtStart"));
+			if (how == 0) {
+				assertEquals("the choice made here", "3", stored.get(INItializer.TEXT_EDITOR_OPT, "tabSize"));
+			}
+		}
+	}
+
+	/** Another file, or the default one: what is in memory is not mixed with the file it was read from */
+	@Test
+	public void aSaveInAnotherFileKeepsTheDraftsOfThatFile() throws IOException {
+		INItializer w = open();
+		w.readConfigIniFile();
+		w.writeSingleValue(INItializer.TEXT_EDITOR_OPT, "loadedTempFilesAtStart", "C:/mine.txt");
+		File target = new File(iniFile.getParentFile(), "target.ini");
+		java.nio.file.Files.write(target.toPath(), "[TEXT_EDITOR]\nloadedTempFilesAtStart = C:/its.txt\ntabSize = 7\n".getBytes("UTF-8"));
+		w.setIniFile(new Wini(target));
+		w.getTextEditorOpt().setTabSize(3);
+		w.writeCurrentConfigIniFile();
+		assertEquals("C:/its.txt", new Wini(target).get(INItializer.TEXT_EDITOR_OPT, "loadedTempFilesAtStart"));
+		assertEquals("3", new Wini(target).get(INItializer.TEXT_EDITOR_OPT, "tabSize"));
+		assertEquals("C:/mine.txt", new Wini(iniFile).get(INItializer.TEXT_EDITOR_OPT, "loadedTempFilesAtStart"));
+	}
+
 	// ------------------------------------------------------------------ robustness and dump
 
 	/** Who updates has a file written before the section of the voice existed */
@@ -824,5 +896,25 @@ public class INItializerRoundTripTest {
 		w.getTextEditorOpt().keepOriginalEol = !w.getTextEditorOpt().keepOriginalEol;
 		w.getGuiOpt().applyUiSizePreset(UiSizePreset.BIG);
 		assertFalse(before.equals(w.toStringa()));
+	}
+
+	/** "D:\\" ends with a backslash, and the ini files use it to escape */
+	@Test
+	public void aWholeDiskIsReadBackAsWorkspace() throws IOException {
+		org.junit.Assume.assumeTrue("paths of Windows", new File("D:\\").isAbsolute());
+		INItializer writer = open();
+		writer.writeCurrentConfigIniFile();
+		TextEditorOption options = writer.getTextEditorOpt();
+		options.defaultWorkspacePath = "D:\\";
+		options.lastSelectedWorkspaces.getList().clear();
+		options.lastSelectedWorkspaces.getList().add(new FileNamed("D:\\"));
+		options.lastSelectedWorkspaces.getList().add(new FileNamed("C:\\Work, old\\a"));
+		writer.writeSingleValue(INItializer.TEXT_EDITOR_OPT, "defaultWorspaceLocation", options.defaultWorkspacePath);
+		writer.writeSingleValue(INItializer.TEXT_EDITOR_OPT, "lastSelectedWorkspaces", options.lastSelectedWorkspaces.toQuotedString(","));
+
+		INItializer reader = open();
+		reader.readConfigIniFile();
+		assertEquals("D:\\", reader.getTextEditorOpt().defaultWorkspacePath);
+		assertEquals(options.lastSelectedWorkspaces.getList(), reader.getTextEditorOpt().lastSelectedWorkspaces.getList());
 	}
 }

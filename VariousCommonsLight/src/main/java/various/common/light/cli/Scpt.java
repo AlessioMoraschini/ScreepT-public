@@ -90,20 +90,59 @@ public final class Scpt {
 	private static int runTool(String name, String[] args, OutputStream out, PrintStream err) {
 		for (CliTool tool : tools()) {
 			if (tool.name().equalsIgnoreCase(name)) {
+				CheckedOutput checked = new CheckedOutput(out);
+				int code = tool.run(args, checked, err);
 				try {
-					return tool.run(args, out, err);
-				} finally {
-					try {
-						out.flush();
-					} catch (IOException e) {
-						// the reader of the output is gone
-					}
+					checked.flush();
+				} catch (IOException e) {
+					// remembered by checked
 				}
+				if (checked.failure == null || code != 0)
+					return code;
+				String reason = String.valueOf(checked.failure.getMessage());
+				if (!reason.toLowerCase(java.util.Locale.ROOT).contains("pipe")) // scpt ... | head: who reads has enough, nothing to say
+					err.println(COMMAND + " " + tool.name() + ": the output is not complete: " + reason);
+				err.flush();
+				return 2;
 			}
 		}
 		err.println(COMMAND + ": unknown tool \"" + name + "\". Try " + COMMAND + " --help");
 		err.flush();
 		return 2;
+	}
+
+	/** The tools print through a PrintStream, that hides the errors: a full disk would leave a cut file and exit code 0 */
+	private static final class CheckedOutput extends java.io.FilterOutputStream {
+		private IOException failure;
+
+		CheckedOutput(OutputStream out) {
+			super(out);
+		}
+
+		@Override
+		public void write(int b) throws IOException {
+			write(new byte[] { (byte) b }, 0, 1);
+		}
+
+		@Override
+		public void write(byte[] b, int off, int len) throws IOException {
+			try {
+				out.write(b, off, len);
+			} catch (IOException e) {
+				failure = failure == null ? e : failure;
+				throw e;
+			}
+		}
+
+		@Override
+		public void flush() throws IOException {
+			try {
+				out.flush();
+			} catch (IOException e) {
+				failure = failure == null ? e : failure;
+				throw e;
+			}
+		}
 	}
 
 	/** The text of {@code scpt --help}: the tools that are available */

@@ -64,6 +64,7 @@ import javax.swing.filechooser.FileNameExtensionFilter;
 import org.apache.log4j.Logger;
 
 import gui.commons.dialogutils.NativeFileChooser;
+import gui.commons.dialogutils.SaveTarget;
 import gui.commons.imagestudio.DialogFit;
 
 /** File choosers, messages and the dialog merging several PDF in one */
@@ -103,11 +104,8 @@ public final class PdfDialogs {
 		File chosen = chooser.getSelectedFile();
 		if (!chosen.getName().toLowerCase().endsWith(".pdf")) {
 			chosen = new File(chosen.getParentFile(), chosen.getName() + ".pdf");
-			if (chosen.exists() && !confirm(parent, chosen.getName() + " already exists. Overwrite it?")) {
-				return null;
-			}
 		}
-		return chosen;
+		return SaveTarget.confirm(parent, chosen);
 	}
 
 	static boolean confirm(Component parent, String question) {

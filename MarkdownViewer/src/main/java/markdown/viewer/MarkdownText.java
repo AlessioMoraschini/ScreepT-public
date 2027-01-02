@@ -216,21 +216,32 @@ public final class MarkdownText {
 		return s.replace("[", "\\[").replace("]", "\\]");
 	}
 
-	/** Offsets [start, end) of the text between the TOC markers (after the start marker line, before the end marker), or null. */
+	/**
+	 * Offsets [start, end) of the text between the TOC markers (after the start marker line, before the end marker), or null. A marker is alone
+	 * on its line and outside the code: one that is only mentioned in the text is not a marker, what follows it would be replaced.
+	 */
 	public static int[] tocRange(String markdown) {
-		int s = markdown.indexOf(TOC_START);
-		if(s < 0)
-			return null;
-		int e = markdown.indexOf(TOC_END, s + TOC_START.length());
-		if(e < 0)
-			return null;
-		int contentStart = markdown.indexOf('\n', s);
-		if(contentStart < 0 || contentStart > e)
-			return null;
-		int contentEnd = e;
-		while(contentEnd > contentStart + 1 && markdown.charAt(contentEnd - 1) == ' ')
-			contentEnd--;
-		return new int[] {contentStart + 1, contentEnd};
+		String fence = null;
+		int contentStart = -1;
+		for(int start = 0, end; start < markdown.length(); start = end + 1) {
+			end = markdown.indexOf('\n', start);
+			if(end < 0)
+				end = markdown.length();
+			String line = stripCr(markdown.substring(start, end));
+			Matcher f = FENCE.matcher(line);
+			if(fence != null) {
+				if(f.find() && f.group(1).charAt(0) == fence.charAt(0) && f.group(1).length() >= fence.length() && line.trim().equals(f.group(1)))
+					fence = null;
+			} else if(f.find()) {
+				fence = f.group(1);
+			} else if(!line.startsWith("    ") && !line.startsWith("\t")) {
+				if(line.trim().equals(TOC_START))
+					contentStart = end + 1;
+				else if(contentStart >= 0 && line.trim().equals(TOC_END))
+					return new int[] {contentStart, start};
+			}
+		}
+		return null;
 	}
 
 	/** End of line used by the text ("\r\n" when its first line ends with it). */

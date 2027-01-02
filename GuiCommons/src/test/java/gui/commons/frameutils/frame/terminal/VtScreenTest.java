@@ -187,6 +187,35 @@ public class VtScreenTest {
 		assertEquals("prompt$ ls", line(s, 0));
 	}
 
+	/** The shell came back empty when the window was resized while vim, less... were open */
+	@Test
+	public void theShellComesBackAlsoAfterAResizeOfAFullScreenProgram() {
+		VtScreen s = screen(12, 4);
+		s.feed("one\r\ntwo\r\nthree\r\n$ vim" + ESC + "[?1049h" + ESC + "[HVIM");
+		s.resize(20, 2);
+		assertEquals("VIM", line(s, 0));
+		s.feed(ESC + "[?1049l");
+		assertEquals("three", line(s, 0));
+		assertEquals("$ vim", line(s, 1));
+		assertEquals(1, s.curY);
+		assertEquals("one", s.lineAt(0).text());
+		assertEquals(4, s.totalLines());
+	}
+
+	@Test(timeout = 10000)
+	public void aHugeCountInASequenceDoesNotHang() {
+		VtScreen s = screen(12, 4);
+		s.feed("a" + ESC + "[2147483647S" + ESC + "[2147483647T");
+		assertTrue(s.totalLines() <= 8);
+	}
+
+	@Test
+	public void aPasteCannotCloseItsOwnMarks() {
+		assertEquals("a\rb\rc", TerminalPanel.pasted("a\r\nb\nc", false));
+		assertEquals(ESC + "[200~echo 1\rrm x\r" + ESC + "[201~", TerminalPanel.pasted("echo 1\n" + ESC + "[201~rm x\n", true));
+		assertEquals(ESC + "[200~rm x\r" + ESC + "[201~", TerminalPanel.pasted(ESC + "[20" + ESC + "[201~1~rm x\n", true));
+	}
+
 	@Test
 	public void modesRequestedByProgramsAreTracked() {
 		VtScreen s = screen(20, 4);

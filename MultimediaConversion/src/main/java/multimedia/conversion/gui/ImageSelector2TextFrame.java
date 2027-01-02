@@ -32,6 +32,7 @@ import org.apache.log4j.Logger;
 import gui.commons.dialogutils.GenericFileChooserDialog;
 import gui.commons.dialogutils.JOptionHelperExtended;
 import gui.commons.frameutils.utils.GuiUtilsExtended;
+import gui.commons.imagestudio.ImageEdit;
 import gui.commons.splitpanel.SplitPaneUtils;
 import gui.commons.utils.ImageWorkerExtended;
 import multimedia.conversion.ImageToTextExtractor;
@@ -54,7 +55,6 @@ import java.awt.Insets;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 
-import javax.imageio.ImageIO;
 import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import java.awt.Font;
@@ -199,7 +199,7 @@ public class ImageSelector2TextFrame extends JFrame{
 								selectedImageSource = selected;
 							} catch (IOException e1) {
 								dialogHelper.error(I18n.t("misc.an_error_occurred_cannot_load_image"), "IO Error");
-								logger.error(e);
+								logger.error("Cannot load the image", e1);
 							} finally {
 
 								imageContainerPanel.setCursor(backup);
@@ -247,37 +247,26 @@ public class ImageSelector2TextFrame extends JFrame{
 			
 			public void actionPerformed(ActionEvent e) {
 				
-				String parsedText = txtAreaParsedText.getText();
-				String outOldTextRef = outputTEXTarea.getText();
-				if(parsedText.equals(PARSED_DEFAULT_TEXT)) {
-					return;
+				if (!txtAreaParsedText.getText().equals(PARSED_DEFAULT_TEXT)) {
+					ImageSelector2TextFrame.insert(txtAreaParsedText, outputTEXTarea);
 				}
-				
-				boolean useAllText = txtAreaParsedText.getSelectedText() == null;
-				
-				// backup selected index
-				int selectionStart = outputTEXTarea.getSelectionStart();
-				int selectionEnd = outputTEXTarea.getSelectionEnd();
-				String prefix = outOldTextRef.substring(0, selectionStart);
-				String postfix = outOldTextRef.substring(selectionEnd);
-				
-				outputTEXTarea.setText(prefix);
-				if(useAllText) {
-					outputTEXTarea.append(txtAreaParsedText.getText());
-				}else {
-					outputTEXTarea.append(txtAreaParsedText.getSelectedText());
-				}
-				
-				// reset selection using 
-				outputTEXTarea.append(postfix);
-				outputTEXTarea.setSelectionStart(selectionStart);
-				outputTEXTarea.setSelectionEnd(selectionStart + parsedText.length());
 			}
 		});
 	}
 	
+	/** Puts the text read (or the part of it that is selected) in place of the selection of the editor, and leaves it selected */
+	static void insert(JTextArea from, JTextArea to) {
+		String text = from.getSelectedText() == null ? from.getText() : from.getSelectedText();
+		int start = to.getSelectionStart();
+		to.replaceSelection(text);
+		to.select(start, start + text.length());
+	}
+	
 	private void displayImage(File sourceFile) throws IOException {
-		Image sourceFileImage = ImageIO.read(sourceFile);
+		Image sourceFileImage = ImageEdit.read(sourceFile);
+		if (sourceFileImage == null) {
+			throw new IOException("Not a picture that can be read: " + sourceFile);
+		}
 		Image image = ImageWorkerExtended.scaleImage(sourceFileImage, imageContainerPanel.getWidth(), imageContainerPanel.getHeight(), Image.SCALE_REPLICATE);
 		labelLoadedImage.setIcon(new ImageIcon(image));
 	}

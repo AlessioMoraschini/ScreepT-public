@@ -147,7 +147,7 @@ public class HtmlViewerTab extends JPanel implements TabContent {
 
 	private void load() {
 		try {
-			source.setText(new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8));
+			source.setText(new String(java.nio.file.Files.readAllBytes(file.toPath()), Jsoup.parse(file, null, "").charset()));
 			source.setCaretPosition(0);
 		} catch (IOException e) {
 			source.setText("Cannot read " + file + ": " + e.getMessage());
@@ -174,6 +174,7 @@ public class HtmlViewerTab extends JPanel implements TabContent {
 	static String readable(File file) throws IOException {
 		Document page = Jsoup.parse(file, null, "");
 		page.select("object, applet, embed, script, iframe, frame, base, meta[http-equiv]").remove();
+		limitSpans(page);
 		for (Element e : page.getAllElements()) {
 			for (String name : new String[] { "src", "background", "lowsrc", "dynsrc" }) {
 				if (e.hasAttr(name) && isOtherComputer(e.attr(name))) {
@@ -193,6 +194,23 @@ public class HtmlViewerTab extends JPanel implements TabContent {
 			}
 		}
 		return page.outerHtml();
+	}
+
+	/** The table layout of Swing walks every covered cell: with the absurd spans that browsers ignore it blocks the window for minutes */
+	private static void limitSpans(Document page) {
+		for (Element cell : page.select("[rowspan], [colspan]")) {
+			Element table = cell.closest("table");
+			limit(cell, "rowspan", table == null ? 1 : table.select("tr").size());
+			limit(cell, "colspan", 100);
+		}
+	}
+
+	private static void limit(Element cell, String name, int max) {
+		if (cell.hasAttr(name) && !cell.attr(name).trim().matches("\\d{1,9}")) {
+			cell.removeAttr(name);
+		} else if (cell.hasAttr(name) && Integer.parseInt(cell.attr(name).trim()) > max) {
+			cell.attr(name, String.valueOf(max));
+		}
 	}
 
 	private static final Pattern OTHER_IN_STYLE = Pattern.compile("(url\\s*\\(|@import)[\\s'\"]*(//|\\\\|file:|jar:|ftp:|netdoc:)", Pattern.CASE_INSENSITIVE);

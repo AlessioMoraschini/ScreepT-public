@@ -99,6 +99,7 @@ public class ScptCliTest {
 		assertEquals(0, ok.code);
 		assertEquals(f.getPath() + ": OK\n", ok.out);
 		assertEquals("", scpt("hash", "-c", "-q", sums.getPath()).out);
+		assertEquals(0, scpt("hash", "-c", "-q", sums.getPath()).code);
 
 		Files.write(f.toPath(), "abd".getBytes(StandardCharsets.UTF_8));
 		Out bad = scpt("hash", "-c", sums.getPath());
@@ -125,6 +126,72 @@ public class ScptCliTest {
 		assertEquals("ABC\n", scpt("text", "upper", "abc").out);
 		assertEquals("Zm9vIOKCrA==\n", scpt("text", "base64", "foo €").out);
 		assertEquals("foo €\n", scpt("text", "unbase64", "Zm9vIOKCrA==").out);
+	}
+
+	/** A check that checked nothing is not a good check */
+	@Test
+	public void checkOfAnEmptySumFileIsAnError() throws Exception {
+		Out r = scpt("hash", "-c", tmp.newFile("empty.txt").getPath());
+		assertEquals(2, r.code);
+		assertTrue(r.err.contains("nothing was checked"));
+		assertEquals(2, scpt("hash", "-c").code);
+	}
+
+	@Test
+	public void hashLinesAreReadableBySha256sum() throws Exception {
+		ByteArrayOutputStream o = new ByteArrayOutputStream();
+		assertEquals(0, Scpt.run(new String[] { "hash", tmp.newFile("a.txt").getPath() }, o, System.err));
+		assertEquals(-1, o.toString("UTF-8").indexOf('\r'));
+	}
+
+	/** Output on a full disk: every tool prints through a PrintStream, that does not tell */
+	@Test
+	public void anOutputThatCannotBeWrittenIsAnError() throws Exception {
+		for (final String reason : new String[] { "No space left on device", "Broken pipe" }) {
+			java.io.OutputStream full = new java.io.OutputStream() {
+				@Override
+				public void write(int b) throws java.io.IOException {
+					throw new java.io.IOException(reason);
+				}
+			};
+			for (String[] args : new String[][] { { "hash", tmp.newFile().getPath() }, { "text", "upper", "a" } }) {
+				ByteArrayOutputStream e = new ByteArrayOutputStream();
+				assertEquals(2, Scpt.run(args, full, new PrintStream(e, true)));
+				if ("hash".equals(args[0]))
+					assertEquals(!reason.contains("pipe"), e.toString().contains("not complete"));
+			}
+		}
+	}
+
+	private static byte[] piped(int code, byte[] input, String... args) throws Exception {
+		java.io.InputStream before = System.in;
+		ByteArrayOutputStream o = new ByteArrayOutputStream();
+		try {
+			System.setIn(new java.io.ByteArrayInputStream(input));
+			assertEquals(code, Scpt.run(args, o, new PrintStream(new ByteArrayOutputStream())));
+		} finally {
+			System.setIn(before);
+		}
+		return o.toByteArray();
+	}
+
+	@Test
+	public void base64OfAnyFileComesBackIdentical() throws Exception {
+		byte[] any = new byte[256 * 3 + 1];
+		for (int i = 0; i < any.length; i++)
+			any[i] = (byte) i;
+		byte[] code = piped(0, any, "text", "base64");
+		org.junit.Assert.assertArrayEquals(java.util.Base64.getEncoder().encode(any), code);
+		org.junit.Assert.assertArrayEquals(any, piped(0, code, "text", "unbase64"));
+		org.junit.Assert.assertArrayEquals(any, piped(0, java.util.Base64.getMimeEncoder().encode(any), "text", "unbase64"));
+		org.junit.Assert.assertArrayEquals(any, piped(0, java.util.Base64.getUrlEncoder().encode(any), "text", "unbase64"));
+	}
+
+	@Test
+	public void whatCannotBeReadIsAnErrorNotAChangedText() throws Exception {
+		assertEquals(0, piped(2, new byte[] { 'p', 'e', 'r', (byte) 0xF2 }, "text", "upper").length);
+		assertEquals(2, scpt("text", "unbase64", "%%%").code);
+		assertEquals(2, scpt("text", "unbase64", "Zm9v!IOKCrA==").code);
 	}
 
 	@Test

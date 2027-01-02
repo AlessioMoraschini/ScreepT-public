@@ -95,6 +95,11 @@ public class PluginManagerGUI extends JFrame implements IPluginManagerGui {
 	public JFrame parentFrame;
 
 	public volatile boolean isInstalling = false;
+	/** Closed by the user, and a list on its way from the server; UI thread */
+	private boolean closed = false;
+	private boolean refreshing = false;
+	/** The last one opened: the refresh opens another */
+	private static volatile PluginManagerGUI current;
 
 	public Runnable refreshDependencyAction;
 	public Runnable afterExitAction;
@@ -144,6 +149,7 @@ public class PluginManagerGUI extends JFrame implements IPluginManagerGui {
 		}
 
 		active = true;
+		current = this;
 		parentFrame = parent != null ? parent : new JFrame();
 		setLocationRelativeTo(parentFrame);
 
@@ -182,12 +188,12 @@ public class PluginManagerGUI extends JFrame implements IPluginManagerGui {
 		textFieldSearch.setText(previousFilter);
 		textFieldSearch.putClientProperty("JTextField.placeholderText", I18n.t("updater.filter_plugins_by_name_description_or"));
 		textFieldSearch.setToolTipText(I18n.t("plug.type_to_filter_the_list_the"));
-		panel.add(textFieldSearch, "cell 1 0,growx,h 36!");
+		panel.add(textFieldSearch, "cell 1 0,growx,hmin 36");
 
 		btnRefreshFromRemote = new JButton(I18n.t("plug.refresh_from_remote"), PluginIcons.of(PluginIcons.Kind.REFRESH, 16));
 		btnRefreshFromRemote.setToolTipText(I18n.t("plug.download_the_list_of_the_available"));
 		btnRefreshFromRemote.setCursor(GuiUtils.CURSOR_HAND);
-		panel.add(btnRefreshFromRemote, "cell 2 0,h 36!");
+		panel.add(btnRefreshFromRemote, "cell 2 0,hmin 36");
 		getContentPane().add(panel, "cell 0 1,growx");
 
 		table = new JTable();
@@ -214,8 +220,8 @@ public class PluginManagerGUI extends JFrame implements IPluginManagerGui {
 		btnApply = new JButton(I18n.fmt("plug.apply_selected", 0));
 		btnApply.setCursor(GuiUtils.CURSOR_HAND);
 		batch.add(lblPlan, "growx");
-		batch.add(btnSelectUpdates, "h 34!");
-		batch.add(btnApply, "h 34!");
+		batch.add(btnSelectUpdates, "hmin 34");
+		batch.add(btnApply, "hmin 34");
 		getContentPane().add(batch, "cell 0 3,growx");
 		btnSelectUpdates.addActionListener(e -> selectUpdates());
 		btnApply.addActionListener(e -> applySelected());
@@ -230,7 +236,7 @@ public class PluginManagerGUI extends JFrame implements IPluginManagerGui {
 
 		table.setEnabled(true);
 
-		setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+		setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE); // the window listener decides
 		SwingUtilities.invokeLater(()->{
 			GuiUtils.centerComponent(this, 1400, 750);
 		});
@@ -264,6 +270,7 @@ public class PluginManagerGUI extends JFrame implements IPluginManagerGui {
 				}
 				logger.debug("Closing Frame: " + getClass().getName());
 				active = false;
+				closed = true;
 				afterExitAction.run();
 				dispose();
 			}
@@ -277,7 +284,7 @@ public class PluginManagerGUI extends JFrame implements IPluginManagerGui {
 					btnRefreshFromRemote.setEnabled(false);
 				} else {
 					table.setEnabled(true);
-					btnRefreshFromRemote.setEnabled(true);
+					btnRefreshFromRemote.setEnabled(!refreshing);
 				}
 			}
 		});
@@ -308,21 +315,30 @@ public class PluginManagerGUI extends JFrame implements IPluginManagerGui {
 		});
 
 		btnRefreshFromRemote.addActionListener((e)->{
-			try {
-				restart();
-			} catch (Throwable e1) {
-				logger.error("Cannot refresh table after user click on button refresh", e1);
-				new various.common.light.gui.dialogs.msg.JOptionHelper(this).error(I18n.t("msg.server_unreachable"));
-			}
+			refreshing = true;
+			btnRefreshFromRemote.setEnabled(false);
+			new Thread(() -> { // a slow server must not block the application
+				try {
+					restart();
+				} catch (Throwable e1) {
+					logger.error("Cannot refresh table after user click on button refresh", e1);
+					SwingUtilities.invokeLater(() -> {
+						if (!closed) {
+							dialogHelper.error(I18n.t("msg.server_unreachable"), I18n.t("common.an_error_occurred"));
+						}
+					});
+				}
+				SwingUtilities.invokeLater(() -> {
+					refreshing = false;
+					btnRefreshFromRemote.setEnabled(!isInstalling);
+				});
+			}, "plugin-refresh").start();
 		});
 
 		btnRefreshFromRemote.addMouseMotionListener(new MouseAdapter() {
 			@Override
 			public void mouseMoved(MouseEvent e) {
-				if(isInstalling)
-					btnRefreshFromRemote.setEnabled(false);
-				else
-					btnRefreshFromRemote.setEnabled(true);
+				btnRefreshFromRemote.setEnabled(!isInstalling && !refreshing);
 			}
 		});
 	}
@@ -331,18 +347,31 @@ public class PluginManagerGUI extends JFrame implements IPluginManagerGui {
 	public void restart() throws TimeoutException, Throwable {
 		if (!isInstalling) {
 			pluginManager.discoverLatestPlugins(); // first: with the server unreachable this window stays
-			final Image icon = this.getIconImage();
-			final Runnable afterActionBackup = afterExitAction;
-			afterExitAction = () -> {};
-			dispose();
-			GuiUtils.launchThreadSafeSwing(() -> {
-				PluginManagerGUI gui = new PluginManagerGUI(parentFrame, pluginManager, refreshDependencyAction);
-				gui.setIconImage(icon);
-				gui.setVisible(true);
-				gui.toFront();
-				gui.setAfterExitAction(afterActionBackup);
-			});
+			SwingUtilities.invokeLater(this::reopen);
 		}
+	}
+
+	private void reopen() {
+		if (closed || isInstalling) {
+			return; // the user closed it, or started an installation, while the server was answering
+		}
+		closed = true;
+		final Image icon = this.getIconImage();
+		final Runnable afterActionBackup = afterExitAction;
+		afterExitAction = () -> {};
+		dispose();
+		GuiUtils.launchThreadSafeSwing(() -> {
+			PluginManagerGUI gui = new PluginManagerGUI(parentFrame, pluginManager, refreshDependencyAction);
+			gui.setIconImage(icon);
+			gui.setVisible(true);
+			gui.toFront();
+			gui.setAfterExitAction(afterActionBackup);
+		});
+	}
+
+	/** The window in use, null before the first one */
+	public static PluginManagerGUI current() {
+		return current;
 	}
 
 	private String getRegexFromFilter() {
@@ -421,8 +450,9 @@ public class PluginManagerGUI extends JFrame implements IPluginManagerGui {
 		table.getColumnModel().getColumn(0).setMinWidth(160);
 		table.getColumnModel().getColumn(1).setPreferredWidth(430);
 		table.getColumnModel().getColumn(2).setPreferredWidth(230);
-		table.getColumnModel().getColumn(3).setPreferredWidth(190);
-		table.getColumnModel().getColumn(3).setMinWidth(190);
+		int actionWidth = Math.max(190, new JButton(I18n.t("ui.update_uninstall")).getPreferredSize().width + 8); // whole in every language
+		table.getColumnModel().getColumn(3).setPreferredWidth(actionWidth);
+		table.getColumnModel().getColumn(3).setMinWidth(actionWidth);
 		table.getColumnModel().getColumn(4).setPreferredWidth(90);
 		table.getColumnModel().getColumn(4).setMinWidth(70);
 		table.getColumnModel().getColumn(SELECT_COLUMN).setPreferredWidth(46);

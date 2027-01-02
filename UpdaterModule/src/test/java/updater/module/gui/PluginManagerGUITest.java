@@ -33,6 +33,8 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.swing.AbstractAction;
@@ -55,6 +57,7 @@ import various.common.light.gui.dialogs.msg.JOptionHelper;
 public class PluginManagerGUITest {
 
 	static class ListedManager extends PluginManager {
+		volatile boolean serverAway;
 		final Map<String, PluginDTO> plugins = new HashMap<String, PluginDTO>();
 		final AtomicInteger discoveries = new AtomicInteger();
 		final List<String> refreshed = new ArrayList<String>();
@@ -63,9 +66,23 @@ public class PluginManagerGUITest {
 			plugins.put(p.getName().replaceAll("\\.zip$", ""), p);
 		}
 
+		volatile boolean readOnTheUiThread;
+		volatile CountDownLatch answer;
+
 		@Override
 		public ArrayList<PluginDTO> discoverLatestPlugins() {
 			discoveries.incrementAndGet();
+			readOnTheUiThread = SwingUtilities.isEventDispatchThread();
+			CountDownLatch slow = answer;
+			if (slow != null) {
+				try {
+					slow.await(20, TimeUnit.SECONDS);
+				} catch (InterruptedException e) {
+					throw new IllegalStateException(e);
+				}
+			}
+			if (serverAway)
+				throw new IllegalStateException("server away");
 			return new ArrayList<PluginDTO>(plugins.values());
 		}
 
@@ -271,7 +288,9 @@ public class PluginManagerGUITest {
 
 	@Test
 	public void closingRunsTheExitActionOnce() {
+		gui.pack();
 		gui.dispatchEvent(new WindowEvent(gui, WindowEvent.WINDOW_CLOSING));
+		assertFalse(gui.isDisplayable());
 		assertEquals(1, exits.get());
 		assertFalse(PluginManagerGUI.active);
 	}
@@ -288,9 +307,11 @@ public class PluginManagerGUITest {
 	public void closingWhileInstallingAsksAndNoKeepsTheWindow() {
 		gui.setInstalling(true);
 		dialogs.yes = false;
+		gui.pack();
 
 		gui.dispatchEvent(new WindowEvent(gui, WindowEvent.WINDOW_CLOSING));
 
+		assertTrue("still open", gui.isDisplayable());
 		assertEquals(1, dialogs.asked);
 		assertEquals("exit action not run", 0, exits.get());
 		assertTrue(PluginManagerGUI.active);
@@ -370,6 +391,75 @@ public class PluginManagerGUITest {
 		gui.setInstalling(true);
 		gui.restart();
 		assertEquals(1, manager.discoveries.get());
+	}
+
+	/** With a slow server the whole application was blocked until the timeout */
+	@Test
+	public void theRefreshButtonReadsTheServerOffTheUiThread() throws Exception {
+		int before = manager.discoveries.get();
+		manager.serverAway = true;
+		SwingUtilities.invokeAndWait(() -> refreshButton().doClick(0));
+		for (int wait = 0; wait < 50 && (manager.discoveries.get() == before || !refreshButton().isEnabled()); wait++) {
+			Thread.sleep(50);
+			flushEdt();
+		}
+		assertEquals(before + 1, manager.discoveries.get());
+		assertFalse(manager.readOnTheUiThread);
+		assertTrue("can be tried again", refreshButton().isEnabled());
+		assertTrue("the window stays", PluginManagerGUI.active);
+	}
+
+	/** Starts a refresh, does something while the server is silent, then lets it answer; how many other windows are there after */
+	private int refreshAndMeanwhile(Runnable meanwhile) throws Exception {
+		int before = manager.discoveries.get();
+		CountDownLatch answer = manager.answer = new CountDownLatch(1);
+		SwingUtilities.invokeAndWait(() -> refreshButton().doClick(0));
+		for (int wait = 0; wait < 100 && manager.discoveries.get() == before; wait++) {
+			Thread.sleep(20);
+		}
+		assertEquals("refresh started", before + 1, manager.discoveries.get());
+		SwingUtilities.invokeAndWait(meanwhile);
+		manager.answer = null;
+		answer.countDown();
+		Thread.sleep(1500);
+		flushEdt();
+		int others = 0;
+		for (Frame f : Frame.getFrames()) {
+			if (f instanceof PluginManagerGUI && f != gui && f.isDisplayable())
+				others++;
+		}
+		return others;
+	}
+
+	@Test
+	public void aWindowClosedDuringTheRefreshDoesNotComeBack() throws Exception {
+		assertEquals(0, refreshAndMeanwhile(() -> gui.dispatchEvent(new WindowEvent(gui, WindowEvent.WINDOW_CLOSING))));
+		assertFalse(PluginManagerGUI.active);
+	}
+
+	@Test
+	public void anInstallationStartedDuringTheRefreshKeepsItsWindow() throws Exception {
+		SwingUtilities.invokeAndWait(gui::pack);
+		assertEquals(0, refreshAndMeanwhile(() -> gui.setInstalling(true)));
+		assertTrue("still there", gui.isDisplayable());
+		assertFalse("no refresh during the installation", refreshButton().isEnabled());
+	}
+
+	@Test
+	public void theMouseDoesNotGiveBackTheButtonDuringTheRefresh() throws Exception {
+		refreshAndMeanwhile(() -> {
+			for (Component c : new Component[] { gui.getTable(), refreshButton() }) {
+				for (java.awt.event.MouseMotionListener l : c.getMouseMotionListeners())
+					l.mouseMoved(new MouseEvent(c, MouseEvent.MOUSE_MOVED, 0, 0, 5, 5, 0, false));
+				assertFalse(refreshButton().isEnabled());
+			}
+		});
+	}
+
+	@Test
+	public void afterARefreshTheWindowInUseIsTheNewOne() throws Exception {
+		assertEquals(1, refreshAndMeanwhile(() -> { }));
+		assertTrue(PluginManagerGUI.current() != gui && PluginManagerGUI.current().isDisplayable());
 	}
 
 	// ------------------------------------------------------------------ lookups

@@ -215,7 +215,7 @@ public class OptionsPanel extends JPanel implements Scrollable {
 
 	@Override
 	public boolean getScrollableTracksViewportWidth() {
-		return true;
+		return getParent() == null || getParent().getWidth() >= getMinimumSize().width; // narrower than that it is cut: better the scroll bar
 	}
 
 	@Override

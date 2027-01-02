@@ -25,6 +25,7 @@ import java.awt.Window;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -567,7 +568,7 @@ public class MetadataCleanerDialog extends JDialog {
 						e.metadata = r.summary();
 					} catch (IOException ex) {
 						e.metadata = "unreadable";
-					} catch (RuntimeException ex) {
+					} catch (RuntimeException | OutOfMemoryError ex) {
 						e.metadata = "unreadable";
 					}
 					publish(e);
@@ -615,7 +616,7 @@ public class MetadataCleanerDialog extends JDialog {
 			String text = I18n.t("batch.the_metadata_will_be_removed_from")
 					+ entries.size() + I18n.t("batch.files_this_cannot_be_undone") + (chkBackup.isSelected() ? I18n.t("batch.a_backup_of_the_originals_is") : I18n.t("batch.and_you_chose_no_backup"))
 					+ I18n.t("batch.continue");
-			Object[] options = {"Cancel", I18n.t("batch.replace_the_files")};
+			Object[] options = {I18n.t("common.cancel"), I18n.t("batch.replace_the_files")};
 			int choice = JOptionPane.showOptionDialog(this, text, I18n.t("batch.replace_the_originals"), JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, options, options[0]);
 			if (choice != 1) {
 				return;
@@ -692,11 +693,17 @@ public class MetadataCleanerDialog extends JDialog {
 		private int failed;
 		private int skipped;
 		private final java.util.Set<File> usedInRun = new java.util.HashSet<File>();
+		private final SourceFiles originals;
 		private long saved;
 
 		CleanWorker(List<Entry> list, MetadataStripper.Options options, boolean replace, File target, File backup, String pattern, int collision, boolean structure, boolean copyClean,
 				boolean keepDate) {
 			this.list = list;
+			List<File> files = new ArrayList<File>();
+			for (Entry e : list) {
+				files.add(e.file);
+			}
+			this.originals = new SourceFiles(files);
 			this.options = options;
 			this.replace = replace;
 			this.target = target;
@@ -715,7 +722,7 @@ public class MetadataCleanerDialog extends JDialog {
 				Entry e = list.get(i);
 				try {
 					e.result = handle(e, i + 1, today);
-				} catch (IOException | RuntimeException ex) {
+				} catch (IOException | RuntimeException | OutOfMemoryError ex) { // one huge file does not stop the others
 					failed++;
 					e.result = I18n.t("batch.error") + ex.getMessage();
 					logger.error("Cannot clean " + e.file, ex);
@@ -726,12 +733,17 @@ public class MetadataCleanerDialog extends JDialog {
 		}
 
 		private String handle(Entry e, int number, String today) throws IOException {
-			long modified = e.file.lastModified();
 			MetadataStripper.Result r = MetadataStripper.processFile(e.file, options);
 			if (!r.supported) {
 				skipped++;
-				return I18n.t("batch.not_supported");
+				return I18n.t(r.damaged ? "batch.damaged_picture" : "batch.not_supported");
 			}
+			return write(e, r, number, today) + (r.damaged ? " - " + I18n.t("batch.damaged_picture") : "")
+					+ (r.locationLeft ? " - " + I18n.t("batch.location_left") : "");
+		}
+
+		private String write(Entry e, MetadataStripper.Result r, int number, String today) throws IOException {
+			long modified = e.file.lastModified();
 			if (replace) {
 				if (!r.changed()) {
 					unchanged++;
@@ -763,11 +775,11 @@ public class MetadataCleanerDialog extends JDialog {
 				if (collision == 2) {
 					skipped++;
 					return I18n.t("batch.skipped_2") + destination.getName() + I18n.t("batch.exists");
-				} else if (collision == 0) {
+				} else if (collision == 0 || originals.isAnother(destination, e.file)) {
 					destination = unique(destination);
 				}
 			}
-			if (destination.getAbsoluteFile().equals(e.file.getAbsoluteFile())) {
+			if (SourceFiles.isSame(destination, e.file)) { // whatever way the folder is written
 				skipped++;
 				return I18n.t("batch.skipped_same_file_as_the_original");
 			}
@@ -799,10 +811,10 @@ public class MetadataCleanerDialog extends JDialog {
 			File folder = target;
 			if (structure && e.root != null) {
 				File parent = e.file.getParentFile();
-				String rootPath = e.root.getAbsolutePath();
-				String parentPath = parent == null ? "" : parent.getAbsolutePath();
-				if (parentPath.length() > rootPath.length() && parentPath.startsWith(rootPath)) {
-					folder = new File(target, parentPath.substring(rootPath.length() + 1));
+				Path root = e.root.getAbsoluteFile().toPath();
+				Path inside = parent == null ? root : parent.getAbsoluteFile().toPath();
+				if (inside.startsWith(root) && !inside.equals(root)) {
+					folder = new File(target, root.relativize(inside).toString());
 				}
 			}
 			return new File(folder, newName);

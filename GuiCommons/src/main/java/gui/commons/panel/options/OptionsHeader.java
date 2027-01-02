@@ -19,6 +19,7 @@
 package gui.commons.panel.options;
 
 import various.common.light.i18n.I18n;
+import gui.commons.guistyle.scale.UiScaleManager;
 import gui.commons.help.GuideHelp;
 import various.common.light.gui.ShortcutKeys;
 import java.awt.Font;
@@ -63,7 +64,7 @@ public class OptionsHeader extends JPanel {
 
 		super(new MigLayout("insets 14 18 10 18", "[]push[][]"));
 
-		Font base = UIManager.getFont("Label.font");
+		Font base = UiScaleManager.derived(UIManager.getFont("Label.font"));
 		JLabel titleLabel = new JLabel(I18n.tr(title));
 		titleLabel.setFont(base.deriveFont(Font.BOLD, base.getSize2D() + TITLE_FONT_DELTA));
 

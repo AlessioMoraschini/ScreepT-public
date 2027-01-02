@@ -28,6 +28,8 @@ public class EquationSovlerOperation {
 
 	/** Below this part of the numbers in play a value is only what the rounding left */
 	private static final double NOISE = 1e-11;
+	/** The same for a determinant: products and differences only, big whole numbers must not be taken for noise */
+	private static final double DETERMINANT_NOISE = 1e-14;
 
 	/** ax + by = c, two times */
 	public String[] AXBYC(String a1, String b1, String c1, String a2, String b2, String c2) {
@@ -36,7 +38,7 @@ public class EquationSovlerOperation {
 			return new String[2];
 		}
 		double divisor = n[0] * n[4] - n[3] * n[1];
-		if (divisor == 0) {
+		if (Math.abs(divisor) <= DETERMINANT_NOISE * (Math.abs(n[0] * n[4]) + Math.abs(n[3] * n[1]))) {
 			return new String[] { tr("No Answer!"), tr("No Answer!") };
 		}
 		return new String[] { ratio(n[2] * n[4] - n[5] * n[1], divisor), ratio(n[0] * n[5] - n[3] * n[2], divisor) };
@@ -50,7 +52,13 @@ public class EquationSovlerOperation {
 			return new String[3];
 		}
 		double divisor = determinant(n, 0, 1, 2);
-		if (divisor == 0) {
+		double size = 0;
+		for (int i = 0; i < 3; i++) {
+			for (int j = 0; j < 3; j++) {
+				size += i == j ? 0 : Math.abs(n[i] * n[4 + j] * n[11 - i - j]);
+			}
+		}
+		if (Math.abs(divisor) <= DETERMINANT_NOISE * size) {
 			return new String[] { tr("No Answer!"), tr("No Answer!"), tr("No Answer!") };
 		}
 		return new String[] { ratio(determinant(n, 3, 1, 2), divisor), ratio(determinant(n, 0, 3, 2), divisor),
@@ -75,7 +83,8 @@ public class EquationSovlerOperation {
 		}
 		double b1 = n[1] / n[0], c1 = n[2] / n[0], d1 = -n[3] / n[0];
 		double root = realRoot(b1, c1, d1);
-		String[] others = quadratic(1, b1 + root, c1 + (b1 + root) * root);
+		double rest = c1 + (b1 + root) * root;
+		String[] others = quadratic(1, b1 + root, Math.abs(rest) <= NOISE * (Math.abs(c1) + Math.abs((b1 + root) * root)) ? 0 : rest);
 		return new String[] { NumberText.format(root), others[0], others[1] };
 	}
 
@@ -95,7 +104,10 @@ public class EquationSovlerOperation {
 			String imaginary = NumberText.format(distance) + " i";
 			return new String[] { real.isEmpty() ? imaginary : real + " + " + imaginary, real.isEmpty() ? "-" + imaginary : real + " - " + imaginary };
 		}
-		return new String[] { shown(middle + distance, distance), shown(middle - distance, distance) };
+		// far from each other the small one is not a difference, that would be only rounding: the two multiplied are c / a
+		double big = middle + (middle < 0 ? -distance : distance);
+		double small = big == 0 || c == 0 ? 0 : c / (a * big);
+		return new String[] { NumberText.format(middle < 0 ? small : big), NumberText.format(middle < 0 ? big : small) };
 	}
 
 	/** A real solution of x3 + bx2 + cx + d = 0 (there is always one), never one of two equal ones: those lose half of the digits */
@@ -123,10 +135,6 @@ public class EquationSovlerOperation {
 		}
 		double whole = Math.rint(x);
 		return Math.abs(x - whole) <= NOISE * (1 + Math.abs(b) + Math.abs(x)) ? whole : x;
-	}
-
-	private static String shown(double value, double scale) {
-		return NumberText.format(Math.abs(value) <= NOISE * scale ? 0 : value);
 	}
 
 	/** The number and, when it is not a short one and comes from whole numbers, the fraction: 0.3333333333 (1/3) */

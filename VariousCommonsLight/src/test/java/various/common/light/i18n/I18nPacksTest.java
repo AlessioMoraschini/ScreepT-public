@@ -224,6 +224,16 @@ public class I18nPacksTest {
 		}
 	}
 
+	/** I18n.fmt is not a MessageFormat: an apostrophe written twice is shown twice */
+	@Test
+	public void noTextHasDoubledApostrophes() throws Exception {
+		for (String code : codes()) {
+			for (Map.Entry<String, String> entry : read(code).values.entrySet()) {
+				assertFalse(code + ":" + entry.getKey() + " -> " + entry.getValue(), entry.getValue().contains("''"));
+			}
+		}
+	}
+
 	@Test
 	public void noTextEndsWithADanglingBackslash() throws Exception {
 		for (String code : codes()) {

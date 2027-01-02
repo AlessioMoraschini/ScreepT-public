@@ -111,7 +111,13 @@ public class SimpleCalculatorOperation {
 		if(operand1.isEmpty()){
 			return "";
 		}
-		double a=Double.parseDouble(operand1);
+		double a;
+		try{
+			a=Double.parseDouble(operand1);
+		}catch(NumberFormatException e){	//only a sign or a point
+			new Message("The input is not valid.", 420);
+			return "";
+		}
 		
 		if(a>=0){
 			return format(Math.sqrt(a));

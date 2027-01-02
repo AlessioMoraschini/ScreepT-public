@@ -23,6 +23,8 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
@@ -43,28 +45,28 @@ public class ZipWorker {
 		if(dir2zip != null){
 			File dirSrc = new File(dir2zip);
 			if(dirSrc.exists() && dirSrc.isDirectory()) {
-				boolean opened = false;
+				File partial = null;
 				try {
 				
-					//create a ZipOutputStream to zip the data to 
-					if(!overwrite && outputFile.exists()) {
+					if(!overwrite) {
 						outputFile = FileWorker.renameJavaObjFile(outputFile);
-						outputFile.createNewFile();
 					}
+					// written aside: a zip that fails half way must not take the place of the good one that was there
+					partial = File.createTempFile("zip", ".tmp", outputFile.getAbsoluteFile().getParentFile());
 					
 				    // both streams are closed even when the zip fails (a folder without files): an open handle keeps the file locked on Windows
-				    try (FileOutputStream fileOut = new FileOutputStream(outputFile); ZipOutputStream zos = new ZipOutputStream(fileOut)) {
-				    	opened = true;
+				    try (FileOutputStream fileOut = new FileOutputStream(partial); ZipOutputStream zos = new ZipOutputStream(fileOut)) {
 				    	zipFolder(zos, dirSrc, null, new UpdateProgressPanel(true), true, excludeParent);
 				    	zos.close();
 				    }
+				    Files.move(partial.toPath(), outputFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
 				    return outputFile;
 				    
 				}catch(Exception e){
 					// a zip without some of its files must not look like a good one
 					logger.error("Cannot zip " + dirSrc, e);
-					if(opened && !outputFile.delete()) // not opened = still the file that was there before
-						logger.warn("Incomplete zip not deleted: " + outputFile);
+					if(partial != null && !partial.delete())
+						logger.warn("Incomplete zip not deleted: " + partial);
 					return null;
 				}
 			}
@@ -287,7 +289,7 @@ public class ZipWorker {
 			// Adapt name in case of !overwrite
 			File fileToUnZip = new File(sourcePath);
 			int lastDotIndex = fileToUnZip.getName().lastIndexOf('.');
-			String destPathFolderName = fileToUnZip.getName().substring(0,lastDotIndex);
+			String destPathFolderName = lastDotIndex > 0 ? fileToUnZip.getName().substring(0,lastDotIndex) : fileToUnZip.getName();
 			String separator = destFolderPath.endsWith("/") || destFolderPath.endsWith(File.separator) ? "" : File.separator;
 			destFolderPath += separator + destPathFolderName;
 			
@@ -339,8 +341,7 @@ public class ZipWorker {
 				
 				// For every entry in archive
 				DownloadUtils.logger.debug("Creating output stream for current output node: " + outputFile);
-			    FileOutputStream fileOutputStream = new FileOutputStream(outputFile);
-			    DownloadUtils.logger.debug("Output stream created! starting unzip...");
+			    try (FileOutputStream fileOutputStream = new FileOutputStream(outputFile)) { // closed when the archive is cut too
 			    
 			    int len;
 			    written = 0;
@@ -358,7 +359,7 @@ public class ZipWorker {
 			        written += len;
 			    }
 			    
-			    fileOutputStream.close();
+			    }
 			    DownloadUtils.logger.debug("Current element unzipped! " + zipEntry.getName());
 			    zipEntry = zipInputStream.getNextEntry();
 			    

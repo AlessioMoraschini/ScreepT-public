@@ -294,11 +294,15 @@ public class SysUtils {
 
 	public static boolean openUrlWithSpecificBrowser(String URL, Browser targetBrowser) throws IOException, InterruptedException {
 		try {
-			Runtime.getRuntime().exec(browserCommand(OS_INFO_LAZY, targetBrowser, URL));
-			return true;
+			return hasOpened(OS_INFO_LAZY, Runtime.getRuntime().exec(browserCommand(OS_INFO_LAZY, targetBrowser, URL)));
 		} catch (Exception e) {
 			return false;
 		}
+	}
+
+	/** On macOS "open" always starts, and only its exit code (at once) tells that the browser is not there: elsewhere the process can be the browser itself */
+	static boolean hasOpened(OSinfo os, Process started) throws InterruptedException {
+		return !os.isMac() || !started.waitFor(5, java.util.concurrent.TimeUnit.SECONDS) || started.exitValue() == 0;
 	}
 
 	static String browserCommand(OSinfo os, Browser browser, String url) {
@@ -373,10 +377,10 @@ public class SysUtils {
 	}
 
 	public enum Browser {
-		CHROME("Google Chrome", "start chrome ", "google-chrome ", "open -a google-chrome "),
+		CHROME("Google Chrome", "start chrome ", "google-chrome ", "open -b com.google.Chrome "),
 		FIREFOX("Mozilla Firefox", "start firefox ", "firefox ", "open -a firefox "),
 		SAFARI("Safari", "start safari ", "safari ", "open -a safari "),
-		EDGE("Microsoft Edge", "start microsoft-edge ", "microsoft-edge ", "open -a microsoft-edge "),
+		EDGE("Microsoft Edge", "start microsoft-edge ", "microsoft-edge ", "open -b com.microsoft.edgemac "),
 		IE("Internet Explorer", "start iexplore ", "iexplore ", "open -a iexplore "),
 		OPERA("Opera", "start opera ", "opera ", "open -a opera ");
 
@@ -464,7 +468,16 @@ public class SysUtils {
 			builder.redirectErrorStream(true);
 			builder.redirectOutput(new File(script.getPath() + ".out"));
 			logger.info("Starting " + script + ", output in " + script.getName() + ".out");
-			return builder.start();
+			try {
+				return builder.start();
+			} catch (IOException e) {
+				if (!script.isFile()) {
+					throw e;
+				}
+				// no program can run from this drive (mounted "noexec", as some USB sticks): the shell only has to read it
+				logger.warn("Cannot run the script directly, trying through the shell", e);
+				return builder.command("bash", script.getPath()).start();
+			}
 		} catch (Exception e) {
 			logger.error(" !!! Error launching generated commands file !!!\n\n", e);
 			return null;
@@ -505,6 +518,9 @@ public class SysUtils {
 		logger.info("Launching " + batchOrBashPath + " on " + OS_INFO_LAZY.getOsName() + " " + OS_INFO_LAZY.getOsArch());
 		new File(batchOrBashPath).setExecutable(true);
 		try {
+			if (!new File(batchOrBashPath).isFile()) { // elsewhere "sh" starts anyway, and only then complains
+				throw new java.io.FileNotFoundException(batchOrBashPath);
+			}
 			// the full path: without a folder Linux and macOS look for the script in the PATH only
 			String script = new File(batchOrBashPath).getAbsolutePath();
 			return (OS_INFO_LAZY.isWindows() ? new ProcessBuilder(script) : new ProcessBuilder("sh", script)).start();

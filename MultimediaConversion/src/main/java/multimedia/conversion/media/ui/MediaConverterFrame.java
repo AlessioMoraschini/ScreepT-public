@@ -301,7 +301,7 @@ public class MediaConverterFrame extends JFrame {
 					show(item, I18n.fmt("media.done", written.getName()));
 				} catch (MediaEngine.CancelledException e) {
 					show(item, I18n.t("media.cancelled"));
-				} catch (Exception e) {
+				} catch (Exception | OutOfMemoryError e) { // one huge file does not stop the others
 					show(item, I18n.fmt("media.failed", e.getMessage()));
 				}
 				publish((index + 1) * 1000 / count);

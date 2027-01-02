@@ -21,8 +21,12 @@ package initializer.configs.arch;
 import java.awt.Color;
 import java.awt.Font;
 import java.io.File;
+import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.StringReader;
 import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -34,6 +38,7 @@ import org.ini4j.Ini;
 import org.ini4j.InvalidFileFormatException;
 import org.ini4j.Wini;
 
+import various.common.light.files.FileWorker;
 import various.common.light.files.om.FileNamed;
 import various.common.light.utility.log.SafeLogger;
 import various.common.light.utility.manipulation.ConversionUtils;
@@ -53,11 +58,87 @@ public abstract class INItializerParent implements INItializerInterface{
 	// FIELDS
 	protected Ini iniReadFile;
 	protected Wini iniFile;
+	/** Date and size of the file when it was last read or written here: different = someone else (another ScreepT) wrote it */
+	private String known = "";
+	private boolean stored = true;
+
+	/**
+	 * Opens a file of settings. A missing one gives no settings (every option has a default) and is created at the first save. Of a damaged
+	 * one the readable lines are kept, and a copy stays beside it: neither must stop ScreepT from starting.
+	 */
+	public static Wini open(File file) throws IOException {
+		try {
+			return new Wini(file);
+		} catch (FileNotFoundException e) {
+			if (file.exists()) {
+				throw e; // there, but not readable
+			}
+			return bound(file, "");
+		} catch (InvalidFileFormatException e) {
+			logger.error("Damaged settings, only the readable lines are used: " + file, e);
+			if (!isPutAside(file)) {
+				FileWorker.copyFile(file, FileWorker.renameJavaObjFile(new File(file.getPath() + ".damaged")), false);
+			}
+			StringBuilder readable = new StringBuilder();
+			boolean inSection = false;
+			for (String line : new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8).split("\\r?\\n|\\r")) {
+				boolean section = line.trim().matches("\\[[^\\]\\x00]+\\]");
+				inSection |= section;
+				if (section || (inSection && line.indexOf('\0') < 0 && line.trim().matches("[^=:;#\\[\\s][^=:]*[=:].*"))) {
+					readable.append(line).append('\n');
+				}
+			}
+			return bound(file, readable.toString());
+		}
+	}
+
+	/** The file is opened more than once before it is saved: one copy is enough */
+	private static boolean isPutAside(File file) throws IOException {
+		File[] copies = file.getAbsoluteFile().getParentFile().listFiles((dir, name) -> name.contains("damaged") && !name.equals(file.getName()));
+		for (File copy : copies == null ? new File[0] : copies) {
+			if (copy.length() == file.length() && java.util.Arrays.equals(Files.readAllBytes(copy.toPath()), Files.readAllBytes(file.toPath()))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static Wini bound(File file, String text) throws IOException {
+		Wini ini = new Wini();
+		if (!text.isEmpty()) {
+			ini.load(new StringReader(text));
+		}
+		ini.setFile(file);
+		return ini;
+	}
+
+	/** Writes the file without ever leaving it cut: see {@link FileWorker#saveSafely} */
+	public static void save(Ini ini) throws IOException {
+		FileWorker.saveSafely(ini.getFile(), ini::store);
+	}
+
+	private String stamp() {
+		File file = iniFile == null ? null : iniFile.getFile();
+		return file == null ? "" : file.getPath() + "|" + file.lastModified() + "|" + file.length();
+	}
+
+	private void saveIniFile() throws IOException {
+		stored = false;
+		save(iniFile);
+		stored = true;
+		known = stamp();
+	}
+
+	/** @return false when the last {@link #store()} or {@link #writeCurrentConfigIniFile()} could not write the file */
+	public boolean isStored() {
+		return stored;
+	}
 
 	public INItializerParent(String iniPath) {
 		try {
-			iniReadFile = new Wini(new File(iniPath));
-			iniFile = new Wini(new File(iniPath));
+			iniReadFile = open(new File(iniPath));
+			iniFile = open(new File(iniPath));
+			known = stamp();
 		} catch (Exception e) {
 			logger.error("INItializer() -> Exception happened initializing configuration!", e);
 		}
@@ -68,9 +149,11 @@ public abstract class INItializerParent implements INItializerInterface{
 		if(configFile!=null) {
 			iniReadFile = configFile;
 			iniFile = configFile;
+			known = stamp();
 		} else try {
-			iniReadFile = new Wini(new File(defaultIniPath));
-			iniFile = new Wini(new File(defaultIniPath));
+			iniReadFile = open(new File(defaultIniPath));
+			iniFile = open(new File(defaultIniPath));
+			known = stamp();
 		} catch (IOException e) {
 			logger.error("INItializer(Wini configFile) -> Exception happened initializing configuration!", e);
 		}
@@ -89,7 +172,7 @@ public abstract class INItializerParent implements INItializerInterface{
 	public void store() {
 		// WRITE ALL VALUES TO FILE
 		try {
-			iniFile.store();
+			saveIniFile();
 		} catch (IOException e) {
 			logger.error("Exception happened!", e);
 		}
@@ -143,7 +226,7 @@ public abstract class INItializerParent implements INItializerInterface{
 			iniTempFile.load();
 
 			iniTempFile.put(OPT_SECTION, OPT_VAR, OPT_VALUE);
-			iniTempFile.store();
+			save(iniTempFile);
 			String result = readFromFile(iniToReadPath, OPT_SECTION, OPT_VAR);
 			if(result != null && result.equals(OPT_VALUE)) {
 				valueWritten = true;
@@ -189,14 +272,56 @@ public abstract class INItializerParent implements INItializerInterface{
 	private synchronized boolean writeSingle(String section, String variable, Object value) {
 		synchronized (iniFile) {
 			try {
+				if (stored && isOnDisk(section, variable, value)) {
+					iniFile.put(section, variable, value);
+					return true;
+				}
+				reloadChanges();
 				iniFile.put(section, variable, value);
-				iniFile.store();
+				saveIniFile();
 				logger.info(iniFile.getFile().getCanonicalPath() + " - single option saved -> " + section + " - " + variable + " : " + value);
 				return true;
 			} catch (IOException e) {
 				logger.error("Exception happened!", e);
 				return false;
 			}
+		}
+	}
+
+	/** Reading is much cheaper than writing. The file, not the memory: another ScreepT can have changed it */
+	private boolean isOnDisk(String section, String variable, Object value) {
+		try {
+			return value != null && String.valueOf(value).equals(new Wini(iniFile.getFile()).get(section, variable));
+		} catch (IOException | RuntimeException e) { // missing or damaged: it is written
+			return false;
+		}
+	}
+
+	/** Another ScreepT changed its settings meanwhile: writing some values must not bring back the old version of all the others */
+	private void reloadChanges() {
+		String now = stamp();
+		if (known.equals(now)) {
+			return;
+		}
+		known = now;
+		try {
+			if (iniFile.getFile().length() > 0) {
+				iniFile.load();
+			}
+		} catch (IOException e) {
+			logger.warn("The settings on disk cannot be read: written again from memory", e);
+		}
+	}
+
+	/** Of a value that is not an option in memory: the one on the disk is the right one, another ScreepT can have written it */
+	protected final void takeFromDisk(String section, String variable) {
+		try {
+			String value = new Wini(iniFile.getFile()).get(section, variable);
+			if (value != null) {
+				iniFile.put(section, variable, value);
+			}
+		} catch (IOException | RuntimeException e) { // missing or damaged: the one in memory is written
+			logger.warn("Cannot read " + section + "." + variable + " from the disk", e);
 		}
 	}
 
@@ -402,6 +527,7 @@ public abstract class INItializerParent implements INItializerInterface{
 
 	public void setIniFile(Wini iniFile) {
 		this.iniFile = iniFile;
+		known = stamp();
 	}
 
 	// Utility methods //

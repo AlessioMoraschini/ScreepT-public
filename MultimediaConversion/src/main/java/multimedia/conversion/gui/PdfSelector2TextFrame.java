@@ -365,31 +365,9 @@ public class PdfSelector2TextFrame extends JFrame {
 			@Override
 			public void actionPerformed(ActionEvent e) {
 
-				String parsedText = txtAreaParsedText.getText();
-				String outOldTextRef = outputTEXTarea.getText();
-				if(parsedText.equals(PARSED_DEFAULT_TEXT)) {
-					return;
+				if (!txtAreaParsedText.getText().equals(PARSED_DEFAULT_TEXT)) {
+					ImageSelector2TextFrame.insert(txtAreaParsedText, outputTEXTarea);
 				}
-
-				boolean useAllText = txtAreaParsedText.getSelectedText() == null;
-
-				// backup selected index
-				int selectionStart = outputTEXTarea.getSelectionStart();
-				int selectionEnd = outputTEXTarea.getSelectionEnd();
-				String prefix = outOldTextRef.substring(0, selectionStart);
-				String postfix = outOldTextRef.substring(selectionEnd);
-
-				outputTEXTarea.setText(prefix);
-				if(useAllText) {
-					outputTEXTarea.append(txtAreaParsedText.getText());
-				}else {
-					outputTEXTarea.append(txtAreaParsedText.getSelectedText());
-				}
-
-				// reset selection using
-				outputTEXTarea.append(postfix);
-				outputTEXTarea.setSelectionStart(selectionStart);
-				outputTEXTarea.setSelectionEnd(selectionStart + parsedText.length());
 			}
 		});
 	}

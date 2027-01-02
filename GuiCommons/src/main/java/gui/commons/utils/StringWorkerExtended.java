@@ -18,6 +18,9 @@
  */
 package gui.commons.utils;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 import org.apache.commons.lang3.RandomStringUtils;
 import org.apache.commons.lang3.StringEscapeUtils;
 
@@ -29,6 +32,8 @@ import various.common.light.utility.string.StringWorker;
 public class StringWorkerExtended extends StringWorker {
 
 	public static final String UNPRINTABLE_ESCAPES = "[^\\x20-\\x7e]";
+	/** Backslash and what follows it (group 1 if it is a "u" without its four digits), or the number of a character entity (group 2) */
+	private static final Pattern WRONG_SEQUENCE = Pattern.compile("\\\\(?:(u++(?!\\+?[0-9a-fA-F]{4}))|[^&])|&#([xX]?[0-9a-fA-F]+)", Pattern.DOTALL);
 	
 	static {
 		TXT_EDITOR_UPPERCASE_SEPARATORS = GeneralConfig.TXT_EDITOR_UPPERCASE_SEPARATORS;
@@ -50,7 +55,7 @@ public class StringWorkerExtended extends StringWorker {
 	public static String replaceOccurrencesWithRandom(String source, String match, char[] possibleCharacters) {
 		
 		while(source.contains(match)){
-			source = source.replaceFirst(match, RandomStringUtils.random(1, possibleCharacters));
+			source = source.replaceFirst(Pattern.quote(match), Matcher.quoteReplacement(RandomStringUtils.random(1, possibleCharacters)));
 		}
 		
 		return source;
@@ -59,7 +64,7 @@ public class StringWorkerExtended extends StringWorker {
 	public static String replaceOccurrencesWithRandom(String source, String match) {
 		
 		while(source.contains(match)){
-			source = source.replaceFirst(match, RandomStringUtils.randomAscii(1));
+			source = source.replaceFirst(Pattern.quote(match), Matcher.quoteReplacement(RandomStringUtils.randomAscii(1)));
 		}
 		
 		return source;
@@ -103,6 +108,33 @@ public class StringWorkerExtended extends StringWorker {
      * @return the source string with replaced escape sequences.
      */
     public static String replaceEscapesWithSpecials(String source, EscapeType type) {
+    	if (source == null) {
+    		return null;
+    	}
+    	// a sequence that means nothing (the u of C:/users, with a backslash) stays as it is: the library refuses the whole text
+    	StringBuilder result = new StringBuilder();
+    	Matcher wrong = WRONG_SEQUENCE.matcher(source);
+    	int done = 0;
+    	while (wrong.find()) {
+    		if (wrong.group(1) != null || wrong.group(2) != null && !isCharacter(wrong.group(2))) {
+    			result.append(unescape(source.substring(done, wrong.start()), type)).append(wrong.group());
+    			done = wrong.end();
+    		}
+    	}
+    	return result.append(unescape(source.substring(done), type)).toString();
+    }
+
+    /** Number of a character entity: 65 or x41 */
+    private static boolean isCharacter(String number) {
+    	try {
+    		boolean hex = Character.toLowerCase(number.charAt(0)) == 'x';
+    		return Integer.parseInt(hex ? number.substring(1) : number, hex ? 16 : 10) <= Character.MAX_CODE_POINT;
+    	} catch (NumberFormatException e) {
+    		return false; // too long
+    	}
+    }
+
+    private static String unescape(String source, EscapeType type) {
     	if (EscapeType.HTML_3.equals(type)) {
 			return StringEscapeUtils.unescapeHtml3(source);
 		}else if (EscapeType.HTML_4.equals(type)) {

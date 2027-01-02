@@ -58,6 +58,32 @@ public class FileDocumentTest
     assertArrayEquals((wide + "x").getBytes("UTF-16LE"), savedAfterAdding("x", wide.getBytes("UTF-16LE")));
   }
 
+  /** The file was emptied first: on a full disk, or with a crash, the text was lost */
+  @Test
+  public void theFileIsReplacedNotWrittenInPlace() throws Exception
+  {
+    File file = tmp.newFile("a.txt");
+    Files.write(file.toPath(), "before".getBytes("UTF-8"));
+    File link = new File(tmp.getRoot(), "link"); // another name of the same content: it changes too when the file is written in place
+    Files.createLink(link.toPath(), file.toPath());
+    FileDocument document = new FileDocument(file);
+    document.read();
+    document.getDocument().insertString(0, "x", null);
+    document.write();
+    assertEquals("xbefore", new String(Files.readAllBytes(file.toPath()), "UTF-8"));
+    assertEquals("before", new String(Files.readAllBytes(link.toPath()), "UTF-8"));
+    assertEquals("nothing left beside", 2, tmp.getRoot().list().length);
+
+    // a file another program keeps open cannot be replaced on Windows: written in place, shorter than before
+    try (java.io.RandomAccessFile reader = new java.io.RandomAccessFile(file, "r"))
+    {
+      document.getDocument().remove(0, 4);
+      document.write();
+    }
+    assertEquals("ore", new String(Files.readAllBytes(file.toPath()), "UTF-8"));
+    assertEquals(2, tmp.getRoot().list().length);
+  }
+
   @Test
   public void aCharacterTheEncodingDoesNotHaveIsNotLost() throws Exception
   {

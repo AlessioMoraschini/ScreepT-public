@@ -68,10 +68,10 @@ final class CsvTable extends AbstractTableModel {
 			throw new IOException("Too large for the table view: open it as text");
 		}
 		byte[] bytes = Files.readAllBytes(file.toPath());
-		Charset charset = StandardCharsets.UTF_8;
+		Charset charset = utf16(bytes);
 		String text;
 		try {
-			text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
+			text = charset.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
 		} catch (CharacterCodingException notUtf8) {
 			charset = LATIN;
 			text = new String(bytes, LATIN);
@@ -84,6 +84,12 @@ final class CsvTable extends AbstractTableModel {
 		int newLine = text.indexOf('\n');
 		String lineEnd = newLine < 0 || (newLine > 0 && text.charAt(newLine - 1) == '\r') ? "\r\n" : "\n";
 		return new CsvTable(Csv.parse(text, separator), separator, lineEnd, bom, charset);
+	}
+
+	/** The "Unicode text" of Excel is UTF-16 and says it in its first two bytes; anything else is tried as UTF-8 */
+	private static Charset utf16(byte[] bytes) {
+		int start = bytes.length < 2 ? 0 : (bytes[0] & 0xff) << 8 | bytes[1] & 0xff;
+		return start == 0xFFFE ? StandardCharsets.UTF_16LE : start == 0xFEFF ? StandardCharsets.UTF_16BE : StandardCharsets.UTF_8;
 	}
 
 	void save(File file) throws IOException {

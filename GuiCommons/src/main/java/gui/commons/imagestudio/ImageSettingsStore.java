@@ -21,11 +21,11 @@ package gui.commons.imagestudio;
 import java.awt.Color;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.util.Properties;
+
+import various.common.light.files.FileWorker;
 
 /**
  * Saves and loads {@link ImageSettings} as plain text files (presets): to move a configuration to another PC, share
@@ -227,15 +227,15 @@ public final class ImageSettingsStore {
 		if (parent != null && !parent.exists()) {
 			parent.mkdirs();
 		}
-		try (OutputStream out = new FileOutputStream(file)) {
-			toProperties(s).store(out, "ScreepT Image Studio preset");
-		}
+		FileWorker.saveSafely(file, out -> toProperties(s).store(out, "ScreepT Image Studio preset"));
 	}
 
 	public static void load(File file, ImageSettings s, boolean outputOnly) throws IOException {
 		Properties p = new Properties();
 		try (InputStream in = new FileInputStream(file)) {
 			p.load(in);
+		} catch (IllegalArgumentException e) { // a broken unicode escape
+			throw new IOException("This is not an Image Studio preset", e);
 		}
 		if (!p.containsKey("format") && !p.containsKey("resizeMode")) {
 			throw new IOException("This is not an Image Studio preset");

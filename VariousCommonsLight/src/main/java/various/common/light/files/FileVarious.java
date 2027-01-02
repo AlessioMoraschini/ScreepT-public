@@ -208,8 +208,8 @@ public class FileVarious {
 
 	public static boolean isBinaryFile(File fileToCheck) throws IOException {
         String type = Files.probeContentType(fileToCheck.toPath());
-        if (type == null) {
-            //type couldn't be determined, assume text
+        if (type == null || type.equals("application/octet-stream") || type.equals("application/x-zerosize")) {
+            //type couldn't be determined (on Linux the last two are the answer for an unknown extension), assume text
             return false;
         } else if (type.startsWith("text")) {
             return false;
@@ -318,25 +318,7 @@ public class FileVarious {
 	 * @return
 	 */
 	public static String insertNumberBeforeExtension(String fileName, int n) {
-
-		String extension = "";
-		String name = "";
-
-		int idxOfDot = fileName.lastIndexOf('.');   //Get the last index of . to separate extension
-		if(idxOfDot>=0) {
-			extension = fileName.substring(idxOfDot + 1);
-			name = fileName.substring(0, idxOfDot);
-		}else {
-			name = fileName;
-		}
-
-		// if already with parentesis number
-		if(name.endsWith(")") && name.lastIndexOf('(') > 0) {
-			name = name.substring(0, name.lastIndexOf('('));
-		}
-	    fileName = name+"("+n+")"+(extension.isEmpty() ? "" : "."+extension);
-
-		return fileName;
+		return FileWorker.numberedName(fileName, n, false);
 	}
 
 	/**
@@ -350,35 +332,7 @@ public class FileVarious {
 	 * 	to ensure that it is a not existing one.
 	 */
 	public static File uniqueJavaObjFile(File file) {
-		String fileName=file.getPath();
-
-		String extension = "";
-		String name = "";
-
-		int idxOfDot = fileName.lastIndexOf('.');   //Get the last index of . to separate extension
-		if(idxOfDot>=0) {
-			extension = fileName.substring(idxOfDot + 1);
-			name = fileName.substring(0, idxOfDot);
-		}else {
-			name = fileName;
-		}
-
-		Path path = Paths.get(fileName);
-		int counter = 1;
-		File f = null;
-		while(Files.exists(path)){
-			// if already with parentesis number
-			if(name.substring(name.length()-1, name.length()).equals(")")) {
-				idxOfDot = fileName.lastIndexOf('(');
-				name = fileName.substring(0, idxOfDot);
-			}
-		    fileName = name+"("+counter+")."+extension;
-		    path = Paths.get(fileName);
-		    counter++;
-		}
-		f = new File(fileName);
-
-		return f;
+		return FileWorker.renameJavaObjFile(file);
 	}
 
 	/**
@@ -387,54 +341,63 @@ public class FileVarious {
 	 * @return success the boolean value representing the esit of the operation
 	 */
 	public static boolean renameFileUpperFirst(File rootDir) {
-		String name="";
-		String newName="";
-		name=rootDir.getName();
-		// ottengo la prima lettera e la rendo maiuscola
-		String firstLetter = String.valueOf(name.charAt(0)).toUpperCase();
-		//tolgo il primo carattere
-		name = name.substring(1, name.length());
-		newName=firstLetter+name;
-		File fileWithNewName = new File(rootDir.getParent(), newName);
-		boolean success = rootDir.renameTo(fileWithNewName);
-	    if (!success) {
-	    	logger.warn("Not renamed! "+newName);
-	    }else {
-			logger.debug("First letter: "+firstLetter+" - New name: "+newName);
-	    }
-	    return success;
+		String name = rootDir.getName();
+		if (name.isEmpty()) {
+			return false; // the root of a disk has no name
+		}
+		File renamed = upperFirst(rootDir);
+		boolean success = false;
+		try {
+			// where "a.txt" and "A.txt" are two files (Linux) the rename would delete the second one
+			success = (!renamed.exists() || Files.isSameFile(rootDir.toPath(), renamed.toPath())) && rootDir.renameTo(renamed);
+		} catch (IOException | RuntimeException e) {
+			logger.debug("Cannot compare " + rootDir + " and " + renamed + ": " + e.getMessage());
+		}
+		if (!success) {
+			logger.warn("Not renamed! " + renamed.getName());
+		}
+		return success;
+	}
+
+	private static File upperFirst(File file) {
+		String name = file.getName();
+		return new File(file.getParent(), name.isEmpty() ? name : name.substring(0, 1).toUpperCase() + name.substring(1));
 	}
 
 	/**
 	 * This method rename every single file or directory contained in the given one as parameter,
 	 * making the name starting with an uppercase letter.
 	 * @param rootDir the source directory
-	 * @return success the number of the renamed elements
+	 * @return the number of the elements that could not be renamed
 	 */
 	public static int upperCaseSubFolder(File rootDir) {
-		int total=0;
-		boolean esit=false;
-		if (rootDir!=null) {
-			if (rootDir.isFile()) {
-				esit = renameFileUpperFirst(rootDir);
-				if (esit == false)
-					total++;
-			} else {
-				renameFileUpperFirst(rootDir);
-				for (File file : rootDir.listFiles()) {
-					// se � una directory uso la ricorsione
-					if (file.isDirectory()) {
-						esit = renameFileUpperFirst(file);
-						upperCaseSubFolder(file);
-					} else if (file.isFile()) {
-						esit = renameFileUpperFirst(file);
-					}
-					if (esit == false)
-						total++;
-				}
+		if (rootDir == null) {
+			return 0;
+		}
+		if (!rootDir.isDirectory()) {
+			return renameFileUpperFirst(rootDir) ? 0 : 1;
+		}
+		// the content is looked for under the new name: on Linux the old one does not exist any more
+		return renameContentUpperFirst(renameFileUpperFirst(rootDir) ? upperFirst(rootDir) : rootDir);
+	}
+
+	private static int renameContentUpperFirst(File folder) {
+		File[] content = folder.listFiles();
+		if (content == null) {
+			return 1; // folder that cannot be read
+		}
+		int errors = 0;
+		for (File file : content) {
+			boolean renamed = renameFileUpperFirst(file);
+			if (!renamed) {
+				errors++;
+			}
+			File current = renamed ? upperFirst(file) : file;
+			if (current.isDirectory() && !FileWorker.isFolderLink(current)) {
+				errors += renameContentUpperFirst(current);
 			}
 		}
-		return total;
+		return errors;
 	}
 
 	/**
@@ -708,16 +671,13 @@ public class FileVarious {
 	 * NB the extension must be preceeded by a dot
 	 */
 	public static File changeExtension(File file, String newExtension) {
-		int extensionLength = (FilenameUtils.getExtension(file.getName())).length();
-		String noExt="";
-		if(extensionLength==0) {
-			noExt = file.getAbsolutePath().substring(0, file.getAbsolutePath().length()-(extensionLength));
-		}else {
-			noExt = file.getAbsolutePath().substring(0, file.getAbsolutePath().length()-(extensionLength+1));
+		String path = file.getAbsolutePath();
+		int dot = file.getName().lastIndexOf('.');
+		if (dot > 0) { // ".gitignore" is a name, not an extension
+			path = path.substring(0, path.length() - file.getName().length() + dot);
 		}
-
-		file= new File(noExt + newExtension);
-		logger.debug("NEW NAME: "+file.getAbsolutePath());
+		file = new File(path + newExtension);
+		logger.debug("NEW NAME: " + file.getAbsolutePath());
 		return file;
 	}
 
@@ -952,32 +912,7 @@ public class FileVarious {
 	 * @return the new unique path name in String format
 	 */
 	public static String getUniqueNameFile(File file) {
-		String fileName=file.getPath();
-
-		String extension = "";
-		String name = "";
-
-		int idxOfDot = fileName.lastIndexOf('.');   //Get the last index of . to separate extension
-		if(idxOfDot>=0) {
-			extension = fileName.substring(idxOfDot + 1);
-			name = fileName.substring(0, idxOfDot);
-		}else {
-			name = fileName;
-		}
-
-		Path path = Paths.get(fileName);
-		int counter = 1;
-		while(Files.exists(path)){
-			// if already with parentesis number
-			if(name.substring(name.length()-1, name.length()).equals(")")) {
-				idxOfDot = fileName.lastIndexOf('(');
-				name = fileName.substring(0, idxOfDot);
-			}
-		    fileName = name+"("+counter+")."+extension;
-		    path = Paths.get(fileName);
-		    counter++;
-		}
-		return fileName;
+		return FileWorker.renameJavaObjFile(file).getPath();
 	}
 
 	/**

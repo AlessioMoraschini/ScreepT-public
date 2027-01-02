@@ -20,6 +20,7 @@ package markdown.viewer;
 
 import java.awt.Component;
 import java.io.File;
+import java.io.IOException;
 
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
@@ -37,7 +38,11 @@ public class MarkdownPanel implements PluginPanel {
 	private final JComponent component;
 	private Runnable changeListener;
 
-	public MarkdownPanel(File markdown) {
+	/** @throws IOException if the file is there but cannot be read: an empty document in its place would empty it at the first save */
+	public MarkdownPanel(File markdown) throws IOException {
+		if (markdown != null && markdown.exists()) {
+			TextFile.textOf(markdown);
+		}
 		frame = new MarkdownViewerFrame((File) null, markdown);
 		component = FramePanelAdapter.wrap(frame);
 		frame.attachToHost(component, () -> {

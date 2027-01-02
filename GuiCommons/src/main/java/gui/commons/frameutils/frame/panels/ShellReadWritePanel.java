@@ -14,7 +14,6 @@ import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.PrintWriter;
 import java.io.UnsupportedEncodingException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -106,7 +105,9 @@ public class ShellReadWritePanel extends ParentPanel {
 	public boolean fileUnsaved;
 	public File loadedFile;
 
-	private Process process;
+	private volatile Process process;
+	/** The launch at work: what ends later than its successor does not touch it */
+	private volatile Object currentLaunch;
 
 	/** Interactive mode: a real terminal (colors, live programs) replaces the text output */
 	private TerminalPanel terminal;
@@ -518,20 +519,41 @@ public class ShellReadWritePanel extends ParentPanel {
 		});
 
 		interactiveInputField.addKeyListener(new KeyAdapter() {
+			/** The program that Enter was pressed for, and the answer */
+			private Process asking;
+			private String answer;
+
+			@Override
+			public void keyPressed(KeyEvent e) {
+				if(KeyEvent.VK_ENTER == e.getKeyCode()) {
+					asking = process;
+					answer = interactiveInputField.getText();
+				}
+			}
+
 			@Override
 			public void keyReleased(KeyEvent e) {
 				try {
-					if(KeyEvent.VK_ENTER == e.getKeyCode())
-						playStopPausePanel.getPlayButton().doClick(0);
+					if(KeyEvent.VK_ENTER == e.getKeyCode()) {
+						// not the Enter that started the program, nor one that comes when it is over: that would start it again
+						Process running = asking;
+						String taken = answer;
+						asking = null;
+						if(running != null && running == process) {
+							takeFromInput(taken);
+							GuiUtils.launchThreadSafeSwing(() -> answer(running, taken));
+						}
+					}
 
 					else if(lastInteractiveCommands == null || lastInteractiveCommands.isEmpty())
 						return;
 
-					else if(KeyEvent.VK_UP == e.getKeyCode() && currentCommandIndex.get() < lastInteractiveCommands.getSize() - 1)
-						interactiveInputField.setText(lastInteractiveCommands.getList().get(currentCommandIndex.incrementAndGet()));
-
-					else if(KeyEvent.VK_DOWN == e.getKeyCode() && currentCommandIndex.get() > 0)
+					else if(KeyEvent.VK_UP == e.getKeyCode() && currentCommandIndex.get() > 0)
 						interactiveInputField.setText(lastInteractiveCommands.getList().get(currentCommandIndex.decrementAndGet()));
+
+					else if(KeyEvent.VK_DOWN == e.getKeyCode() && currentCommandIndex.get() < lastInteractiveCommands.getSize())
+						interactiveInputField.setText(currentCommandIndex.incrementAndGet() < lastInteractiveCommands.getSize()
+								? lastInteractiveCommands.getList().get(currentCommandIndex.get()) : ""); // below the last one: a new answer
 
 				} catch (Exception e1) {
 					logger.error("Can't go to command element number " + currentCommandIndex);
@@ -626,7 +648,34 @@ public class ShellReadWritePanel extends ParentPanel {
 			lastInteractiveCommands = new LimitedConcurrentList<>(50);
 
 		lastInteractiveCommands.addUniqueToTop(command);
-		currentCommandIndex.set(lastInteractiveCommands.getSize() - 1);
+		currentCommandIndex.set(lastInteractiveCommands.getSize()); // below the last one: Up gives it
+	}
+
+	/** An answer is given once: it leaves the field, where what was typed after it stays */
+	private void takeFromInput(String answer) {
+		String text = interactiveInputField.getText();
+		interactiveInputField.setText(text.startsWith(answer) ? text.substring(answer.length()) : "");
+	}
+
+	/** Gives an answer to the running program: empty is Enter alone */
+	private void answer(Process running, String cmd) {
+		try {
+			if(!StringWorker.isEmpty(cmd))
+				addInteractiveCommandToList(cmd);
+
+			if(cmd.equalsIgnoreCase("CLC") || cmd.equalsIgnoreCase("CLEAR")) {
+				outputTextArea.setText("");
+
+			} else {
+				outputTextArea.append(EOL.defaultEol.eol + " USER INPUT >> " + cmd + EOL.defaultEol.eol);
+				if(checkBoxAutoscroll.isSelected())
+					outputTextArea.setCaretPosition(outputTextArea.getDocument().getLength()-1);
+
+				ShellCommands.answer(running, cmd);
+			}
+		} catch (Exception e) {
+			logger.error("Can't write to output process!", e);
+		}
 	}
 
 	private Runnable playAction() {
@@ -636,41 +685,27 @@ public class ShellReadWritePanel extends ParentPanel {
 				playStopPausePanel.initButtons();
 				return;
 			}
+			// If there is already a running process, then write to it and return
+			Process running = process;
+			if(running != null) {
+				playStopPausePanel.getPlayButton().setEnabled(true);
+				String cmd = interactiveInputField.getText();
+				if(!StringWorker.isEmpty(cmd)) {
+					takeFromInput(cmd);
+					GuiUtils.launchThreadSafeSwing(() -> answer(running, cmd));
+				}
+				return;
+			}
+
+			// both buttons off until there is something to answer or to stop: a second click would start it twice
+			playStopPausePanel.getStopButton().setEnabled(false);
+			interactiveInputField.setText("");
+			Object launch = new Object();
+			currentLaunch = launch;
 			GuiUtils.launchThreadSafeSwing(() -> {
 				String batFile = null;
+				Process launched = null;
 				try {
-					// If a command is blocking, then the play button must stay clickable
-					playStopPausePanel.getPlayButton().setEnabled(true);
-					playStopPausePanel.getStopButton().setEnabled(true);
-
-					// If there is already a running process, then write to it and return
-					if(process != null) {
-						try {
-							String cmd = interactiveInputField.getText();
-							addInteractiveCommandToList(cmd);
-
-							if(!StringWorker.isEmpty(cmd)) {
-
-								if(cmd.equalsIgnoreCase("CLC") || cmd.equalsIgnoreCase("CLEAR")) {
-									outputTextArea.setText("");
-
-								} else {
-									outputTextArea.append(EOL.defaultEol.eol + " USER INPUT >> " + cmd + EOL.defaultEol.eol);
-									if(checkBoxAutoscroll.isSelected())
-										outputTextArea.setCaretPosition(outputTextArea.getDocument().getLength()-1);
-
-									process.getOutputStream().write(cmd.getBytes());
-									process.getOutputStream().flush();
-								}
-							}
-							return;
-
-						} catch (Exception e) {
-							logger.error("Can't write to output process!", e);
-							return;
-						}
-					}
-
 					// Otherwise start a new one
 					boolean concatenateSelectedLines = checkBoxConcatenation.isSelected();
 					String command = concatenateSelectedLines
@@ -683,25 +718,29 @@ public class ShellReadWritePanel extends ParentPanel {
 					if(concatenateSelectedLines) {
 						outputTextArea.append("\n\n ##############################################\n\n "
 								+ " >> Command Launched: \n\n" + command + "\n\n");
-						process = launchCommand(command);
-						input = readProcessOutput(process.getInputStream(), false);
-						error = readProcessOutput(process.getErrorStream(), true);
+						launched = launchCommand(command);
+						input = readProcessOutput(launched.getInputStream(), false);
+						error = readProcessOutput(launched.getErrorStream(), true);
 
 					} else {
 						batFile = ShellCommands.writeScript(command + "\n exit").getName();
 						outputTextArea.append("\n\n ##############################################\n\n "
 								+ " >> Temp file launched: \n\n" + batFile + "\n\n");
-						process = SysUtils.launchBatchOrBashSimple(batFile);
-						input = readProcessOutput(process.getInputStream(), false);
-						error = readProcessOutput(process.getErrorStream(), true);
+						launched = SysUtils.launchBatchOrBashSimple(batFile);
+						input = readProcessOutput(launched.getInputStream(), false);
+						error = readProcessOutput(launched.getErrorStream(), true);
 					}
 
+					process = launched;
+					// If a command is blocking, then the play button must stay clickable
+					playStopPausePanel.getPlayButton().setEnabled(true);
+					playStopPausePanel.getStopButton().setEnabled(true);
 					setInteractiveInputMode(true);
 					input.start();
 					error.start();
 //					input.join();
 //					error.join();
-					process.waitFor();
+					launched.waitFor();
 
 
 				} catch (Exception e) {
@@ -711,14 +750,17 @@ public class ShellReadWritePanel extends ParentPanel {
 				}
 
 				try {
-					stopProcess();
+					stopProcess(launched);
 				} catch (InterruptedException e) {
 					logger.error("Can't stop process!");
 				}
 
 				if(batFile != null)
 					FileUtils.deleteQuietly(new File(batFile));
-				playStopPausePanel.initButtons();
+				if(currentLaunch == launch) {
+					setInteractiveInputMode(false);
+					playStopPausePanel.initButtons();
+				}
 			});
 		};
 	}
@@ -727,13 +769,17 @@ public class ShellReadWritePanel extends ParentPanel {
 		return () -> {};
 	}
 
+	/** @return null to stay here: cancelled, or to be saved and not saved */
 	public Boolean askSaveIfUnsaved() {
 		Boolean askSave = false;
 		if(fileUnsaved)
 			askSave = askSave();
 
-		if(askSave != null && askSave)
-			loadNewSavePanel.getSaveButton().doClick(0);
+		if(askSave != null && askSave) {
+			saveAction(null).run(); // not by the button: it is off while the one to load is at work
+			if(fileUnsaved)
+				return null;
+		}
 
 		return askSave;
 	}
@@ -806,16 +852,12 @@ public class ShellReadWritePanel extends ParentPanel {
 				String outString = StringWorker.normalizeStringToEol(commandTextArea.getText(), EOL.LF);
 
 				if (selectedFile.exists()) {
-					if (dialogHelper.yesOrNo(I18n.fmt("msg.file_exists_overwrite_q", selectedFile.getName())
+					if (!dialogHelper.yesOrNo(I18n.fmt("msg.file_exists_overwrite_q", selectedFile.getName())
 							, I18n.t("common.overwrite"))) {
-						done = FileWorker.writeStringToFile(outString, selectedFile, true);
+						return false; // cancelled by user
 					}
-				} else {
-					done = selectedFile.createNewFile();
-					PrintWriter out = new PrintWriter(selectedFile.getAbsolutePath());
-					out.write(outString);
-					out.close();
 				}
+				done = FileWorker.writeStringToFile(outString, selectedFile, true);
 
 				if (done) {
 					String msgOk = selectedFile.getName() + " succesfully saved!";
@@ -868,11 +910,18 @@ public class ShellReadWritePanel extends ParentPanel {
 	}
 
 	private void stopProcess() throws InterruptedException {
-		if(this.process != null)
-			ShellCommands.stop(this.process);
+		stopProcess(process);
+	}
 
-		this.process = null;
-		setInteractiveInputMode(false);
+	private void stopProcess(Process toStop) throws InterruptedException {
+		if(toStop == null)
+			return;
+
+		ShellCommands.stop(toStop);
+		if(process == toStop) { // not the one started in the meantime
+			process = null;
+			setInteractiveInputMode(false);
+		}
 	}
 
 	private Thread readProcessOutput(InputStream inputStream, boolean errorStream) throws UnsupportedEncodingException {
@@ -944,7 +993,7 @@ public class ShellReadWritePanel extends ParentPanel {
 
 	public void setLastInteractiveCommands(LimitedConcurrentList<String> lastInteractiveCommands) {
 		this.lastInteractiveCommands = lastInteractiveCommands;
-		currentCommandIndex.set(lastInteractiveCommands.getSize() - 1);
+		currentCommandIndex.set(lastInteractiveCommands.getSize()); // below the last one: Up gives it
 	}
 
 	/** Bottom pane view: tracks the viewport size, so the terminal fills it without scrollbars */

@@ -638,14 +638,20 @@ public class TerminalPanel extends JPanel {
 		}
 	}
 
+	/** What the program receives: with the marks of a paste (if it asked for them) the lines are not run until Enter */
+	static String pasted(String text, boolean bracketed) {
+		String lines = text.replace("\r\n", "\r").replace('\n', '\r');
+		// the end mark inside the text would close the paste early, and the rest would run as typed
+		while (bracketed && lines.contains("\u001b[201~")) { // again: what is left can make another one
+			lines = lines.replace("\u001b[201~", "");
+		}
+		return bracketed ? "\u001b[200~" + lines + "\u001b[201~" : lines;
+	}
+
 	private void paste() {
 		try {
 			Object data = Toolkit.getDefaultToolkit().getSystemClipboard().getData(DataFlavor.stringFlavor);
-			String text = String.valueOf(data).replace("\r\n", "\r").replace('\n', '\r');
-			if (screen.bracketedPaste) {
-				text = "\u001b[200~" + text + "\u001b[201~";
-			}
-			sendString(text);
+			sendString(pasted(String.valueOf(data), screen.bracketedPaste));
 		} catch (Exception e) {
 			// clipboard without text: nothing to paste
 		}

@@ -41,6 +41,9 @@ public class UpdaterUpdateScenario {
 		Files.write(f.toPath(), content.getBytes(StandardCharsets.UTF_8));
 	}
 
+	@SuppressWarnings("unused")
+	private static java.io.Closeable open;
+
 	public static void main(String[] args) throws Exception {
 		DialogAutoAnswer.configure(args.length > 1 ? args[1] : null, args.length > 2 ? args[2] : null);
 		DialogAutoAnswer.start();
@@ -69,6 +72,22 @@ public class UpdaterUpdateScenario {
 			write("LAUNCHER/Launcher_Configuration.ini", "[APPLICATION_OPTIONS]\njarToLaunch=ScreepT_old.jar\n");
 		write("ScreepT_old.jar", "old");
 		write("keep_me.txt", "personal file");
+		if (mode.startsWith("locked")) {
+			String held = "locked".equals(mode) ? "lib/dep.jar" : "../license.txt";
+			write(held, "old dep");
+			// as an antivirus can keep it: nobody else may read, write or rename it
+			open = java.nio.channels.FileChannel.open(new File(held).toPath(), java.nio.file.StandardOpenOption.READ,
+					com.sun.nio.file.ExtendedOpenOption.NOSHARE_READ, com.sun.nio.file.ExtendedOpenOption.NOSHARE_WRITE, com.sun.nio.file.ExtendedOpenOption.NOSHARE_DELETE);
+		}
+		if ("openlog".equals(mode)) {
+			write("LOG/trace.log", "old log");
+			open = new java.io.FileOutputStream("LOG/trace.log", true); // as log4j does: it cannot be renamed, but it can be written
+		}
+		if ("readonly".equals(mode)) {
+			new File("LAUNCHER/Launcher_Configuration.ini").setReadOnly();
+			write("lib/dep.jar", "old dep");
+			new File("lib/dep.jar").setReadOnly();
+		}
 		write("updater.jar", "updater");
 		write("../Libraries_licenses/Removed_License.html", "old");
 		write("../Libraries_licenses/Kept_License.html", "old");
@@ -79,6 +98,8 @@ public class UpdaterUpdateScenario {
 			files.put("ScreepT_new.jar", "new");
 			files.put("resourcesFilePathsMappings.properties", PropertiesDTO.DEF_PROXY_CONFIG_KEY + "=\nOTHER=new\n");
 			files.put("lib/dep.jar", "dep");
+			if ("openlog".equals(mode))
+				files.put("LOG/trace.log", "new log");
 			files.put("ROOT_DIR_APP_FILES/license.txt", "license");
 			if (!"noini".equals(mode)) {
 				files.put("ROOT_DIR_APP_FILES/Libraries_licenses/Kept_License.html", "new");

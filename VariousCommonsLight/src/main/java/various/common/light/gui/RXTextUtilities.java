@@ -134,83 +134,71 @@ public class RXTextUtilities {
 	}
 
 	/**
-	 * Get text block at current caret position delimited by document start/end or a blank line
+	 * Get text block at current caret position delimited by document start/end or a blank line; on a blank line, the block that
+	 * begins just below. The text given back is exactly the one that is selected.
 	 * @throws BadLocationException
 	 */
 	public static String getCurrentCaretTextBlock(JTextComponent component, String lineSeparator, boolean selectText) throws BadLocationException {
 		if(component == null || StringWorker.isEmpty(component.getText()))
 			return "";
 
-		StringBuilder builder = new StringBuilder();
-
-		// Search back from current line to first blank line (or document start)
-		String temp = "initialized";
-		int line = getLineAtCaret(component);
-		while(line >= 0) {
-			temp = getLineText(component, line, false);
-			if(StringWorker.isEmpty(temp)) {
-				line++;
-				temp = getLineText(component, line, false);
-				break;
-			}
-
-			if(line > 0)
-				line --;
-			else
-				break;
-		}
-		int start = getStartOfLine(component, line);
-
-
-		// Search forward until next blank line, and add to stringBuilder
-		int totLines = getLines(component);
-		int separatorsAdded = 0;
-		while(line < totLines && !StringWorker.isEmpty(temp)) {
-			temp = getLineText(component, line, false);
-
-			if(!StringWorker.isEmpty(temp)) {
-				builder.append(temp);
-
-			} else {
-				line --;
-				break;
-			}
-
-			boolean lastLine = line == totLines - 1;
-			if(line < totLines && !lastLine && !StringWorker.isEmpty(getLineText(component, line+1, false))) {
-				builder.append(lineSeparator);
-				separatorsAdded ++;
-			}
-
-			line ++;
+		int lines = getLines(component);
+		int first = getLineIndexAtCaret(component);
+		if(isBlankLine(component, first)) {
+			first++;
+			if(first >= lines || isBlankLine(component, first))
+				return "";
+		} else {
+			while(first > 0 && !isBlankLine(component, first - 1))
+				first--;
 		}
 
-		String output = builder.toString();
-		int end = start + (output.length() - (lineSeparator.length() * separatorsAdded) + separatorsAdded);
+		int last = first;
+		while(last + 1 < lines && !isBlankLine(component, last + 1))
+			last++;
 
-		if(selectText)
-			setSelection(component, start, end);
-
-		return output;
+		return StringWorker.normalizeStringToEol(getLinesText(component, first, last, selectText), lineSeparator);
 	}
 
 	public static String getCurrentCaretLineText(JTextComponent component, boolean selectText) throws BadLocationException {
 		if(component == null || StringWorker.isEmpty(component.getText()))
 			return "";
 
-		int currLine = getLineAtCaret(component);
-		int start = getStartOfLine(component, currLine);
-		int end = getEndOfLine(component, currLine) - 1;
+		int line = getLineIndexAtCaret(component);
+
+		return getLinesText(component, line, line, selectText);
+	}
+
+	/** From 0 for every component ({@link #getLineAtCaret} is from 0 or from 1) */
+	private static int getLineIndexAtCaret(JTextComponent component) {
+		return component.getDocument().getDefaultRootElement().getElementIndex(component.getCaretPosition());
+	}
+
+	private static boolean isBlankLine(JTextComponent component, int line) throws BadLocationException {
+		return StringWorker.isEmpty(getLinesText(component, line, line, false));
+	}
+
+	/** The lines from first to last (from 0), without the line end of the last one */
+	private static String getLinesText(JTextComponent component, int first, int last, boolean selectText) throws BadLocationException {
+		Element root = component.getDocument().getDefaultRootElement();
+		int start = root.getElement(first).getStartOffset();
+		int end = Math.min(root.getElement(last).getEndOffset(), component.getDocument().getLength());
+		String text = component.getDocument().getText(start, end - start);
+		int length = text.length();
+		if(length > 0 && text.charAt(length - 1) == '\n')
+			length--;
+		if(length > 0 && text.charAt(length - 1) == '\r')
+			length--;
 
 		if(selectText)
-			setSelection(component, start, end);
+			setSelection(component, start, start + length);
 
-		return component.getText(start, end-start);
+		return text.substring(0, length);
 	}
 
 	public static void setSelection(JTextComponent component, int start, int end) {
 		SwingUtilities.invokeLater(() -> {
-			int safeEnd = (end > component.getText().length()) ? component.getText().length() - 1 : end;
+			int safeEnd = Math.min(end, component.getDocument().getLength());
 			int safeStart = (start < 0) ? 0 : start;
 
 			try {

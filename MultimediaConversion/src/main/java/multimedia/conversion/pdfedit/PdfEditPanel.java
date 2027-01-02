@@ -78,6 +78,7 @@ import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
 
+import gui.commons.dialogutils.SaveTarget;
 import multimedia.conversion.gui.PdfEditing;
 
 /**
@@ -915,7 +916,7 @@ public class PdfEditPanel extends JPanel implements PdfEditing {
 
 	@Override
 	public boolean saveAs() {
-		File output = PdfDialogs.chooseOutput(this, session.getTarget());
+		File output = PdfDialogs.chooseOutput(this, SaveTarget.unique(session.getTarget())); // never the original by just pressing Enter
 		return output != null && write(output);
 	}
 

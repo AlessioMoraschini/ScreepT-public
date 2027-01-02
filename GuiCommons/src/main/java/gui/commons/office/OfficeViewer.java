@@ -85,6 +85,17 @@ public final class OfficeViewer extends JFrame {
 		});
 	}
 
+	/** Before the application closes: every window with changes asks about them; false = the user wants to stay */
+	public static boolean confirmUnsavedTables() {
+		for (Window window : Window.getWindows()) {
+			if (window instanceof OfficeViewer && window.isDisplayable() && ((OfficeViewer) window).panel != null
+					&& !((OfficeViewer) window).panel.confirmClose(window)) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	private void choose() {
 		NativeFileChooser chooser = new NativeFileChooser();
 		chooser.setFileSelectionMode(JFileChooser.FILES_ONLY);

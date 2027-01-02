@@ -254,47 +254,32 @@ public class MainStandAloneUpdater {
 					logger.error("", e1);;
 				}
 
-				// Check if there is Root files update to copy one level up
-				File rootDirUpdates = new File(updatesFolder.getAbsolutePath() + File.separator + KEY_ROOT_FILES_UPDATES_DIR);
-				if(rootDirUpdates.exists()) {
-					try {
-						updateProgressMonitor.update(50, "Updating licenses and launcher...", true);
-						FileWorker.copyDirectoryContents(rootDirUpdates, mainRootDirectory);
-						removeOldLicenses(new File(rootDirUpdates, LICENSES_DIR), new File(mainRootDirectory, LICENSES_DIR));
-						boolean deleted = FileWorker.deleteDirContentInclRoot(rootDirUpdates);
-						if(deleted)
-							logger.info(rootDirUpdates.getAbsolutePath() + " copied and deleted.");
-						else
-							logger.warn("Something may be not copied and/or deleted.");
-					} catch (Exception e) {
-						logger.error("", e);
-					}
-				}
-
-				try {
-					Thread.sleep(2000);
-				} catch (Exception e1) {
-					logger.error("", e1);
-				}
 				// replace existing files matching with updates (don't touch user personal files)
 				String msg = "Copying content of " + updatesFolder + " into " + generalApplicationFolder;
 				updateProgressMonitor.update(70, msg, true);
 				logger.info(msg);
 				java.util.Set<String> previousProgramFiles = AppIntegrity.listed(generalApplicationFolder);
-				copyUntilComplete(updatesFolder, generalApplicationFolder);
+				copyUntilComplete(updatesFolder, generalApplicationFolder); // also the files of the folder above: one version or the other, never half
+				// at once: if the PC stops between the two, the launcher looks for a jar that is not of the installed version and refuses to start
+				boolean newJarIsStarted = saveNewJarRef(resourcesFilePathsMappings, newJar);
 				try {
-					AppIntegrity.removeLeftovers(generalApplicationFolder, previousProgramFiles);
+					if (newJarIsStarted) { // among the leftovers there is the old jar
+						AppIntegrity.removeLeftovers(generalApplicationFolder, previousProgramFiles);
+					}
 				} catch (IOException e) {
 					logger.error("Cannot remove program files of the previous version", e);
 				}
 
+				removeOldLicenses(new File(new File(updatesFolder, KEY_ROOT_FILES_UPDATES_DIR), LICENSES_DIR), new File(mainRootDirectory, LICENSES_DIR));
+
 				logger.info("Updating configuration...");
 				updateProgressMonitor.update(85, 100, "Updating configuration...");
 				restorePropertiesToKeep(backupProperties, MAIN_APP_PROPERTIES_PATH);
-				saveNewJarRef(resourcesFilePathsMappings, newJar);
 
 				// same name (update to the very same version): deleting it would remove the new jar just copied
-				if (oldJar != null && !oldJar.getName().equals(newJar.getName())) {
+				if (!newJarIsStarted) {
+					logger.error("the launcher still starts the old jar: not deleted");
+				} else if (oldJar != null && !oldJar.getName().equals(newJar.getName())) {
 					logger.info("deleting old jar...");
 					FileUtils.deleteQuietly(oldJar);
 				} else {
@@ -351,11 +336,281 @@ public class MainStandAloneUpdater {
 	private static void copyUntilComplete(File from, File to) throws IOException {
 		while (true) {
 			try {
-				FileWorker.copyDirectoryContents(from, to);
+				installAllOrNothing(from, to);
 				return;
 			} catch (IOException e) {
 				logger.error("Update not copied completely", e);
 				if (!dialogHelper.yesOrNo(I18n.fmt("msg.update_copy_retry_q", e.getMessage()), I18n.t("msg.update_copy_retry_title"))) {
+					throw e;
+				}
+			}
+		}
+	}
+
+	/**
+	 * Every new file is first copied beside (a full disk stops here, nothing is touched yet), then takes its place while the old one is put
+	 * aside. If one cannot, the old files go back: who gives up keeps the previous version working, not a mix of two.
+	 *
+	 * @param to the application folder: what is in {@value #KEY_ROOT_FILES_UPDATES_DIR} goes in the one that contains it
+	 */
+	static void installAllOrNothing(File from, File to) throws IOException {
+		File work = new File(from.getAbsoluteFile().getParentFile(), from.getName() + ".install");
+		File staged = new File(work, "new");
+		File previous = new File(work, "previous");
+		putBack(previous, to, oldFilesNotBack);
+		oldFilesNotBack = false;
+		FileWorker.deleteDirContentInclRoot(work);
+		List<File[]> done = new ArrayList<>();
+		try {
+			FileWorker.copyDirectoryContents(from, staged);
+			Patience patience = new Patience(FREE_FILES_TOTAL_MILLIS); // an antivirus holds one after the other
+			List<File> files = FileWorker.getAllContent(staged, various.common.light.files.CustomFileFilters.ALL_FOUND);
+			java.util.Set<String> checked = new java.util.HashSet<>(AppIntegrity.listed(staged)); // the names in the signed lists, new and old
+			checked.addAll(AppIntegrity.listed(to));
+			java.util.function.ToIntFunction<File> turn = file -> turn(staged.toPath().relativize(file.toPath()).toString(), checked);
+			files.sort(java.util.Comparator.comparingInt(turn));
+			List<File[]> last = new ArrayList<>();
+			for (File file : files) {
+				String path = staged.toPath().relativize(file.toPath()).toString();
+				File target = target(to, path);
+				if (target.isFile() && sameContent(file, target)) {
+					continue;
+				}
+				File old = target.exists() ? new File(previous, path) : null;
+				boolean needed = turn.applyAsInt(file) > 0 || isProgram(target);
+				try {
+					target.getParentFile().mkdirs();
+					if (old != null) {
+						FileWorker.keepPermissions(target, file); // ScreepT.sh must still be executable
+						old.getParentFile().mkdirs();
+						if (needed) {
+							copyAside(target, old, patience);
+						} else {
+							putAside(target, old, patience);
+						}
+					}
+					if (needed) {
+						flush(file);
+					}
+					if (turn.applyAsInt(file) > 0) {
+						last.add(new File[] { file, target, old });
+						continue;
+					}
+					done.add(new File[] { target, old });
+					if (needed) {
+						replace(file, target, patience);
+					} else {
+						put(file, target, patience);
+					}
+				} catch (IOException e) {
+					throw notCopied(path, e);
+				}
+			}
+			for (File[] one : last) { // all ready: one after the other, without slow steps between them
+				done.add(new File[] { one[1], one[2] });
+				try {
+					replace(one[0], one[1], patience);
+				} catch (IOException e) {
+					throw notCopied(staged.toPath().relativize(one[0].toPath()).toString(), e);
+				}
+			}
+		} catch (Throwable e) { // also without memory
+			boolean allBack = true;
+			for (int i = done.size() - 1; i >= 0; i--) {
+				File target = done.get(i)[0], old = done.get(i)[1];
+				try {
+					if (old != null && target.isFile() && sameContent(old, target)) {
+						continue; // it was only copied aside
+					}
+					if (old != null) {
+						put(old, target, new Patience(FREE_FILES_MILLIS));
+					} else if (target.exists()) { // deleteIfExists fails on Linux when the parent is a file
+						java.nio.file.Files.delete(target.toPath());
+					}
+				} catch (IOException | RuntimeException lost) {
+					allBack = false;
+					oldFilesNotBack = true;
+					logger.error("The previous file is still in " + old + ", not in " + target, lost);
+				}
+			}
+			FileWorker.deleteDirContentInclRoot(allBack ? work : staged); // on a full disk every byte counts
+			throw e;
+		}
+		FileWorker.deleteDirContentInclRoot(work);
+	}
+
+	private static IOException notCopied(String path, IOException e) {
+		return new IOException("Not copied: " + path + " (" + e.getMessage() + ")", e);
+	}
+
+	/**
+	 * If the PC stops in the middle, what starts next must offer the update again: the version is written in the properties, so they
+	 * are the last. Just before, and close together, the files the start checks, and the signed list they are checked against.
+	 */
+	private static int turn(String path, java.util.Set<String> checked) {
+		if (path.equals(MAIN_APP_PROPERTIES_PATH)) {
+			return 3;
+		}
+		return path.startsWith(AppIntegrity.FILE_NAME) ? 2 : path.equals(MAIN_LAUNCHER_JAR) || checked.contains(path.replace(File.separatorChar, '/')) ? 1 : 0;
+	}
+
+	/** @return false also when it cannot be read: who replaces it waits, or tells which file it is */
+	private static boolean sameContent(File a, File b) {
+		try {
+			return FileUtils.contentEquals(a, b);
+		} catch (IOException e) {
+			return false;
+		}
+	}
+
+	private static File target(File to, String path) {
+		java.nio.file.Path relative = java.nio.file.Paths.get(path);
+		return relative.getNameCount() > 1 && relative.startsWith(KEY_ROOT_FILES_UPDATES_DIR)
+				? new File(to.getAbsoluteFile().getParentFile(), relative.subpath(1, relative.getNameCount()).toString())
+				: new File(to, path);
+	}
+
+	/** The last try could not put all the old files back: until they are, the ones put aside are the only ones */
+	private static boolean oldFilesNotBack;
+
+	/**
+	 * What a try that was interrupted left put aside can be the only copy of an installed file
+	 *
+	 * @param all also over the files that are there: not after the PC stopped, because meanwhile they can have changed
+	 */
+	private static void putBack(File previous, File to, boolean all) throws IOException {
+		if (!previous.isDirectory()) {
+			return;
+		}
+		for (File old : FileWorker.getAllContent(previous, various.common.light.files.CustomFileFilters.ALL_FOUND)) {
+			File target = target(to, previous.toPath().relativize(old.toPath()).toString());
+			if (!target.exists() || all && !sameContent(old, target)) {
+				target.getParentFile().mkdirs();
+				try {
+					whenFree(() -> replaceWithCopy(old, target), new Patience(FREE_FILES_MILLIS));
+				} catch (IOException e) {
+					throw notCopied(target.getName(), e);
+				}
+			}
+		}
+	}
+
+	/** How long to wait for files that the ScreepT just closed, or an antivirus, still keeps in use */
+	static long FREE_FILES_MILLIS = 5000;
+	/** In all: with many files in use the user is asked, not left waiting */
+	static final long FREE_FILES_TOTAL_MILLIS = 60000;
+
+	/** A file open in another program (a log) often cannot be moved, but it can be copied and written in place. Not a program: who runs it would break */
+	private static boolean isProgram(File file) {
+		return file.getName().toLowerCase(java.util.Locale.ROOT).matches(".*\\.(jar|exe|dll|bat|sh|cmd|command)");
+	}
+
+	private static void putAside(File file, File old, Patience patience) throws IOException {
+		try {
+			move(file, old, patience);
+		} catch (IOException e) {
+			if (isProgram(file)) {
+				throw e;
+			}
+			FileUtils.copyFile(file, old);
+		}
+	}
+
+	/**
+	 * Without these files nothing starts, and an empty properties file is made where it is missing: if the PC stops between the old and
+	 * the new one there must always be one of the two. So the old one stays in its place, and the new one replaces it in one step.
+	 */
+	private static void copyAside(File file, File old, Patience patience) throws IOException {
+		whenFree(() -> FileUtils.copyFile(file, old), patience);
+		flush(old);
+		FileWorker.keepPermissions(file, old);
+		if (!file.canWrite()) {
+			file.setWritable(true); // Windows does not replace a read only file
+		}
+	}
+
+	/** In one step, and never written in place: if it cannot, the old file is still there, whole */
+	private static void replace(File file, File target, Patience patience) throws IOException {
+		whenFree(() -> {
+			try {
+				java.nio.file.Files.move(file.toPath(), target.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+			} catch (java.nio.file.AtomicMoveNotSupportedException otherDisk) { // the folder is a link
+				replaceWithCopy(file, target);
+			}
+		}, patience);
+	}
+
+	/** The copy is made beside, and takes the place of the other in one step */
+	private static void replaceWithCopy(File file, File target) throws IOException {
+		File beside = new File(target.getPath() + ".new");
+		try {
+			FileUtils.copyFile(file, beside);
+			flush(beside);
+			FileWorker.keepPermissions(file, beside);
+			java.nio.file.Files.move(beside.toPath(), target.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+		} finally {
+			beside.delete();
+		}
+	}
+
+	/** On the disk, not only in its cache: without power a file just renamed can be empty */
+	private static void flush(File file) {
+		try (java.nio.channels.FileChannel channel = java.nio.channels.FileChannel.open(file.toPath(), java.nio.file.StandardOpenOption.WRITE)) {
+			channel.force(true);
+		} catch (IOException e) {
+			logger.warn("This disk cannot be told to write at once: " + file, e);
+		}
+	}
+
+	private static void put(File file, File target, Patience patience) throws IOException {
+		try {
+			move(file, target, patience);
+		} catch (IOException e) {
+			if (isProgram(target)) {
+				throw e;
+			}
+			FileUtils.copyFile(file, target);
+		}
+	}
+
+	private static void move(File from, File to, Patience patience) throws IOException {
+		whenFree(() -> {
+			try {
+				java.nio.file.Files.move(from.toPath(), to.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+			} catch (java.nio.file.AtomicMoveNotSupportedException otherDisk) {
+				java.nio.file.Files.move(from.toPath(), to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+			}
+		}, patience);
+	}
+
+	private interface FileAction {
+		void run() throws IOException;
+	}
+
+	/** The time left to wait for files in use: only the waiting counts, not the work of a slow disk */
+	private static final class Patience {
+		private long left;
+
+		Patience(long millis) {
+			left = millis;
+		}
+	}
+
+	private static void whenFree(FileAction action, Patience patience) throws IOException {
+		long deadline = System.currentTimeMillis() + Math.min(FREE_FILES_MILLIS, patience.left);
+		while (true) {
+			try {
+				action.run();
+				return;
+			} catch (IOException e) {
+				if (System.currentTimeMillis() >= deadline) {
+					throw e;
+				}
+				try {
+					Thread.sleep(250);
+					patience.left -= 250;
+				} catch (InterruptedException stop) {
+					Thread.currentThread().interrupt();
 					throw e;
 				}
 			}
@@ -399,7 +654,7 @@ public class MainStandAloneUpdater {
 				!curr.getName().endsWith(UpdateTrust.SIGNATURE_SUFFIX)) {
 
 				try {
-					String hash = ChecksumHasher.getFileHashBuffered(curr.getName(), downloadsHashFunc, true);
+					String hash = publishedHash(curr);
 					manifestProps.saveCommentedProperty(curr.getName(), hash);
 					manifestProps.readFromFile();
 					if(!manifestProps.getProperty(curr.getName(), "").equals(hash)) {
@@ -415,6 +670,11 @@ public class MainStandAloneUpdater {
 		}
 
 		return toUpload;
+	}
+
+	/** The hash that goes in the manifest. A file that cannot be read stops here: with an empty hash everybody would refuse the update */
+	static String publishedHash(File file) throws Exception {
+		return ChecksumHasher.getReadableFileHash(file, downloadsHashFunc, updater.UpdatesManager.READ_WAIT_MILLIS);
 	}
 
 	/** The zip of the folder in the current one; an incomplete zip (null) stops here, before it is hashed and uploaded */
@@ -512,10 +772,10 @@ public class MainStandAloneUpdater {
 				PropertiesManager manifestProps = new PropertiesManager(UPDATES_PROPERTIES_FILE);
 
 				if (updaterJarFile.exists()) {
-					String updaterHash = ChecksumHasher.getFileHashBuffered(THIS_JAR_PATH, downloadsHashFunc, true);
+					String updaterHash = publishedHash(updaterJarFile);
 					manifestProps.saveCommentedProperty(THIS_JAR_PATH, updaterHash);
 				}
-				String hash = ChecksumHasher.getFileHashBuffered(releaseFolderOrZip, downloadsHashFunc, true);
+				String hash = publishedHash(releaseFolderOrZip);
 				manifestProps.saveCommentedProperty(releaseFolderOrZip.getName(), hash);
 				manifestProps.saveAllProperties();
 				manifestProps.readFromFile();
@@ -550,15 +810,19 @@ public class MainStandAloneUpdater {
 		}
 	}
 
-	private static void saveNewJarRef(PropertiesManager resourcesFilePathsMappings, File newJar) {
+	/** @return false if the launcher still starts the old jar */
+	private static boolean saveNewJarRef(PropertiesManager resourcesFilePathsMappings, File newJar) {
 		try {
 			String DEFAULT_LAUNCHER_INI_PATH = resourcesFilePathsMappings.getProperty(MainStandAloneUpdater.KEY_DEFAULT_LAUNCHER_INI_PATH, "LAUNCHER/Launcher_Configuration.ini");
+			new File(DEFAULT_LAUNCHER_INI_PATH).setWritable(true);
 			Wini iniLauncherConfig = new Wini(new File(DEFAULT_LAUNCHER_INI_PATH));
 
 			iniLauncherConfig.put("APPLICATION_OPTIONS", "jarToLaunch", newJar.getName());
-			iniLauncherConfig.store();
+			FileWorker.saveSafely(iniLauncherConfig.getFile(), iniLauncherConfig::store);
+			return true;
 		} catch (Exception e) {
 			logger.error("Cannot save new jar reference", e);
+			return false;
 		}
 	}
 

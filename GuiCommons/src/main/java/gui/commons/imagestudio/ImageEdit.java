@@ -21,8 +21,10 @@ package gui.commons.imagestudio;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.color.ColorSpace;
 import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
+import java.awt.image.ColorModel;
 import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -355,9 +357,15 @@ public final class ImageEdit {
 				int p = a[i];
 				int q = b[i];
 				int alpha = clamp((p >>> 24) * keep + (q >>> 24) * amount);
-				int r = clamp(((p >> 16) & 0xff) * keep + ((q >> 16) & 0xff) * amount);
-				int g = clamp(((p >> 8) & 0xff) * keep + ((q >> 8) & 0xff) * amount);
-				int bl = clamp((p & 0xff) * keep + (q & 0xff) * amount);
+				double wp = keep;
+				double wq = amount;
+				if (p >>> 24 != q >>> 24) { // the less visible one gives less color
+					wp = (p >>> 24) * keep / Math.max(1e-9, (p >>> 24) * keep + (q >>> 24) * amount);
+					wq = 1.0 - wp;
+				}
+				int r = clamp(((p >> 16) & 0xff) * wp + ((q >> 16) & 0xff) * wq);
+				int g = clamp(((p >> 8) & 0xff) * wp + ((q >> 8) & 0xff) * wq);
+				int bl = clamp((p & 0xff) * wp + (q & 0xff) * wq);
 				a[i] = (alpha << 24) | (r << 16) | (g << 8) | bl;
 			}
 		});
@@ -488,6 +496,36 @@ public final class ImageEdit {
 		BufferedImage a = argb(img);
 		// the raster gives the packed pixels as they are: getRGB converts them one by one and took most of the time of a filter
 		return (int[]) a.getRaster().getDataElements(0, 0, a.getWidth(), a.getHeight(), new int[a.getWidth() * a.getHeight()]);
+	}
+
+	private static boolean isOpaque(int[] px) {
+		for (int p : px) {
+			if (p >>> 24 != 255) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** Averages are made on these: the color hidden in an invisible pixel (black, usually) must not darken the visible ones beside it */
+	private static int[] premultiplied(int[] px) {
+		int[] out = new int[px.length];
+		for (int i = 0; i < px.length; i++) {
+			int p = px[i];
+			int a = p >>> 24;
+			out[i] = a << 24 | ((p >> 16 & 0xff) * a + 127) / 255 << 16 | ((p >> 8 & 0xff) * a + 127) / 255 << 8 | ((p & 0xff) * a + 127) / 255;
+		}
+		return out;
+	}
+
+	private static void straight(int[] px) {
+		for (int i = 0; i < px.length; i++) {
+			int p = px[i];
+			int a = p >>> 24;
+			if (a != 0 && a != 255) {
+				px[i] = a << 24 | level((p >> 16 & 0xff) * 255, a) << 16 | level((p >> 8 & 0xff) * 255, a) << 8 | level((p & 0xff) * 255, a);
+			}
+		}
 	}
 
 	private static BufferedImage fromPixels(int[] px, int w, int h) {
@@ -846,6 +884,7 @@ public final class ImageEdit {
 			}
 		}
 		final int count = used;
+		final boolean opaque = isOpaque(px);
 		IntStream.range(margin, Math.max(margin, h - margin)).parallel().forEach(y -> {
 			for (int i = y * w + margin, end = (y + 1) * w - margin; i < end; i++) {
 				int a = 0;
@@ -855,12 +894,18 @@ public final class ImageEdit {
 				for (int k = 0; k < count; k++) {
 					int p = px[i + offsets[k]];
 					int weight = weights[k];
-					a += (p >>> 24) * weight;
+					if (!opaque) { // an invisible neighbour has no color to give
+						weight *= p >>> 24;
+						a += weight;
+					} else {
+						a += 255 * weight;
+					}
 					r += (p >> 16 & 0xff) * weight;
 					g += (p >> 8 & 0xff) * weight;
 					b += (p & 0xff) * weight;
 				}
-				out[i] = level(a, divisor) << 24 | level(r, divisor) << 16 | level(g, divisor) << 8 | level(b, divisor);
+				int total = opaque ? divisor : Math.max(1, a);
+				out[i] = level(a, divisor) << 24 | level(r, total) << 16 | level(g, total) << 8 | level(b, total);
 			}
 		});
 		return fromPixels(out, w, h);
@@ -886,14 +931,16 @@ public final class ImageEdit {
 				for (int y = by; y < ey; y++) {
 					for (int x = bx; x < ex; x++) {
 						int p = px[y * w + x];
-						a += p >>> 24;
-						r += (p >> 16) & 0xff;
-						g += (p >> 8) & 0xff;
-						b += p & 0xff;
+						int alpha = p >>> 24;
+						a += alpha;
+						r += (p >> 16 & 0xff) * alpha;
+						g += (p >> 8 & 0xff) * alpha;
+						b += (p & 0xff) * alpha;
 						n++;
 					}
 				}
-				int avg = ((int) (a / n) << 24) | ((int) (r / n) << 16) | ((int) (g / n) << 8) | (int) (b / n);
+				long visible = Math.max(1, a);
+				int avg = ((int) (a / n) << 24) | ((int) (r / visible) << 16) | ((int) (g / visible) << 8) | (int) (b / visible);
 				for (int y = by; y < ey; y++) {
 					Arrays.fill(px, y * w + bx, y * w + ex, avg);
 				}
@@ -1009,13 +1056,13 @@ public final class ImageEdit {
 			for (int x = 0; x < w; x++) {
 				int i = y * w + x;
 				if (x == 0 || y == 0 || x == w - 1 || y == h - 1) {
-					out[i] = 0xff000000;
+					out[i] = px[i] & 0xff000000;
 					continue;
 				}
 				int gx = -gray[i - w - 1] - 2 * gray[i - 1] - gray[i + w - 1] + gray[i - w + 1] + 2 * gray[i + 1] + gray[i + w + 1];
 				int gy = -gray[i - w - 1] - 2 * gray[i - w] - gray[i - w + 1] + gray[i + w - 1] + 2 * gray[i + w] + gray[i + w + 1];
 				int v = clamp(Math.sqrt((double) gx * gx + (double) gy * gy));
-				out[i] = 0xff000000 | (v << 16) | (v << 8) | v;
+				out[i] = (px[i] & 0xff000000) | (v << 16) | (v << 8) | v;
 			}
 		});
 		return fromPixels(out, w, h);
@@ -1031,11 +1078,11 @@ public final class ImageEdit {
 			for (int x = 0; x < w; x++) {
 				int i = y * w + x;
 				if (x == 0 || y == 0 || x == w - 1 || y == h - 1) {
-					out[i] = 0xff808080;
+					out[i] = (px[i] & 0xff000000) | 0x808080;
 					continue;
 				}
 				int v = clamp(128 + (-2 * gray[i - w - 1] - gray[i - w] - gray[i - 1] + gray[i + 1] + gray[i + w] + 2 * gray[i + w + 1]) / 2.0);
-				out[i] = 0xff000000 | (v << 16) | (v << 8) | v;
+				out[i] = (px[i] & 0xff000000) | (v << 16) | (v << 8) | v;
 			}
 		});
 		return fromPixels(out, w, h);
@@ -1047,10 +1094,14 @@ public final class ImageEdit {
 		int h = src.getHeight();
 		int[] px = pixels(src);
 		int[] hist = new int[256];
+		int visible = 0;
 		for (int p : px) {
-			hist[(int) (0.299 * ((p >> 16) & 0xff) + 0.587 * ((p >> 8) & 0xff) + 0.114 * (p & 0xff))]++;
+			if (p >>> 24 != 0) { // the invisible pixels are black in the file
+				hist[(int) (0.299 * ((p >> 16) & 0xff) + 0.587 * ((p >> 8) & 0xff) + 0.114 * (p & 0xff))]++;
+				visible++;
+			}
 		}
-		long cut = Math.max(1, (long) (px.length * 0.005));
+		long cut = Math.max(1, (long) (visible * 0.005));
 		int lo = 0;
 		long acc = 0;
 		while (lo < 254 && (acc += hist[lo]) < cut) {
@@ -1137,8 +1188,13 @@ public final class ImageEdit {
 	/** Two box blurs in both directions: close to a Gaussian blur of that radius, in linear time */
 	private static int[] blurPixels(int[] px, int w, int h, int radius) {
 		int r = clampInt(radius, 1, Math.max(1, Math.min(w, h) / 2 - 1));
-		int[] a = boxPass(boxPass(px, w, h, r, true), w, h, r, false);
-		return boxPass(boxPass(a, w, h, r, true), w, h, r, false);
+		boolean opaque = isOpaque(px);
+		int[] a = boxPass(boxPass(opaque ? px : premultiplied(px), w, h, r, true), w, h, r, false);
+		int[] blurred = boxPass(boxPass(a, w, h, r, true), w, h, r, false);
+		if (!opaque) {
+			straight(blurred);
+		}
+		return blurred;
 	}
 
 	/** Unsharp mask: the difference from the blurred copy is added back; the radius sets the size of what is sharpened */
@@ -1396,7 +1452,7 @@ public final class ImageEdit {
 			for (int x = 0; x < w; x++) {
 				int i = y * w + x;
 				if (x == 0 || y == 0 || x == w - 1 || y == h - 1) {
-					out[i] = 0xff0a0a14;
+					out[i] = (px[i] & 0xff000000) | 0x0a0a14;
 					continue;
 				}
 				int gx = -gray[i - w - 1] - 2 * gray[i - 1] - gray[i + w - 1] + gray[i - w + 1] + 2 * gray[i + 1] + gray[i + w + 1];
@@ -1404,7 +1460,7 @@ public final class ImageEdit {
 				double mag = Math.sqrt((double) gx * gx + (double) gy * gy);
 				double v = Math.min(1.0, Math.pow(mag / 220.0, 0.7));
 				int color = hsv(Math.atan2(gy, gx) / (2 * Math.PI) + 0.5, 1, v, 0xff000000);
-				out[i] = 0xff000000 | Math.max(0x0a, color >> 16 & 0xff) << 16 | Math.max(0x0a, color >> 8 & 0xff) << 8 | Math.max(0x14, color & 0xff);
+				out[i] = (px[i] & 0xff000000) | Math.max(0x0a, color >> 16 & 0xff) << 16 | Math.max(0x0a, color >> 8 & 0xff) << 8 | Math.max(0x14, color & 0xff);
 			}
 		});
 		return fromPixels(out, w, h);
@@ -1428,11 +1484,19 @@ public final class ImageEdit {
 		int p10 = px[y0 * w + x1];
 		int p01 = px[y1 * w + x0];
 		int p11 = px[y1 * w + x1];
-		int result = 0;
-		for (int shift = 24; shift >= 0; shift -= 8) {
-			double top = ((p00 >>> shift) & 0xff) * (1 - ax) + ((p10 >>> shift) & 0xff) * ax;
-			double bottom = ((p01 >>> shift) & 0xff) * (1 - ax) + ((p11 >>> shift) & 0xff) * ax;
-			result |= clamp(top * (1 - ay) + bottom * ay) << shift;
+		// a pixel counts as much as it is visible: the color under the transparent ones (black, usually) made a dark edge
+		double w00 = (p00 >>> 24) * (1 - ax) * (1 - ay);
+		double w10 = (p10 >>> 24) * ax * (1 - ay);
+		double w01 = (p01 >>> 24) * (1 - ax) * ay;
+		double w11 = (p11 >>> 24) * ax * ay;
+		double alpha = w00 + w10 + w01 + w11;
+		if (alpha <= 0) {
+			return p00 & 0xffffff;
+		}
+		int result = clamp(alpha) << 24;
+		for (int shift = 16; shift >= 0; shift -= 8) {
+			double sum = ((p00 >>> shift) & 0xff) * w00 + ((p10 >>> shift) & 0xff) * w10 + ((p01 >>> shift) & 0xff) * w01 + ((p11 >>> shift) & 0xff) * w11;
+			result |= clamp(sum / alpha) << shift;
 		}
 		return result;
 	}
@@ -1628,7 +1692,34 @@ public final class ImageEdit {
 			return PsdReader.read(file).image;
 		}
 		BufferedImage image = ImageIO.read(file);
-		return image == null ? null : upright(image, MetadataStripper.orientation(file));
+		return image == null ? null : upright(trueGray(image), MetadataStripper.orientation(file));
+	}
+
+	/** A gray picture with transparency would be drawn lighter than it is: Java takes its values as linear light, files mean the usual gamma */
+	private static BufferedImage trueGray(BufferedImage src) {
+		ColorModel colors = src.getColorModel();
+		if (src.getType() != BufferedImage.TYPE_CUSTOM || !colors.hasAlpha() || colors.isAlphaPremultiplied() || colors.getNumComponents() != 2
+				|| colors.getColorSpace().getType() != ColorSpace.TYPE_GRAY) {
+			return src;
+		}
+		int w = src.getWidth();
+		int h = src.getHeight();
+		int grayShift = colors.getComponentSize(0) - 8;
+		int alphaShift = colors.getComponentSize(1) - 8;
+		if (grayShift < 0 || alphaShift < 0) {
+			return src;
+		}
+		BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+		int[] samples = new int[w * 2];
+		int[] row = new int[w];
+		for (int y = 0; y < h; y++) {
+			src.getRaster().getPixels(0, y, w, 1, samples);
+			for (int x = 0; x < w; x++) {
+				row[x] = (samples[2 * x + 1] >> alphaShift) << 24 | (samples[2 * x] >> grayShift) * 0x010101;
+			}
+			out.setRGB(0, y, w, 1, row, 0, w);
+		}
+		return out;
 	}
 
 	public static boolean isImageFile(File file) {

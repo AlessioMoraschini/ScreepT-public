@@ -70,7 +70,8 @@ class PageBufferPinner {
 
 	void stop() {
 		timer.stop();
-		pinned.keySet().removeIf(page -> SwingUtilities.isDescendingFrom(page, root));
+		// closing the document already took its pages out of the viewer: they would keep the whole window in memory
+		pinned.keySet().removeIf(page -> !page.isDisplayable() || SwingUtilities.isDescendingFrom(page, root));
 	}
 
 	private void pinVisiblePages() {

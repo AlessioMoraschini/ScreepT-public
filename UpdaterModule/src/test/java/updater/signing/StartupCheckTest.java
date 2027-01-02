@@ -106,6 +106,64 @@ public class StartupCheckTest {
 		assertNull(StartupCheck.problem(app, "1.0.1", false));
 	}
 
+	/** The PC stopped after the new files and before the launcher settings: it still names the jar of before */
+	@Test
+	public void afterACutUpdateTheSignedJarIsTheOneToStart() throws Exception {
+		write("ScreepT_0.9.136.jar", "previous version");
+		assertNotNull(StartupCheck.problem(app, "1.0.0", false, "ScreepT_0.9.136.jar"));
+		assertEquals("ScreepT_1.0.0.jar", StartupCheck.jarOfCutUpdate(app, "ScreepT_0.9.136.jar"));
+		assertNull("already right", StartupCheck.jarOfCutUpdate(app, "ScreepT_1.0.0.jar"));
+		assertNull("newer: not an update that was cut", StartupCheck.jarOfCutUpdate(app, "ScreepT_1.0.1.jar"));
+		assertNull("somebody's jar", StartupCheck.jarOfCutUpdate(app, "other.jar"));
+		assertNull("another folder", StartupCheck.jarOfCutUpdate(app, "../ScreepT_0.9.136.jar"));
+		write("helper.jar", "foreign");
+		assertNull("the files are not the signed ones", StartupCheck.jarOfCutUpdate(app, "ScreepT_0.9.136.jar"));
+	}
+
+	/** They would stay for ever: no later update knows them */
+	@Test
+	public void theJarsOfOlderVersionsAreLeftovers() throws Exception {
+		write("ScreepT_0.9.136.jar", "previous version");
+		write("ScreepT_1.0.1.jar", "newer");
+		write("other.jar", "not of ScreepT");
+		assertEquals(Collections.singletonList(new File(app, "ScreepT_0.9.136.jar")), StartupCheck.leftoverJars(app, "ScreepT_1.0.0.jar"));
+		assertTrue("the one in use is not a signed file", StartupCheck.leftoverJars(app, "ScreepT_1.0.1.jar").isEmpty());
+		assertTrue(StartupCheck.leftoverJars(app, "other.jar").isEmpty());
+		assertTrue(new File(app, AppIntegrity.FILE_NAME).delete());
+		assertTrue("no list: nothing is touched", StartupCheck.leftoverJars(app, "ScreepT_1.0.0.jar").isEmpty());
+	}
+
+	/** It chooses a jar: never one that the signature does not cover */
+	@Test
+	public void afterACutUpdateNothingElseIsEverStarted() throws Exception {
+		String old = "ScreepT_0.9.136.jar", right = "ScreepT_1.0.0.jar";
+		write(old, "previous version");
+		write("ScreepT_9.9.9.jar", "not in the list");
+		assertEquals(right, StartupCheck.jarOfCutUpdate(app, old));
+		assertNull(StartupCheck.jarOfCutUpdate(app, "ScreepT_9.9.9.jar"));
+		for (String name : new String[] { "", ".", "ScreepT_.jar", "ScreepT_..jar", "ScreepT_99999999999999999999.jar", "screept_0.9.136.jar", old + " ", old + "\n", "./" + old, old + ":x", "\u0000" }) {
+			String jar = StartupCheck.jarOfCutUpdate(app, name);
+			assertTrue(name, jar == null || jar.equals(right));
+		}
+		File sig = new File(app, AppIntegrity.FILE_NAME + UpdateTrust.SIGNATURE_SUFFIX);
+		byte[] signature = Files.readAllBytes(sig.toPath());
+		Files.write(sig.toPath(), new byte[64]);
+		assertNull("not signed", StartupCheck.jarOfCutUpdate(app, old));
+		Files.write(sig.toPath(), signature);
+		write(right, "changed");
+		assertNull("the new jar was changed", StartupCheck.jarOfCutUpdate(app, old));
+
+		File outside = tmp.newFile("any.jar");
+		Files.write(outside.toPath(), "app".getBytes(StandardCharsets.UTF_8));
+		assertTrue(new File(app, right).delete());
+		try {
+			Files.createSymbolicLink(new File(app, right).toPath(), outside.toPath());
+		} catch (java.io.IOException | UnsupportedOperationException e) {
+			return; // Windows without the right to make links
+		}
+		assertNull("a link to another folder", StartupCheck.jarOfCutUpdate(app, old));
+	}
+
 	@Test
 	public void deletingTheSignatureIsNotAWayIn() {
 		assertTrue(new File(app, AppIntegrity.FILE_NAME + UpdateTrust.SIGNATURE_SUFFIX).delete());

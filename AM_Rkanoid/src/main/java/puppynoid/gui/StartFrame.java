@@ -19,6 +19,7 @@ import javax.swing.JLabel;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import javax.swing.text.JTextComponent;
 
 import puppynoid.om.Difficulty;
@@ -118,6 +119,11 @@ public class StartFrame extends JFrame {
 		addWindowListener(new WindowAdapter() {
 
 			@Override
+			public void windowOpened(WindowEvent e) {
+				SwingUtilities.invokeLater(StartFrame.this::growToContent); // after the interface size has enlarged the texts
+			}
+
+			@Override
 			public void windowClosed(WindowEvent e) {
 				instance = null;
 			}
@@ -125,6 +131,17 @@ public class StartFrame extends JFrame {
 		});
 
 		instance = this;
+	}
+
+	/** With a big interface the start button would be under the edge of the window */
+	private void growToContent() {
+		setPreferredSize(null);
+		Dimension wanted = getPreferredSize();
+		if (wanted.width > getWidth() || wanted.height > getHeight()) {
+			setSize(Math.max(wanted.width, getWidth()), Math.max(wanted.height, getHeight()));
+			ScreenMemory.centerOnLastScreen(this);
+			validate();
+		}
 	}
 
 	/** Keys guide shown on top of the start window */

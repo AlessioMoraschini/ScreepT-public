@@ -580,12 +580,14 @@ public class BatchDialog extends JDialog {
 		private final ImageSettings snapshot;
 		private final int collision;
 		private final Set<String> usedInRun = new HashSet<String>();
+		private final SourceFiles originals;
 		/** Names of the images that failed, for the final message */
 		private final List<String> failures = java.util.Collections.synchronizedList(new ArrayList<String>());
 		private volatile boolean stopped;
 
 		BatchWorker(List<File> sources, File folder, ImageSettings snapshot, int collision) {
 			this.sources = sources;
+			this.originals = new SourceFiles(sources);
 			this.folder = folder;
 			this.snapshot = snapshot;
 			this.collision = collision;
@@ -611,7 +613,7 @@ public class BatchDialog extends JDialog {
 						ImageEdit.write(ImageEdit.apply(image, snapshot), target, snapshot);
 						done++;
 					}
-				} catch (Exception e) {
+				} catch (Exception | OutOfMemoryError e) { // one huge picture does not stop the others
 					failed++;
 					failures.add(source.getName());
 					logger.error("Batch: cannot process " + source, e);
@@ -628,14 +630,14 @@ public class BatchDialog extends JDialog {
 			return failures.size() > MAX_NAMES ? names + "\n..." : names;
 		}
 
-		private File resolveTarget(File source, int index) {
+		private File resolveTarget(File source, int index) throws IOException {
 			String name = baseName(source, index, snapshot.format);
 			File target = new File(folder, name);
 			boolean taken = target.exists() || usedInRun.contains(name.toLowerCase(Locale.ROOT));
 			if (taken && collision == 2 && !usedInRun.contains(name.toLowerCase(Locale.ROOT))) {
 				return null;
 			}
-			if (taken && (collision == 0 || usedInRun.contains(name.toLowerCase(Locale.ROOT)))) {
+			if (taken && (collision == 0 || usedInRun.contains(name.toLowerCase(Locale.ROOT)) || originals.isAnother(target, source))) {
 				int dot = name.lastIndexOf('.');
 				String stem = name.substring(0, dot);
 				String ext = name.substring(dot);

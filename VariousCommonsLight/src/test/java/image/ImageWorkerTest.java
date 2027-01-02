@@ -52,6 +52,18 @@ public class ImageWorkerTest {
 		return argb & 0xFFFFFF;
 	}
 
+	/** The preview of a very wide picture had height 0: an exception */
+	@Test
+	public void aVeryThinPictureIsStillAPixelThick() {
+		BufferedImage wide = new BufferedImage(5000, 2, BufferedImage.TYPE_INT_RGB);
+		BufferedImage tall = new BufferedImage(2, 5000, BufferedImage.TYPE_INT_RGB);
+		assertEquals(new Dimension(300, 1), ImageWorker.getDimensionSameRatio(wide, 300, 200));
+		assertEquals(new Dimension(1, 200), ImageWorker.getDimensionSameRatio(tall, 300, 200));
+		assertEquals(1, ImageWorker.scaleImage(wide, BufferedImage.TYPE_INT_RGB, 300, 200).getHeight());
+		assertEquals(1, ImageWorker.scaleImage(tall, BufferedImage.TYPE_INT_RGB, 300, 200).getWidth());
+		assertNotNull(ImageWorker.scaleImage((Image) wide, 300, 200, Image.SCALE_REPLICATE));
+	}
+
 	// ------------------------------------------------------------------ key image generation
 
 	@Test
@@ -257,6 +269,15 @@ public class ImageWorkerTest {
 	@Test
 	public void writingToAnUnwritableTargetReportsFailure() throws Exception {
 		assertFalse(ImageWorker.convertAndWrite(numbered(2, 2), "png", new File(tmp.getRoot(), "no/such/folder/x.png")));
+	}
+
+	@Test
+	public void anImageThatCannotBeWrittenLeavesTheOldFile() throws Exception {
+		File old = tmp.newFile("key.png");
+		java.nio.file.Files.write(old.toPath(), new byte[] { 1, 2, 3 });
+		assertFalse("no such format", ImageWorker.convertAndWrite(numbered(2, 2), "nope", old));
+		assertFalse("the source was not an image", ImageWorker.convertAndWrite(null, "png", old));
+		assertEquals(3, old.length());
 	}
 
 	@Test

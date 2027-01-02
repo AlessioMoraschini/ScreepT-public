@@ -687,7 +687,6 @@ public class HtmlViewerPanel extends JPanel {
 		bar.add(zoomOut);
 		bar.add(zoomReset);
 		bar.add(zoomIn);
-		languageBox.setFocusable(false);
 		languageBox.setToolTipText("Language of the guide");
 		languageBox.setVisible(false);
 		bar.add(languageBox);

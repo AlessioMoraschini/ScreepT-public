@@ -49,6 +49,8 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.junit.rules.Timeout;
 
+import various.common.light.i18n.I18n;
+
 public class PdfDialogsTest {
 
 	@Rule
@@ -114,14 +116,23 @@ public class PdfDialogsTest {
 	}
 
 	@Test
+	public void chooseOutputAsksBeforeOverwritingAFile() throws Exception {
+		File existing = textPdf(temp.getRoot(), "report.pdf", "OLD");
+		dialogs.expect(choose(existing), click(I18n.t("common.cancel")));
+		assertNull(PdfDialogs.chooseOutput(null, new File(temp.getRoot(), "x.pdf")));
+		dialogs.expect(choose(existing), click(I18n.fmt("gui.save_as_other", "report (1).pdf")));
+		assertEquals(new File(temp.getRoot(), "report (1).pdf"), PdfDialogs.chooseOutput(null, new File(temp.getRoot(), "x.pdf")));
+	}
+
+	@Test
 	public void chooseOutputAsksBeforeOverwritingTheFileWithTheAddedExtension() throws Exception {
 		File existing = textPdf(temp.getRoot(), "report.pdf", "OLD");
 		File proposal = new File(temp.getRoot(), "x.pdf");
-		dialogs.expect(choose(new File(temp.getRoot(), "report")), click("No"));
+		dialogs.expect(choose(new File(temp.getRoot(), "report")), click(I18n.t("common.cancel")));
 		assertNull(PdfDialogs.chooseOutput(null, proposal));
-		dialogs.expect(choose(new File(temp.getRoot(), "report")), click("Yes"));
+		dialogs.expect(choose(new File(temp.getRoot(), "report")), click(I18n.t("misc.overwrite")));
 		assertEquals(existing, PdfDialogs.chooseOutput(null, proposal));
-		assertTrue(dialogs.seen().get(1).contains("already exists"));
+		assertTrue(dialogs.seen().get(1), dialogs.seen().get(1).contains(I18n.fmt("msg.file_already_there", "report.pdf")));
 	}
 
 	////////////////////////////////// confirm / error //////////////////////////////////

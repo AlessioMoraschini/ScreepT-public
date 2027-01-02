@@ -404,6 +404,21 @@ public class PdfEditPanelTest {
 		assertFalse(f.panel.isModified());
 	}
 
+	/** Enter in the "Save as" dialog must not write over the original */
+	@Test
+	public void saveAsProposesAnotherName() throws Exception {
+		PanelFixture f = open();
+		String original = f.panel.getTarget().getName();
+		String[] proposed = { null };
+		dialogs.expect(dialog -> {
+			javax.swing.JFileChooser chooser = DialogScript.find(dialog, javax.swing.JFileChooser.class);
+			proposed[0] = chooser.getSelectedFile().getName();
+			chooser.cancelSelection();
+		});
+		assertFalse(f.onEdt(f.panel::saveAs));
+		assertEquals(original.replace(".pdf", " (1).pdf"), proposed[0]);
+	}
+
 	@Test
 	public void mergeOfAModifiedDocumentCanUseTheSavedFile() throws Exception {
 		PanelFixture f = open();

@@ -19,7 +19,10 @@
 package various.common.light.utility.hash;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
@@ -30,6 +33,8 @@ import various.common.light.utility.manipulation.ConversionUtils;
 import various.common.light.utility.properties.PropertiesManager;
 
 public class ChecksumHasher {
+
+	private static final long RETRY_MILLIS = 250;
 
 	public static SafeLogger logger = new SafeLogger(ChecksumHasher.class);
 
@@ -95,31 +100,74 @@ public class ChecksumHasher {
 	 * Use this when reading a big file, cause normal <i>getFileHash()</> can cause a outOfMemoryException 
 	 */
 	public static String getFileHashBuffered(File file, HashingFunction algorithm, boolean uppercase) throws NoSuchAlgorithmException {
-		MessageDigest messageDigest;
 	    try {
-	    	messageDigest = MessageDigest.getInstance(algorithm.algorithmCode); 
+	    	return readHash(file, algorithm, uppercase);
 	    } catch (NoSuchAlgorithmException ex) {
 	    	logger.error("Unsupported algorithm "+ex);
 	        throw ex;
+	    } catch(Exception e){
+	        logger.error("Something has gone wrong while hashing file: " + file, e);
+	        return "";
 	    }
-	    
+	}
+
+	private static String readHash(File file, HashingFunction algorithm, boolean uppercase) throws NoSuchAlgorithmException, IOException {
+		MessageDigest messageDigest = MessageDigest.getInstance(algorithm.algorithmCode);
+		
 	    // plain reads: a memory mapped file stays locked on Windows until the garbage collector runs, and a plugin zip just checked
 	    // could not be overwritten or deleted ("user-mapped section open")
-	    try(java.io.InputStream in = Files.newInputStream(file.toPath())) {
+	    try(InputStream in = Files.newInputStream(file.toPath())) {
 	        byte[] buffer = new byte[1 << 16];
 	        int read;
 	        while((read = in.read(buffer)) != -1) {
 	            messageDigest.update(buffer, 0, read);
 	        }
-	    } catch(Exception e){
-	        logger.error("Something has gone wrong while hashing file: " + file, e);
-	        return "";
 	    }
 	    
 	    String result = ConversionUtils.printHexBinary(messageDigest.digest());
 	    result = (uppercase) ? result.toUpperCase() : result.toLowerCase();
 	    
 	    return result;
+	}
+
+	/**
+	 * The hash of a file that has just been written, or an exception that says it cannot be read: an antivirus can hold a
+	 * download for an instant, and that is not a wrong file. Not on the screen thread, unless {@code maxWaitMillis} is 0.
+	 *
+	 * @throws UnreadableFileException if the file is missing, or still cannot be read after {@code maxWaitMillis}
+	 */
+	public static String getReadableFileHash(File file, HashingFunction algorithm, long maxWaitMillis) throws NoSuchAlgorithmException, UnreadableFileException {
+		long start = System.nanoTime();
+		while (true) {
+			try {
+				return readHash(file, algorithm, true);
+			} catch (IOException e) {
+				boolean mayChange = !(e instanceof NoSuchFileException) && !file.isDirectory();
+				if (!mayChange || (System.nanoTime() - start) / 1000000 >= maxWaitMillis) {
+					throw new UnreadableFileException(file, e);
+				}
+				logger.warn("Cannot read " + file + " now, trying again: " + e);
+			}
+			try {
+				Thread.sleep(RETRY_MILLIS);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+				throw new UnreadableFileException(file, e);
+			}
+		}
+	}
+
+	/** True if {@code hash} is the expected one, which can be in a line with other text ("hash  file name"); never for an empty hash */
+	public static boolean isExpectedHash(String hash, String expected) {
+		if (hash == null || hash.isEmpty() || expected == null) {
+			return false;
+		}
+		for (String word : expected.split("[^0-9A-Za-z]+")) {
+			if (word.equalsIgnoreCase(hash)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	public static String getFolderHash(File directory, HashingFunction algorithm, boolean uppercase) throws Throwable {
@@ -179,7 +227,8 @@ public class ChecksumHasher {
 		String hashA = ChecksumHasher.getFileHashBuffered(A, algorithm, true);
 		String hashB = ChecksumHasher.getFileHashBuffered(B, algorithm, true);
 		
-		return hashA.equals(hashB);
+		// empty: not readable
+		return !hashA.isEmpty() && hashA.equals(hashB);
 	}
 
 	public static boolean checkFileHash(String filePath, String checksum, HashingFunction algorithm) throws Throwable {
@@ -188,7 +237,7 @@ public class ChecksumHasher {
 		
 		String myChecksum = getFileHashBuffered(filePath, algorithm, true);
 		
-		return myChecksum.equalsIgnoreCase(checksum) || checksum.toUpperCase().contains(myChecksum);
+		return isExpectedHash(myChecksum, checksum);
 	}
 
 	public static boolean checkFileHash(File file, String checksum, HashingFunction algorithm) throws Throwable {
@@ -197,7 +246,7 @@ public class ChecksumHasher {
 		
 		String myChecksum = getFileHashBuffered(file, algorithm, true);
 		
-		return myChecksum.equalsIgnoreCase(checksum) || checksum.toUpperCase().contains(myChecksum);
+		return isExpectedHash(myChecksum, checksum);
 	}
 
 	public static boolean checkHashesFromProperties(List<File> filesToCheck, PropertiesManager propsManifest, HashingFunction hashingFunction) throws Throwable {

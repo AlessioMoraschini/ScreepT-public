@@ -18,6 +18,7 @@
  */
 package gui.commons.panel.options;
 
+import gui.commons.guistyle.scale.UiScaleManager;
 import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Font;
@@ -39,6 +40,7 @@ import javax.swing.JSlider;
 import javax.swing.JSpinner;
 import javax.swing.JTextField;
 import javax.swing.UIManager;
+import javax.swing.plaf.UIResource;
 
 import net.miginfocom.swing.MigLayout;
 
@@ -115,7 +117,7 @@ public class OptionSection extends JPanel {
 		header.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 		header.setToolTipText("Click to collapse or expand");
 
-		Font base = UIManager.getFont("Label.font");
+		Font base = UiScaleManager.derived(UIManager.getFont("Label.font"));
 		JLabel titleLabel = new JLabel(title);
 		titleLabel.setFont(base.deriveFont(Font.BOLD, base.getSize2D() + (level == 0 ? TITLE_FONT_DELTA : SUBTITLE_FONT_DELTA)));
 		arrowLabel.setFont(titleLabel.getFont());
@@ -286,7 +288,7 @@ public class OptionSection extends JPanel {
 
 	static void enlargeFont(JComponent component) {
 		Font font = component.getFont() != null ? component.getFont() : UIManager.getFont("Label.font");
-		Font bigger = font.deriveFont(font.getSize2D() + OPTION_FONT_DELTA);
+		Font bigger = (font instanceof UIResource ? UiScaleManager.derived(font) : font).deriveFont(font.getSize2D() + OPTION_FONT_DELTA);
 		component.setFont(bigger);
 		if (component instanceof JSpinner && ((JSpinner) component).getEditor() instanceof JSpinner.DefaultEditor) {
 			((JSpinner.DefaultEditor) ((JSpinner) component).getEditor()).getTextField().setFont(bigger);
@@ -307,7 +309,7 @@ public class OptionSection extends JPanel {
 
 	private static String constraintsFor(JComponent control) {
 		if (control instanceof JSpinner) {
-			return "w 100!";
+			return "wmin 100";
 		}
 		if (control instanceof JComboBox) {
 			return "growx, wmin 180, wmax " + COMBO_MAX_WIDTH;

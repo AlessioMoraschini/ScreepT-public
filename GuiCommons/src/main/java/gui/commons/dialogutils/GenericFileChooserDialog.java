@@ -81,6 +81,17 @@ public class GenericFileChooserDialog {
 		this.fileFilter = new FileNameExtensionFilter(typeDescription, fileFilter);
 	}
 
+	/** Tests answer in place of the person */
+	JFileChooser newChooser() {
+		return new CustomFileChooserOnTop();
+	}
+
+	/** A disk (D:\) has no parent */
+	private static String folderOf(File chosen) {
+		File parent = chosen.getAbsoluteFile().getParentFile();
+		return (parent == null ? chosen : parent).getAbsolutePath();
+	}
+
 	private void updateDefaultDir(File dir, JFileChooser chooser) {
 		if (dir != null && dir.exists()) {
 			chooser.setCurrentDirectory(dir);
@@ -97,7 +108,7 @@ public class GenericFileChooserDialog {
 
 		LookAndFeel oldLaf = backupLafNDefaultSystem();
 
-		JFileChooser fileChooser = new CustomFileChooserOnTop();
+		JFileChooser fileChooser = newChooser();
 		updateFileFilters(fileChooser, fileFilter);
 		fileChooser.setDialogTitle("Select input Image File");
 		fileChooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
@@ -139,7 +150,7 @@ public class GenericFileChooserDialog {
 
 		LookAndFeel oldLaf = backupLafNDefaultSystem();
 
-		JFileChooser fileChooser = new CustomFileChooserOnTop();
+		JFileChooser fileChooser = newChooser();
 		fileChooser.setFileFilter(getImageFileFilter(ext));
 		fileChooser.setDialogTitle("Select input Image File");
 		fileChooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
@@ -250,7 +261,7 @@ public class GenericFileChooserDialog {
 
 	private JFileChooser getFileChooser(FileFilter fileFilter) {
 
-		JFileChooser fileChooser = new CustomFileChooserOnTop();
+		JFileChooser fileChooser = newChooser();
 		updateFileFilters(fileChooser, fileFilter);
 		fileChooser.setDialogTitle("Select input File");
 		fileChooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
@@ -271,7 +282,7 @@ public class GenericFileChooserDialog {
 
 		LookAndFeel oldLaf = backupLafNDefaultSystem();
 
-		JFileChooser fileChooser = new CustomFileChooserOnTop();
+		JFileChooser fileChooser = newChooser();
 		addMultipleFileFilter(fileChooser, filters);
 		fileChooser.setDialogTitle("Select input File");
 		fileChooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
@@ -311,7 +322,7 @@ public class GenericFileChooserDialog {
 
 		LookAndFeel oldLaf = backupLafNDefaultSystem();
 
-		JFileChooser fileChooser = new CustomFileChooserOnTop();
+		JFileChooser fileChooser = newChooser();
 		updateFileFilters(fileChooser, fileFilter);
 		fileChooser.setDialogTitle("Select input File or Directory");
 		fileChooser.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
@@ -331,7 +342,7 @@ public class GenericFileChooserDialog {
         		dialogHelper.error(I18n.t("gui.please_select_a_file"), "File not selected");
         	}else {
         		correctFile = selectedFile;
-        		currentConf.getFileOpt().setLastSrcFolderPath(correctFile.getParentFile().getAbsolutePath());
+        		currentConf.getFileOpt().setLastSrcFolderPath(folderOf(correctFile));
         	}
         }
 
@@ -351,7 +362,7 @@ public class GenericFileChooserDialog {
 
 		LookAndFeel oldLaf = backupLafNDefaultSystem();
 
-		JFileChooser fileChooser = new CustomFileChooserOnTop();
+		JFileChooser fileChooser = newChooser();
 		updateFileFilters(fileChooser, fileFilter);
 		fileChooser.setDialogTitle("Select input File or Directory");
 		fileChooser.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
@@ -371,7 +382,7 @@ public class GenericFileChooserDialog {
 				dialogHelper.error(I18n.t("gui.please_select_a_file"), "File not selected");
 			}else {
 				correctFile = selectedFile;
-				currentConf.getFileOpt().setLastSrcFolderPath(correctFile.getParentFile().getAbsolutePath());
+				currentConf.getFileOpt().setLastSrcFolderPath(folderOf(correctFile));
 			}
 		}
 
@@ -393,7 +404,7 @@ public class GenericFileChooserDialog {
 
 		LookAndFeel oldLaf = backupLafNDefaultSystem();
 
-		JFileChooser fileChooser = new CustomFileChooserOnTop();
+		JFileChooser fileChooser = newChooser();
 		updateFileFilters(fileChooser, fileFilter);
 		updateDefaultDir(defaultDirectory, fileChooser);
 
@@ -429,7 +440,7 @@ public class GenericFileChooserDialog {
 
 		LookAndFeel oldLaf = backupLafNDefaultSystem();
 
-		JFileChooser fileChooser = new CustomFileChooserOnTop();
+		JFileChooser fileChooser = newChooser();
 		updateFileFilters(fileChooser, fileFilter);
 		fileChooser.setDialogTitle("Save Image File");
 		fileChooser.setFileView(fileView);
@@ -448,7 +459,7 @@ public class GenericFileChooserDialog {
         		dialogHelper.error(I18n.fmt("msg.select_valid_file_between", Arrays.toString(writerNames)), I18n.t("msg.wrong_file_format"));
         	}else {
         		correctFile = selectedFile;
-        		currentConf.getFileOpt().setLastDstFolderPath(correctFile.getParentFile().getAbsolutePath());
+        		currentConf.getFileOpt().setLastDstFolderPath(folderOf(correctFile));
         	}
         }else {
         	// cancelled by user: no message needed
@@ -469,7 +480,7 @@ public class GenericFileChooserDialog {
 
 		LookAndFeel oldLaf = backupLafNDefaultSystem();
 
-		JFileChooser fileChooser = new CustomFileChooserOnTop();
+		JFileChooser fileChooser = newChooser();
 		updateFileFilters(fileChooser, fileFilter);
 		fileChooser.setDialogTitle("Save File");
 		fileChooser.setFileView(fileView);
@@ -484,7 +495,7 @@ public class GenericFileChooserDialog {
 
         	File selectedFile = fileChooser.getSelectedFile();
     		correctFile = selectedFile;
-    		currentConf.getFileOpt().setLastDstFolderPath(correctFile.getParentFile().getAbsolutePath());
+    		currentConf.getFileOpt().setLastDstFolderPath(folderOf(correctFile));
         }else {
         	// cancelled by user: no message needed
         }
@@ -503,7 +514,7 @@ public class GenericFileChooserDialog {
 		blockEventsModal.set(true);
 		LookAndFeel oldLaf = backupLafNDefaultSystem();
 
-		JFileChooser fileChooser = new CustomFileChooserOnTop();
+		JFileChooser fileChooser = newChooser();
 		addMultipleFileFilter(fileChooser, filters);
 		fileChooser.setDialogTitle("Save File");
 		fileChooser.setFileView(fileView);
@@ -524,7 +535,7 @@ public class GenericFileChooserDialog {
 				correctFile = FileVarious.changeExtensionForceDot(correctFile, selectedExtension);
 			}
 
-			currentConf.getFileOpt().setLastDstFolderPath(correctFile.getParentFile().getAbsolutePath());
+			currentConf.getFileOpt().setLastDstFolderPath(folderOf(correctFile));
 		}else {
 			// cancelled by user: no message needed
 		}
@@ -543,7 +554,7 @@ public class GenericFileChooserDialog {
 		blockEventsModal.set(true);
 		LookAndFeel oldLaf = backupLafNDefaultSystem();
 
-		JFileChooser fileChooser = new CustomFileChooserOnTop();
+		JFileChooser fileChooser = newChooser();
 		updateFileFilters(fileChooser, null);
 		fileChooser.setDialogTitle("Choose Input Directory");
 		fileChooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
@@ -561,7 +572,7 @@ public class GenericFileChooserDialog {
         		dialogHelper.error(I18n.t("common.please_select_a_directory"), "Select a directory");
         	}else {
         		correctFile = selectedFile;
-        		currentConf.getFileOpt().setLastSrcFolderPath(correctFile.getParentFile().getAbsolutePath());
+        		currentConf.getFileOpt().setLastSrcFolderPath(folderOf(correctFile));
         	}
         }
 
@@ -579,7 +590,7 @@ public class GenericFileChooserDialog {
 		blockEventsModal.set(true);
 		LookAndFeel oldLaf = backupLafNDefaultSystem();
 
-		JFileChooser fileChooser = new CustomFileChooserOnTop();
+		JFileChooser fileChooser = newChooser();
 		updateFileFilters(fileChooser, null);
 		fileChooser.setDialogTitle(title);
 		fileChooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
@@ -597,7 +608,7 @@ public class GenericFileChooserDialog {
 				dialogHelper.error(I18n.t("common.select_a_directory"), "Select a directory");
 			}else {
 				correctFile = selectedFile;
-				currentConf.getFileOpt().setLastSrcFolderPath(correctFile.getParentFile().getAbsolutePath());
+				currentConf.getFileOpt().setLastSrcFolderPath(folderOf(correctFile));
 			}
 		}
 
@@ -640,7 +651,7 @@ public class GenericFileChooserDialog {
 		blockEventsModal.set(true);
 		LookAndFeel oldLaf = backupLafNDefaultSystem();
 
-		JFileChooser fileChooser = new CustomFileChooserOnTop();
+		JFileChooser fileChooser = newChooser();
 		updateFileFilters(fileChooser, null);
 		fileChooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
 		fileChooser.setDialogTitle("Choose output Directory");

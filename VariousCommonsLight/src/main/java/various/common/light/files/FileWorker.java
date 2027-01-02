@@ -23,14 +23,17 @@ import various.common.light.i18n.I18n;
 import static java.lang.System.out;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FileReader;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.io.UnsupportedEncodingException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -38,6 +41,7 @@ import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.PosixFileAttributeView;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -74,32 +78,11 @@ public class FileWorker {
 			return dest; // a file over itself: deleting the destination would delete the source
 		}
 
-		// if dir not existing or dest file not existing
-		if(!dest.exists()) {
-			dest.getParentFile().mkdirs();
-			try {
-				dest.createNewFile();
-			} catch (IOException e) {
-				logger.error("Exception happened!", e);
-				esit = null;
-			}
-		}else {
-			if(overwrite) {
-				logger.debug("File existing: user allowed to overwrite.");
-				dest.delete();
-				try {
-					dest.createNewFile();
-				} catch (IOException e) {
-					logger.error("Exception happened!", e);
-					esit = dest;
-				}
-			}else {
-				// else give it unique name
-				dest = FileWorker.renameJavaObjFile(dest);
-			}
+		if (!overwrite) {
+			dest = FileWorker.renameJavaObjFile(dest); // the same name if it is free
 		}
 		try {
-		    FileUtils.copyFile(source, dest);
+			copyAndReplace(source, dest);
 		    logger.debug("File written: "+dest.getAbsolutePath()+"\nSize: " + ConversionUtils.coolFileSize(dest));
 		    esit = dest;
 		} catch (IOException e) {
@@ -109,6 +92,191 @@ public class FileWorker {
 
 		logger.info("copyFile -> Finished in " + String.valueOf(System.currentTimeMillis()-startTime) + " ms");
 		return esit;
+	}
+
+	/**
+	 * Copies a file, over an existing one too. The copy is completed beside the destination and only then takes its place: if the source cannot
+	 * be read or the disk is full the old file is still there, and no cut or empty file is left.
+	 */
+	public static void copyAndReplace(File source, File dest) throws IOException {
+		if (isSameFile(source, dest)) {
+			return;
+		}
+		if (dest.isDirectory()) {
+			throw new IOException("A folder has this name: " + dest);
+		}
+		File target = Files.isSymbolicLink(dest.toPath()) ? dest.getCanonicalFile() : dest.getAbsoluteFile();
+		target.getParentFile().mkdirs();
+		File copy;
+		try {
+			copy = File.createTempFile("copy", ".tmp", target.getParentFile());
+		} catch (IOException e) { // no new files in this folder
+			if (!target.isFile() || !target.canWrite()) {
+				throw e;
+			}
+			overwriteInPlace(source, target, e);
+			return;
+		}
+		try {
+			FileUtils.copyFile(source, copy);
+			if (target.exists()) {
+				if (!target.canWrite()) {
+					target.setWritable(true);
+				}
+				keepPermissions(target, copy);
+			}
+			try {
+				Files.move(copy.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE);
+			} catch (AtomicMoveNotSupportedException e) {
+				Files.move(copy.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+			} catch (IOException e) {
+				// open in another program (a log): Windows does not let it be replaced, but it can often be written
+				overwriteInPlace(copy, target, e);
+			}
+		} finally {
+			copy.delete(); // already gone when everything went well
+		}
+	}
+
+	/** Where the file cannot be replaced by a complete copy: the old content is kept in the temporary folder until the new one is whole */
+	private static void overwriteInPlace(File source, File target, IOException notReplaced) throws IOException {
+		if (!target.exists()) {
+			try {
+				FileUtils.copyFile(source, target);
+			} catch (IOException e) {
+				target.delete(); // cut
+				throw e;
+			}
+			return;
+		}
+		requireSpace(target, source.length(), notReplaced);
+		if (!canBeWrittenNow(target)) {
+			throw notReplaced;
+		}
+		File old = Files.createTempFile("old", ".tmp").toFile();
+		try {
+			FileUtils.copyFile(target, old);
+			try {
+				FileUtils.copyFile(source, target);
+			} catch (IOException e) {
+				try {
+					FileUtils.copyFile(old, target);
+				} catch (IOException lost) {
+					File kept = old;
+					old = null; // not deleted
+					throw new IOException(e.getMessage() + " (" + target + " is damaged, its old content is in " + kept + ")", e);
+				}
+				throw e;
+			}
+		} finally {
+			if (old != null) {
+				old.delete();
+			}
+		}
+	}
+
+	/** To know before the file is touched: with a part of it locked by another program, emptying it works all the same and writing in it does not */
+	private static boolean canBeWrittenNow(File file) {
+		try (java.io.RandomAccessFile f = new java.io.RandomAccessFile(file, "rw")) {
+			try (java.nio.channels.FileLock lock = f.getChannel().tryLock()) {
+				return lock != null;
+			} catch (java.nio.channels.OverlappingFileLockException e) {
+				return false;
+			} catch (IOException e) {
+				return true; // a disk without locks
+			}
+		} catch (IOException e) {
+			return false; // another program lets nobody write it
+		}
+	}
+
+	/** Writing in place empties the file first: on a full disk it would stay empty */
+	private static void requireSpace(File target, long needed, IOException reason) throws IOException {
+		long free;
+		try {
+			free = Files.getFileStore(target.toPath()).getUsableSpace();
+		} catch (IOException | RuntimeException unknown) {
+			return; // some network disks do not tell
+		}
+		if (free + target.length() < needed) {
+			throw reason;
+		}
+	}
+
+	/** What goes in a file, see {@link #saveSafely} */
+	public interface Content {
+		void writeTo(OutputStream out) throws IOException;
+	}
+
+	/**
+	 * For the files of settings: the new content is written beside the old one and takes its place only when it is complete and on the disk, so a full
+	 * disk, a crash or a power cut does not leave an empty file (measured on an SSD: 1-2 ms more). Where the file cannot be replaced (another program is reading it) it is written in place.
+	 */
+	public static void saveSafely(File file, Content content) throws IOException {
+		ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+		content.writeTo(bytes);
+		File target = Files.isSymbolicLink(file.toPath()) ? file.getCanonicalFile() : file.getAbsoluteFile();
+		if (target.exists() && !target.canWrite()) {
+			throw new IOException("Read only: " + target);
+		}
+		File copy;
+		try {
+			copy = File.createTempFile("save", ".tmp", target.getParentFile());
+		} catch (IOException e) { // no new files in this folder
+			if (target.exists()) {
+				copy = Files.createTempFile("save", ".tmp").toFile();
+				try {
+					Files.write(copy.toPath(), bytes.toByteArray());
+					overwriteInPlace(copy, target, e);
+				} finally {
+					copy.delete();
+				}
+			} else {
+				requireSpace(target.getParentFile(), bytes.size(), e);
+				Files.write(target.toPath(), bytes.toByteArray());
+			}
+			return;
+		}
+		try {
+			writeToDisk(copy, bytes);
+			try {
+				keepPermissions(target, copy);
+				Files.move(copy.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE);
+			} catch (IOException e) {
+				overwriteInPlace(copy, target, e);
+			}
+		} finally {
+			copy.delete(); // already gone when it took the place of the file
+		}
+	}
+
+	/** Without the sync a power cut can leave the new name with nothing in it */
+	private static void writeToDisk(File file, ByteArrayOutputStream bytes) throws IOException {
+		try (FileOutputStream out = new FileOutputStream(file)) {
+			bytes.writeTo(out);
+			sync(out, file);
+		}
+	}
+
+	/** On the disk now, where the disk can: some network disks refuse, and it is not a reason not to save */
+	public static void sync(FileOutputStream out, File file) throws IOException {
+		try {
+			out.getFD().sync();
+		} catch (java.io.SyncFailedException e) {
+			logger.warn("This disk cannot be told to write at once: " + file.getParent(), e);
+		}
+	}
+
+	/** Linux and Mac: what takes the place of a file is a new one, that would be readable by everybody and not executable. Nothing to do on Windows */
+	public static void keepPermissions(File old, File replacement) {
+		try {
+			PosixFileAttributeView permissions = Files.getFileAttributeView(replacement.toPath(), PosixFileAttributeView.class);
+			if (permissions != null && old.exists()) {
+				permissions.setPermissions(Files.getPosixFilePermissions(old.toPath()));
+			}
+		} catch (IOException | UnsupportedOperationException e) {
+			logger.warn("Permissions not kept: " + old, e); // a disk without them: the content matters more
+		}
 	}
 
 	private static boolean isSameFile(File a, File b) {
@@ -132,6 +300,16 @@ public class FileWorker {
 					&& !path.toRealPath().toFile().equals(new File(path.getParent().toRealPath().toFile(), path.getFileName().toString()));
 		} catch (IOException e) {
 			return false;
+		}
+	}
+
+	/** A link to one of the folders that contain it: following it never ends */
+	private static boolean leadsBack(File folder) {
+		try {
+			return isFolderLink(folder)
+					&& folder.getAbsoluteFile().getParentFile().toPath().toRealPath().startsWith(folder.toPath().toRealPath());
+		} catch (IOException e) {
+			return true; // a link to nothing
 		}
 	}
 
@@ -321,7 +499,12 @@ public class FileWorker {
 			if (!outFile.createNewFile()) {
 				return false;
 			}
-			Files.write(outFile.toPath(), content);
+			try {
+				Files.write(outFile.toPath(), content);
+			} catch (IOException e) {
+				outFile.delete(); // made here: a cut file would look like a saved one
+				throw e;
+			}
 		}
 
 		logger.info("writeStringToFile -> Finished in " + String.valueOf(System.currentTimeMillis()-startTime) + " ms");
@@ -574,23 +757,28 @@ public class FileWorker {
 			return file;
 		}
 		// only the name: a dot in a parent folder is not an extension
-		String fileName = file.getName();
-		int dot = fileName.lastIndexOf('.');
-		String base = dot > 0 ? fileName.substring(0, dot) : fileName;
-		String extension = dot > 0 ? fileName.substring(dot) : "";
-		java.util.regex.Matcher numbered = NUMBERED_NAME.matcher(base);
-		if (numbered.matches()) {
-			base = numbered.group(1); // "name(2)" counts again from "name"
-		}
 		for (int counter = 1;; counter++) {
-			File candidate = new File(file.getParentFile(), base + "(" + counter + ")" + extension);
+			File candidate = new File(file.getParentFile(), numberedName(file.getName(), counter, file.isDirectory()));
 			if (!candidate.exists()) {
 				return candidate;
 			}
 		}
 	}
 
-	private static final java.util.regex.Pattern NUMBERED_NAME = java.util.regex.Pattern.compile("(.+)\\(\\d+\\)");
+	/** "name.txt" -> "name(1).txt"; the names of the folders have no extension ("v1.5" -> "v1.5(1)"), and neither has ".gitignore" */
+	static String numberedName(String fileName, int number, boolean folder) {
+		int dot = folder ? -1 : fileName.lastIndexOf('.');
+		String base = dot > 0 ? fileName.substring(0, dot) : fileName;
+		String extension = dot > 0 && dot < fileName.length() - 1 ? fileName.substring(dot) : "";
+		java.util.regex.Matcher numbered = NUMBERED_NAME.matcher(base);
+		if (numbered.matches()) {
+			base = numbered.group(1); // "name(2)" counts again from "name"
+		}
+		return base + "(" + number + ")" + extension;
+	}
+
+	/** Up to three digits: "Report (2024)" is the name given by the user, not a copy */
+	private static final java.util.regex.Pattern NUMBERED_NAME = java.util.regex.Pattern.compile("(.+)\\(\\d{1,3}\\)");
 
 	/**
 	 * This method is meant to delete all folder content, deleting recursively also the folders inside it.
@@ -756,9 +944,12 @@ public class FileWorker {
 	 * @param destination Directory container / target file, to replace if exists
 	 * @param extFilter is the extension to filter and mantain // ex: "png", "txt"
 	 * if it's "" then every extension will be kept
+	 * @return how many files were copied
 	 * @throws IOException
 	 */
-	public static void copyDirectoryContents(File source, File destination, boolean overwrite, String extFilter) throws IOException{
+	public static int copyDirectoryContents(File source, File destination, boolean overwrite, String extFilter) throws IOException{
+
+		int copied = 0;
 
 		long startTime = System.currentTimeMillis();
 		logger.info("copyDirectoryContents -> Start...");
@@ -769,19 +960,26 @@ public class FileWorker {
 				for (File file : srcFiles) {
 
 					if (extFilter.equals("") || FilenameUtils.getExtension(file.getName()).equalsIgnoreCase(extFilter)) {
+						if (file.isDirectory()) {
+							continue; // only files: a folder would arrive empty
+						}
 						File newFile = new File(destination, file.getName());
 						if (newFile.exists() && !overwrite) {
 							// if file i exists and overwrite specified as false, then use the function to
 							// correct the name until it's not unique
 							newFile = new File(destination, FileVarious.uniqueJavaObjFile(newFile).getName());
 						}
-						Files.copy(file.toPath(), newFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
+						copyAndReplace(file, newFile);
+						copied++;
 					}
 				}
+			} else {
+				throw new IOException("Cannot read the folder " + source);
 			}
 		}
 
 		logger.info("copyDirectoryContents -> Finished in " + String.valueOf(System.currentTimeMillis()-startTime) + " ms");
+		return copied;
 	}
 
 	/**
@@ -813,7 +1011,13 @@ public class FileWorker {
 		}
 
 		File[] foundDirectories = sourceDir.listFiles(CustomFileFilters.customTypeFilter(CustomFileFilters.DIR_ONLY));
+		if (foundDirectories == null) {
+			return false; // folder that cannot be read
+		}
 		for(File current : foundDirectories) {
+			if (leadsBack(current)) {
+				continue;
+			}
 			File destCurrent = new File(destRootPath + "/" + current.getName());
 
 			// recursive repeat for current source folder inside root
@@ -949,7 +1153,9 @@ public class FileWorker {
 		}
 		for(File found : children) {
 			if(found.isDirectory()) {
-				result.addAll(getAllContent(found, filterType));
+				if (!leadsBack(found)) {
+					result.addAll(getAllContent(found, filterType));
+				}
 			}else if(CustomFileFilters.fileAccepted(filterType)){
 				result.add(found);
 			}
@@ -957,6 +1163,10 @@ public class FileWorker {
 		return result;
 	}
 
+	/**
+	 * @param overwrite false: an existing file stays and the copy gets a numbered name
+	 * @return the copy, null if there is none: the caller of a "move" deletes the original only when it is not null
+	 */
 	public static File copyFileIntoDir(File source, File destdir, boolean overwrite, String tempDir) {
 
 		if(destdir == null || source == null || !source.exists()) {
@@ -967,35 +1177,11 @@ public class FileWorker {
 		File targetNewFile = new File(destdir.getAbsolutePath() + File.separator + source.getName());
 		logger.info("copyFileIntoDir -> Start...");
 
-		boolean esit = false;
-
-		// if dir not existing or dest file not existing
-		if(!destdir.exists()) {
-			destdir.getParentFile().mkdirs();
-			destdir.mkdir();
-		}
-
-		if(!overwrite) {
-			logger.debug("File exists: "+targetNewFile.getAbsolutePath()+" -> starting rename");
-			// Create unique file name and write a copy into temp folder, using it as source
-			targetNewFile = FileVarious.uniqueJavaObjFile(targetNewFile);
-			copyFile(source, new File(tempDir + targetNewFile.getName()), true);
-			source = new File(tempDir + targetNewFile.getName());
-			logger.debug("File renamed and -> " + targetNewFile.getAbsolutePath()+" -> copied into temp directory: " + tempDir);
-		}
-
-		try {
-		    FileUtils.copyFileToDirectory(source, destdir, true);
-		    logger.debug("File written: "+destdir.getAbsolutePath()+"\nSize: " + ConversionUtils.coolFileSize(destdir));
-		    esit = true;
-		} catch (IOException e) {
-			logger.error("Exception happened!", e);
-		   esit = false;
-		}
+		File copied = overwrite && isSameFile(source, targetNewFile) ? null : copyFile(source, targetNewFile, overwrite);
 
 		logger.info("copyFileIntoDir -> Finished in " + String.valueOf(System.currentTimeMillis()-startTime) + " ms");
 
-		return (esit)? new File(destdir.getAbsolutePath()+File.separator + source.getName()) : null;
+		return copied;
 	}
 
 	public static final void mkDirs(String... mkdirList) {

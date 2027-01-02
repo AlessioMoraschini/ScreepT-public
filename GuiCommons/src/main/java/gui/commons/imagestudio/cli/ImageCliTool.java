@@ -270,6 +270,9 @@ public class ImageCliTool implements CliTool {
 		if (!r.supported) {
 			throw new IOException("format not supported (jpg, png, webp, gif; --reencode for the others)");
 		}
+		if (r.locationLeft) {
+			err.println("scpt image: " + file.getName() + ": a location is still in the data after the image");
+		}
 		if (!r.changed()) {
 			err.println("scpt image: " + file.getName() + ": no metadata to remove");
 			return null;

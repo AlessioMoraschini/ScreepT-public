@@ -29,10 +29,8 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
 import java.io.FileWriter;
 import java.io.IOException;
-import java.io.OutputStream;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.Random;
@@ -49,6 +47,7 @@ import javax.imageio.stream.ImageOutputStream;
 
 import org.apache.commons.io.FilenameUtils;
 
+import various.common.light.files.FileWorker;
 import various.common.light.utility.log.SafeLogger;
 
 
@@ -189,9 +188,9 @@ public class ImageWorker {
 		double aspectRatio = (double) imageWidth / (double) imageHeight;
 
 		if (thumbRatio < aspectRatio) {
-			newHeight = (int) (newWidth / aspectRatio);
+			newHeight = Math.max(1, (int) (newWidth / aspectRatio)); // a very wide picture
 		} else {
-			newWidth = (int) (newHeight * aspectRatio);
+			newWidth = Math.max(1, (int) (newHeight * aspectRatio));
 		}
 
 		// Draw the scaled image
@@ -211,9 +210,9 @@ public class ImageWorker {
 		double aspectRatio = (double) imageWidth / (double) imageHeight;
 
 		if (thumbRatio < aspectRatio) {
-			newHeight = (int) (newWidth / aspectRatio);
+			newHeight = Math.max(1, (int) (newWidth / aspectRatio)); // a very wide picture
 		} else {
-			newWidth = (int) (newHeight * aspectRatio);
+			newWidth = Math.max(1, (int) (newHeight * aspectRatio));
 		}
 
 		return new Dimension(newWidth, newHeight);
@@ -311,14 +310,19 @@ public class ImageWorker {
 	/**
 	 * this method is used to convert an image in another format and write it on
 	 * file. It can manipulate image output type, algorithm, and output extension.
+	 * @return false if nothing was written: a file already there is still the old one
 	 */
 	public static boolean convertAndWrite(BufferedImage srcImage, String outExtension, File destination) {
 
-		try (OutputStream os = new FileOutputStream(destination)) {
-			ImageIO.write(srcImage, outExtension, os);
-			os.close();
+		try {
+			FileWorker.saveSafely(destination, os -> {
+				if (!ImageIO.write(srcImage, outExtension, os)) {
+					throw new IOException("No writer for " + outExtension);
+				}
+			});
 			return true;
 		} catch (Exception exp) {
+			logger.error("Image not written: " + destination, exp);
 			return false;
 		}
 	}

@@ -78,6 +78,26 @@ public class UpdateProgressPanelShowTest {
 	}
 
 	@Test(timeout = 30000)
+	public void theCloseButtonOfAProcessThatCannotBeStoppedDoesNotHideTheWindow() throws Exception {
+		panel = new UpdateProgressPanel(true);
+		settle();
+		panel.closable.set(false);
+		boolean[] shown = new boolean[2];
+		SwingUtilities.invokeAndWait(() -> {
+			shown[0] = panel.dialog.isVisible();
+			panel.dialog.dispatchEvent(new java.awt.event.WindowEvent(panel.dialog, java.awt.event.WindowEvent.WINDOW_CLOSING));
+			shown[1] = panel.dialog.isVisible();
+		});
+		assertTrue("the window is open", shown[0]);
+		assertTrue("the window went away and came back", shown[1]);
+		panel.stopProcess.set(true);
+		SwingUtilities.invokeAndWait(() -> panel.dialog
+				.dispatchEvent(new java.awt.event.WindowEvent(panel.dialog, java.awt.event.WindowEvent.WINDOW_CLOSING)));
+		settle();
+		assertFalse("once stopped it can be closed", visible());
+	}
+
+	@Test(timeout = 30000)
 	public void closedOnTheScreenThreadItStaysClosed() throws Exception {
 		AutoDialogCloser.clearHistory();
 		SwingUtilities.invokeAndWait(() -> {

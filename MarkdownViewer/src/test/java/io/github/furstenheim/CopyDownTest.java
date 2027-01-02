@@ -213,4 +213,16 @@ public class CopyDownTest {
 		String out = md(html, opts().withCodeBlockStyle(CodeBlockStyle.FENCED));
 		assertEquals("Guide\n=====\n\nIntro with _style_ and [link](u).\n\nSteps\n-----\n\n1.  Open\n2.  Close\n\n```sh\nrun.sh\n```", out);
 	}
+
+	/** 28 seconds with the window blocked before: every node read again all the text already written */
+	@Test(timeout = 15000)
+	public void aLongPageIsConvertedInAMoment() {
+		StringBuilder html = new StringBuilder();
+		StringBuilder expected = new StringBuilder();
+		for (int i = 0; i < 4000; i++) {
+			html.append("<p>Some text in a paragraph number ").append(i).append(" with a few words more in it.</p>\n");
+			expected.append(i == 0 ? "" : "\n\n").append("Some text in a paragraph number ").append(i).append(" with a few words more in it.");
+		}
+		assertEquals(expected.toString(), md(html.toString()));
+	}
 }

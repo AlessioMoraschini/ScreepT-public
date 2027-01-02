@@ -27,14 +27,13 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Locale;
 
-import javax.imageio.ImageIO;
-
 import org.apache.log4j.Logger;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.apache.pdfbox.text.PDFTextStripper;
 
+import gui.commons.imagestudio.ImageEdit;
 import net.sourceforge.tess4j.ITesseract;
 import net.sourceforge.tess4j.Tesseract;
 import net.sourceforge.tess4j.TesseractException;
@@ -84,7 +83,7 @@ public class ImageToTextExtractor {
 	}
 
 	private String readImage(File imageFile) throws IOException, TesseractException {
-		BufferedImage image = ImageIO.read(imageFile);
+		BufferedImage image = ImageEdit.read(imageFile); // upright: a photo lying on its side has no readable text
 		if (image == null) {
 			throw new TesseractException("This image format is not supported: " + imageFile.getName());
 		}

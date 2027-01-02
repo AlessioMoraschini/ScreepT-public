@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
+import various.common.light.files.FileWorker;
 import various.common.light.cli.Scpt;
 
 /**
@@ -375,7 +376,7 @@ public class CliPathManager {
 		String block = (existing.isEmpty() || existing.endsWith("\n") ? "" : "\n") + BLOCK_START + "\n" + body + "\n" + BLOCK_END + "\n";
 		if (rc.getParentFile() != null && !rc.getParentFile().isDirectory())
 			rc.getParentFile().mkdirs();
-		Files.write(rc.toPath(), (existing + block).getBytes(StandardCharsets.UTF_8));
+		FileWorker.saveSafely(rc, out -> out.write((existing + block).getBytes(StandardCharsets.UTF_8)));
 		return rc.getPath();
 	}
 
@@ -394,7 +395,7 @@ public class CliPathManager {
 		String rest = text.substring(0, start) + text.substring(end);
 		if (rc.getName().endsWith(".fish") && rest.trim().isEmpty())
 			return rc.delete();
-		Files.write(rc.toPath(), rest.getBytes(StandardCharsets.UTF_8));
+		FileWorker.saveSafely(rc, out -> out.write(rest.getBytes(StandardCharsets.UTF_8)));
 		return true;
 	}
 
@@ -446,13 +447,13 @@ public class CliPathManager {
 
 		@Override
 		public String[] readPath() throws IOException {
-			String script = "$k=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment');"
+			String script = "$ErrorActionPreference='Stop';$k=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment');"
 					+ "$v=$k.GetValue('Path',$null,'DoNotExpandEnvironmentNames');"
-					+ "if($v -eq $null){'NONE'}else{$t=$k.GetValueKind('Path').ToString();"
+					+ "if($v -eq $null){'" + ANSWER + NONE + "'}else{$t=$k.GetValueKind('Path').ToString();"
 					+ "$t=if($t -eq 'ExpandString'){'REG_EXPAND_SZ'}else{'REG_SZ'};"
-					+ "$t+':'+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($v))}";
-			String out = run(script);
-			if (out.startsWith("NONE") || out.isEmpty())
+					+ "'" + ANSWER + "'+$t+':'+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($v))}";
+			String out = answer(run(script));
+			if (NONE.equals(out))
 				return null;
 			int colon = out.indexOf(':');
 			return new String[] { out.substring(0, colon), decode(out.substring(colon + 1)) };
@@ -460,11 +461,25 @@ public class CliPathManager {
 
 		@Override
 		public String readVar(String name) throws IOException {
-			String script = "$k=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment');"
+			String script = "$ErrorActionPreference='Stop';$k=[Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment');"
 					+ "$v=$k.GetValue('" + name + "',$null,'DoNotExpandEnvironmentNames');"
-					+ "if($v -eq $null){'NONE'}else{[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($v))}";
-			String out = run(script);
-			return out.startsWith("NONE") || out.isEmpty() ? null : decode(out);
+					+ "if($v -eq $null){'" + ANSWER + NONE + "'}else{'" + ANSWER + "'+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($v))}";
+			String out = answer(run(script));
+			return NONE.equals(out) ? null : decode(out);
+		}
+
+		private static final String ANSWER = "scpt>", NONE = "NONE";
+
+		/**
+		 * What the script answered, without what PowerShell can print around it (progress, warnings). No answer is never "there is no
+		 * PATH": the PATH of the user would be written again with our entry only.
+		 */
+		static String answer(String output) throws IOException {
+			for (String line : output.split("\n")) {
+				if (line.startsWith(ANSWER))
+					return line.substring(ANSWER.length()).trim();
+			}
+			throw new IOException("PowerShell failed: " + output);
 		}
 
 		@Override

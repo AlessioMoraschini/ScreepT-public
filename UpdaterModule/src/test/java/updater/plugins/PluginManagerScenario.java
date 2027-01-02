@@ -210,6 +210,15 @@ public class PluginManagerScenario {
 			check(!alphaLocal.exists(), "the refused file is deleted");
 		}
 		check(pm.installPlugin(null) == null, "null plugin");
+		// the download disappeared (an antivirus took it away): it was told as installed
+		alpha.setCheckSum(alphaHash);
+		boolean unreadable = false;
+		try {
+			pm.installPlugin(alpha);
+		} catch (various.common.light.utility.hash.UnreadableFileException e) {
+			unreadable = true;
+		}
+		check(unreadable && !alpha.isInstallationCompleted() && !pm.isInstalled(alpha), "a missing file is not installed, and it is said");
 		Files.write(alphaLocal.toPath(), alphaBytes);
 
 		alpha.setCheckSum(alphaHash);

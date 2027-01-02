@@ -40,8 +40,22 @@ import various.common.light.utility.properties.PropertiesManager;
 
 public class GeneralConfig {
 
+	/** An update of a previous version, cut between the old file and the new one, left none or an empty one: without it nothing starts */
+	static void recoverMappings(File mappings, File putAside) {
+		if (mappings.length() == 0 && putAside.length() > 0) {
+			try {
+				FileWorker.copyAndReplace(putAside, mappings);
+			} catch (IOException | RuntimeException e) {
+				System.err.println("Cannot recover " + mappings.getAbsolutePath() + " from " + putAside + ": " + e);
+			}
+		}
+	}
+
 	// general properties file containing mappings (this way you can change them without rebuild)
 	public static final String resourcesMappingDefPath = "resourcesFilePathsMappings.properties";
+	static {
+		recoverMappings(new File(resourcesMappingDefPath), new File("UPDATES/updates.install/previous", resourcesMappingDefPath));
+	}
 	public static PropertiesManager resourcesFilePathsMappings = new PropertiesManager(resourcesMappingDefPath);
 	public static Properties linkedMappings = resourcesFilePathsMappings.getDynamicFileBindingsDef();
 
@@ -108,6 +122,16 @@ public class GeneralConfig {
 			public static File TEMP_DECRIPTED_ROOT = new File(TEMP_DECRIPTED_ROOT_PATH);
 			/** Where the decrypted temporary files were up to 0.9.115: still cleaned when closing */
 			public static File LEGACY_TEMP_DECRIPTED_ROOT = new File(USER_DESKTOP + "ScreepT_decrypted_tempFiles");
+
+			/** A file decrypted only for this session and wiped at the exit: its path is not written in the settings */
+			public static boolean isTempDecrypted(File file) {
+				for (File f = file == null ? null : file.getAbsoluteFile(); f != null; f = f.getParentFile()) {
+					if (f.equals(TEMP_DECRIPTED_ROOT) || f.equals(LEGACY_TEMP_DECRIPTED_ROOT)) {
+						return true;
+					}
+				}
+				return false;
+			}
 
 			public static String privateDataDir(String localAppData, String userHome) {
 				File dir = localAppData != null && !localAppData.trim().isEmpty() ? new File(localAppData, "ScreepT")
@@ -384,9 +408,17 @@ public class GeneralConfig {
 				return clipboards;
 			}
 
-			/** Classpath of the application, read from the disk at every call: the launcher can install a plugin just before starting it */
-			public static String getMainClasspath() {
-				return "\"" + getExternalPluginsClasspath() + (new OSinfo().isWindows() ? "./*;" : "./*:") + "./Resources_ScreepT/lib/*\" ";
+			/**
+			 * Classpath of the application, read from the disk at every call: the launcher can install a plugin just before starting it
+			 *
+			 * @param mainJar the jar to launch. Named, and not "./*": with the jars of two versions in the folder (an update that was cut)
+			 *        Java would take the first one it finds, also if it is not the one that was checked
+			 */
+			public static String getMainClasspath(String mainJar) {
+				String separator = new OSinfo().isWindows() ? ";" : ":";
+				File jar = new File(mainJar);
+				String application = jar.isFile() ? (jar.isAbsolute() ? "" : "./") + mainJar + separator + "./ScreepT_Launcher.jar" : "./*";
+				return "\"" + getExternalPluginsClasspath() + application + separator + "./Resources_ScreepT/lib/*\" ";
 			}
 
 			public static String getExternalPluginsClasspath() {
@@ -421,7 +453,7 @@ public class GeneralConfig {
 						currKeyCopy = insertNumberBeforeExtension(currKey, i);
 						i++;
 					}
-					defaultThemes.put(currKey, customThemes.get(currKey));
+					defaultThemes.put(currKeyCopy, customThemes.get(currKey));
 				}
 
 				return defaultThemes;
@@ -478,11 +510,8 @@ public class GeneralConfig {
 				}
 
 				// if already with parentesis number
-				if(name.substring(name.length()-1, name.length()).equals(")")) {
-					idxOfDot = fileName.lastIndexOf('(');
-					name = fileName.substring(0, idxOfDot);
-				}
-				fileName = name+"("+n+")."+extension;
+				name = name.replaceAll("(?<=.)\\(\\d{1,3}\\)$", "");
+				fileName = name + "(" + n + ")" + (extension.isEmpty() ? "" : "." + extension);
 
 				return fileName;
 			}
@@ -628,6 +657,19 @@ public class GeneralConfig {
 					CLIPBOARD_PANEL_MAP = getRefreshedClipBoardsMap();
 				}
 			}
+			/** The text of a theme as read at the start, or null when it is not there (or another theme has the same name) */
+			public static String cachedThemeContent(String name, String path) {
+				File cached = XML_THEMES_MAP == null ? null : XML_THEMES_MAP.get(name);
+				return XML_THEMES_CONTENT_MAP != null && cached != null && cached.getAbsoluteFile().equals(new File(path).getAbsoluteFile())
+						? XML_THEMES_CONTENT_MAP.get(name) : null;
+			}
+
+			/** To call when the themes change on disk: otherwise the tabs go on with the old colors */
+			public static void refreshThemes() {
+				refreshThemeseMap();
+				refreshThemeseContentMap();
+			}
+
 			public static void refreshThemeseMap() {
 				synchronized (XML_THEMES_MAP) {
 					XML_THEMES_MAP = getRefreshedThemesMap();

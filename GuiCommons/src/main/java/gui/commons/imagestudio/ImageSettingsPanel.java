@@ -46,6 +46,7 @@ import javax.swing.ScrollPaneConstants;
 import javax.swing.SpinnerNumberModel;
 
 import gui.commons.frameutils.frame.arch.ToolStyle;
+import gui.commons.guistyle.scale.UiScaleManager;
 import net.miginfocom.swing.MigLayout;
 
 /**
@@ -846,7 +847,7 @@ public class ImageSettingsPanel extends JPanel {
 
 	/** Caption, slider, value: the fixed columns follow the size of the font, so the rows of a section stay aligned */
 	private static String sliderColumns() {
-		java.awt.Font font = javax.swing.UIManager.getFont("Label.font");
+		java.awt.Font font = UiScaleManager.derived(javax.swing.UIManager.getFont("Label.font"));
 		int size = font == null ? 12 : font.getSize();
 		return "[" + Math.max(96, size * 8) + "!][grow,fill][" + Math.max(30, size * 13 / 5) + "!,right]";
 	}
@@ -1000,13 +1001,16 @@ public class ImageSettingsPanel extends JPanel {
 		lblCropResult.setText(baseWidth + " x " + baseHeight + "  ->  " + r[2] + " x " + r[3] + " px");
 	}
 
-	/** Size after the crop: what the resize starts from */
+	/** Size after the crop and the rotation: what the resize starts from */
 	private int[] effectiveSize() {
+		int w = baseWidth;
+		int h = baseHeight;
 		if (baseWidth > 0 && settings.hasCrop()) {
 			int[] r = ImageEdit.cropRect(baseWidth, baseHeight, settings);
-			return new int[] {r[2], r[3]};
+			w = r[2];
+			h = r[3];
 		}
-		return new int[] {baseWidth, baseHeight};
+		return settings.rotation % 180 == 0 ? new int[] {w, h} : new int[] {h, w};
 	}
 
 	private JPanel buildEffects() {
@@ -1125,7 +1129,7 @@ public class ImageSettingsPanel extends JPanel {
 		ButtonGroup group = new ButtonGroup();
 		for (final ImageEdit.Category category : ImageEdit.Category.values()) {
 			JToggleButton chip = new JToggleButton(category.label);
-			chip.setFont(chip.getFont().deriveFont(Font.PLAIN, chip.getFont().getSize2D() - 1f));
+			chip.setFont(UiScaleManager.derived(chip.getFont()).deriveFont(Font.PLAIN, chip.getFont().getSize2D() - 1f));
 			chip.setMargin(new java.awt.Insets(3, 1, 3, 1));
 			chip.putClientProperty("JButton.buttonType", "roundRect");
 			chip.setToolTipText("Show the " + category.label.toLowerCase(java.util.Locale.ROOT) + " filters");

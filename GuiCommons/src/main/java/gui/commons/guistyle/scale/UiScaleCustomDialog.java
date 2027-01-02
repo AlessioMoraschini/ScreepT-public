@@ -74,6 +74,7 @@ public class UiScaleCustomDialog extends JDialog {
 
 		JButton btnClose = new JButton(I18n.t("common.close"));
 		btnClose.addActionListener(e -> dispose());
+		setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 		content.add(btnClose, "span 2, right, gaptop 8");
 
 		setContentPane(content);

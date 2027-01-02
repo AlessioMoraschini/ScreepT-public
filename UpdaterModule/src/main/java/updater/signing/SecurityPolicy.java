@@ -21,10 +21,10 @@ package updater.signing;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.file.Files;
 import java.util.Properties;
 
+import various.common.light.files.FileWorker;
 import various.common.light.network.utils.DownloadUtils;
 
 /**
@@ -94,9 +94,7 @@ public final class SecurityPolicy {
 		}
 		File file = file();
 		Files.createDirectories(file.getAbsoluteFile().getParentFile().toPath());
-		try (OutputStream out = Files.newOutputStream(file.toPath())) {
-			props.store(out, "ScreepT installations where the security checks of the program files are switched off");
-		}
+		FileWorker.saveSafely(file, out -> props.store(out, "ScreepT installations where the security checks of the program files are switched off"));
 	}
 
 	private static File file() {

@@ -28,6 +28,7 @@ public class DialogRunListener extends RunListener {
 	public void testRunStarted(Description description) throws Exception {
 		System.setProperty("screept.nativeFileDialog", "false"); // NativeFileChooser: native dialogs cannot be answered by a test
 		MemoryPreferences.install(); // the registry of the person running the tests is never touched
+		NoRealServer.install();
 		AutoDialogCloser.start();
 	}
 

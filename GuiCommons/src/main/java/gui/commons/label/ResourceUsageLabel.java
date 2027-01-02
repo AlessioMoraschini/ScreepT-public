@@ -18,6 +18,7 @@
  */
 package gui.commons.label;
 
+import gui.commons.guistyle.scale.UiScaleManager;
 import gui.commons.panel.options.OptionHelp;
 import various.common.light.i18n.I18n;
 import java.awt.Color;
@@ -83,7 +84,7 @@ public class ResourceUsageLabel extends JPanel {
 		@Override
 		public void updateUI() {
 			super.updateUI();
-			java.awt.Font base = UIManager.getFont("Label.font");
+			java.awt.Font base = UiScaleManager.derived(UIManager.getFont("Label.font"));
 			if (base != null) {
 				setFont(new javax.swing.plaf.FontUIResource(base.deriveFont(base.getSize2D() + FONT_DELTA)));
 			}

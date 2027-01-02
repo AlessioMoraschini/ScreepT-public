@@ -50,6 +50,7 @@ public class ColorChooserGrid extends JDialog {
 	private JPanel[][] panelMatrix;
 	
 	public UserChoice userChoice = UserChoice.NONE;
+	private KeyEventDispatcher keyListener;
 	
 	protected ColorChooserGrid() {
 		
@@ -163,7 +164,7 @@ public class ColorChooserGrid extends JDialog {
 	
 	private void addHandlers() {
 		
-		KeyEventDispatcher keyListener = new KeyEventDispatcher() {
+		keyListener = new KeyEventDispatcher() {
 			
 			@Override
 			public boolean dispatchKeyEvent(KeyEvent e) {
@@ -179,7 +180,6 @@ public class ColorChooserGrid extends JDialog {
 		addWindowListener(new java.awt.event.WindowAdapter() {
 		    @Override
 		    public void windowClosing(java.awt.event.WindowEvent windowEvent) {
-		    	KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(keyListener);
 		        userChoice = UserChoice.NONE;  
 	        	dispose();
 		    }
@@ -200,6 +200,13 @@ public class ColorChooserGrid extends JDialog {
 		});
 	}
 	
+	/** However it is closed: the listener would keep the window in memory */
+	@Override
+	public void dispose() {
+		KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(keyListener);
+		super.dispose();
+	}
+
 	private void initColorGrid() {
 		int hIncrement = 360 / columns;
 		int sIncrement = 100 / columns;

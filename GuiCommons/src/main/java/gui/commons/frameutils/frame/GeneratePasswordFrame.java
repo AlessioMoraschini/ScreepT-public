@@ -234,7 +234,7 @@ public class GeneratePasswordFrame extends ParentFrame {
 
 		btnGenerate = ToolStyle.accent(ToolStyle.button("Generate", ToolIcons.Kind.DICE, "Generate a new random password"), ToolStyle.BLUE);
 
-		output.add(textField, "growx, h 40!");
+		output.add(textField, "growx, hmin 40");
 		output.add(chckbxShowKey);
 		output.add(btnCopy, "wrap");
 		output.add(strengthBadge);
@@ -295,7 +295,7 @@ public class GeneratePasswordFrame extends ParentFrame {
 		tipsLabel.setFont(ToolStyle.font(0f, java.awt.Font.PLAIN));
 
 		check.add(ToolStyle.caption("Password strength"), "span 2, wrap");
-		check.add(checkField, "growx, h 34!");
+		check.add(checkField, "growx, hmin 34");
 		check.add(chckbxShowCheck, "wrap");
 		check.add(strengthMeter, "span 2, growx, h 12!, wrap");
 		check.add(checkBadge, "span 2, wrap");

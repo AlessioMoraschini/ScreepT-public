@@ -35,6 +35,7 @@ import javax.swing.JSpinner;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.Painter;
+import javax.swing.RootPaneContainer;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.UIManager.LookAndFeelInfo;
@@ -266,6 +267,10 @@ public class GUIStyleSettings{
 		    		logger.error("Something of the previous look is left", e); // the new one is applied anyway
 		    	}
 				SwingUtilities.updateComponentTreeUI(window);
+				if (!window.isDisplayable() && window instanceof RootPaneContainer) {
+					// a closed window: the new look registered its keys again, and Swing would keep it in memory for good
+					((RootPaneContainer) window).getRootPane().removeNotify();
+				}
 			} catch (Exception e) {
 				logger.error("", e);
 			}

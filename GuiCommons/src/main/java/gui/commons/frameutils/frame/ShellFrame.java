@@ -142,6 +142,19 @@ public class ShellFrame extends ParentFrame {
 		});
 	}
 
+	/** Like closing it by hand, but the window stays: another one can still stop the exit */
+	@Override
+	protected boolean confirmExit() {
+		if (payloadPanel instanceof ShellReadWritePanel) {
+			ShellReadWritePanel panel = (ShellReadWritePanel) payloadPanel;
+			Boolean save = panel.askSaveIfUnsaved();
+			if (save == null || save && panel.fileUnsaved) {
+				return false; // cancelled, here or in the choice of the file
+			}
+		}
+		return super.confirmExit();
+	}
+
 	@Override
 	public DynaBoolean getCloseAction() {
 		return closeAction;

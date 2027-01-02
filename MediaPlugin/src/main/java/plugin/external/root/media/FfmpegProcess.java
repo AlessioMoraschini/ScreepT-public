@@ -134,12 +134,12 @@ final class FfmpegProcess implements Closeable {
 	}
 
 	private void drainErrors() {
-		byte[] buffer = new byte[1024];
-		try (InputStream in = process.getErrorStream()) {
+		char[] buffer = new char[1024];
+		try (InputStreamReader in = new InputStreamReader(process.getErrorStream(), StandardCharsets.UTF_8)) {
 			int read;
 			while ((read = in.read(buffer)) >= 0) {
 				synchronized (errors) {
-					errors.append(new String(buffer, 0, read, StandardCharsets.UTF_8));
+					errors.append(new String(buffer, 0, read));
 					if (errors.length() > KEPT_ERRORS) {
 						errors.delete(0, errors.length() - KEPT_ERRORS);
 					}

@@ -18,9 +18,12 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.awt.event.KeyEvent;
+import java.awt.event.WindowEvent;
 
+import javax.swing.AbstractButton;
 import javax.swing.JButton;
 import javax.swing.JLabel;
+import javax.swing.SwingUtilities;
 
 import org.junit.Test;
 
@@ -306,6 +309,13 @@ public class ArithmeticCalculatorsGuiTest extends CalculatorWindowTestBase {
 		type(c, "4");
 		click(c, "=");
 		assertEquals("20", text(field(c, "jLabelDisplay")));
+
+		click(c, "AC");
+		type(c, "7");
+		click(c, "mod");
+		type(c, "0");
+		click(c, "=");
+		assertEquals("no NaN shown", "", text(field(c, "jLabelDisplay")).trim());
 	}
 
 	@Test
@@ -368,5 +378,73 @@ public class ArithmeticCalculatorsGuiTest extends CalculatorWindowTestBase {
 		click(c, "nCr");
 		click(c, "x 10^");
 		assertTrue(text(field(c, "jTextDisplay")).endsWith("P C x 10 ^ "));
+	}
+
+	/** "AC" and "sqrt" became "..." with a big interface: the keys have a fixed size */
+	@Test
+	public void theTextsOfTheKeysFitAlsoWithBigFonts() throws Exception {
+		SimpleCalculator c = build(SimpleCalculator.class);
+		for (String text : new String[] { "AC", "sqrt", ".", "7" }) {
+			AbstractButton key = find(c.gui, text);
+			SwingUtilities.invokeAndWait(() -> key.setFont(key.getFont().deriveFont(key.getFont().getSize2D() * 2)));
+		}
+		SwingUtilities.invokeAndWait(() -> c.gui.dispatchEvent(new WindowEvent(c.gui, WindowEvent.WINDOW_OPENED)));
+		SwingUtilities.invokeAndWait(() -> { });
+		for (String text : new String[] { "AC", "sqrt", ".", "7" }) {
+			AbstractButton key = find(c.gui, text);
+			assertTrue(text, key.getPreferredSize().width <= key.getWidth());
+		}
+		assertEquals("a text that fits is left as it is", 38, find(c.gui, "7").getFont().getSize());
+	}
+
+	/** -5 + 3 was 8, and 5 + x 3 was 3 (27 when the answer before was 9), without a word */
+	@Test
+	public void aMinusAtTheStartIsASignAndTheOperatorCanBeChanged() throws Exception {
+		for (Class<?> type : new Class<?>[] { SimpleCalculator.class, BaseCalculator.class }) {
+			com.minhasKamal.ultimateCalculator.mainFrame.UltimateCalculatorFrame c = type == SimpleCalculator.class ? build(SimpleCalculator.class) : build(BaseCalculator.class);
+			click(c, "-");
+			assertEquals("-", entry(c));
+			type(c, "5");
+			click(c, "+");
+			type(c, "3");
+			click(c, "=");
+			assertEquals("-2", result(c));
+			click(c, "-"); // after an answer it is the operation
+			type(c, "4");
+			click(c, "=");
+			assertEquals("-6", result(c));
+			type(c, "5");
+			click(c, "+");
+			click(c, "x");
+			type(c, "3");
+			click(c, "=");
+			assertEquals("15", result(c));
+			click(c, "AC");
+			click(c, "-");
+			click(c, "+"); // a sign alone is not a number
+			type(c, "3");
+			click(c, "=");
+			assertEquals("3", result(c));
+			click(c, "AC");
+			click(c, "=");
+			String nothing = result(c);
+			click(c, "AC");
+			click(c, "-");
+			click(c, "=");
+			assertEquals("as without the sign", nothing, result(c));
+			click(c, "AC");
+			click(c, "-");
+			click(c, "<B");
+			assertEquals("", entry(c));
+			click(c, "-");
+			click(c, "MS");
+			click(c, "M");
+			click(c, "AC");
+			type(c, "2");
+			click(c, "+");
+			type(c, "3");
+			click(c, "=");
+			assertEquals("5", result(c));
+		}
 	}
 }

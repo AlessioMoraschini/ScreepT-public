@@ -123,16 +123,37 @@ public class StringWorkerLogicTest {
 
 	@Test
 	public void uppercaseEveryFirstLetterNoSpace() {
-		assertEquals("Hello Big World", StringWorker.uppercaseEveryFirstLetterNoSpace("hello   big world"));
+		assertEquals("  Hello   Big World\n\tFoo  ", StringWorker.uppercaseEveryFirstLetterNoSpace("  hello   big world\n\tfoo  "));
+		assertEquals("Hello   Big World", StringWorker.uppercaseEveryFirstLetterNoSpace("hello   big world"));
 		assertEquals("", StringWorker.uppercaseEveryFirstLetterNoSpace(""));
-		assertEquals("", StringWorker.uppercaseEveryFirstLetterNoSpace("   "));
+		assertEquals("   ", StringWorker.uppercaseEveryFirstLetterNoSpace("   "));
 		assertEquals("Élan Vital", StringWorker.uppercaseEveryFirstLetterNoSpace("élan vital"));
 	}
 
 	@Test
 	public void lowerCaseEveryFirstLetterNoSpace() {
-		assertEquals("hello bIG wORLD", StringWorker.lowerCaseEveryFirstLetterNoSpace("Hello  BIG   WORLD"));
+		assertEquals("hello  bIG   wORLD", StringWorker.lowerCaseEveryFirstLetterNoSpace("Hello  BIG   WORLD"));
 		assertEquals("", StringWorker.lowerCaseEveryFirstLetterNoSpace(""));
+	}
+
+	@Test(timeout = 5000)
+	public void aBigTextIsChangedQuickly() {
+		StringBuilder big = new StringBuilder();
+		for (int i = 0; i < 200000; i++) {
+			big.append("    word. other\n");
+		}
+		assertEquals(big.length() - 200000, StringWorker.removeLines(big.toString()).length());
+		assertTrue(StringWorker.upperAfterDots(big.toString(), '.').contains("word. Other"));
+		assertTrue(StringWorker.replaceSpacesWithTabs(big.toString().replace("\n", " "), 4).startsWith("\tword. other"));
+	}
+
+	@Test
+	public void base64KeepsEveryLanguageAndReadsMailAndWebVariants() {
+		String text = "  perch\u00e9 \u65e5\u672c \ud83d\ude00\n";
+		String base64 = various.common.light.utility.manipulation.EncodingUtils.textToBase64(text);
+		assertEquals(text, various.common.light.utility.manipulation.EncodingUtils.base64ToText(base64));
+		assertEquals(text, various.common.light.utility.manipulation.EncodingUtils.base64ToText(base64.replace("=", "").replace('+', '-').replaceAll("(.{5})", "$1\n")));
+		assertEquals("\u00e0", various.common.light.utility.manipulation.EncodingUtils.base64ToText("4A=="));
 	}
 
 	@Test
@@ -504,6 +525,24 @@ public class StringWorkerLogicTest {
 		assertEquals("a\rb\rc\rd", StringWorker.normalizeStringToEol(mixed, EOL.CR));
 		assertEquals("a\nb\nc\nd", StringWorker.normalizeStringToEol(mixed, EOL.LF));
 		assertEquals("a|b|c|d", StringWorker.normalizeStringToEol(mixed, "|"));
+	}
+
+	/** The line ends are changed by hand for speed: the same result as the regular expressions */
+	@Test
+	public void lineEndsOfRandomTextsAreAllChanged() {
+		java.util.Random random = new java.util.Random(7);
+		for (int n = 0; n < 5000; n++) {
+			StringBuilder text = new StringBuilder();
+			for (int i = random.nextInt(12); i > 0; i--) {
+				text.append("\r\n\n\rab".charAt(random.nextInt(6)));
+			}
+			String source = text.toString();
+			String lf = source.replaceAll("\\r\\n", "\n").replaceAll("\\r", "\n");
+			assertEquals(lf, StringWorker.normalizeStringToLF(source));
+			for (String eol : new String[] { "\n", "\r", "\r\n", "|", "" }) {
+				assertEquals(lf.replace("\n", eol), StringWorker.normalizeStringToEol(source, eol));
+			}
+		}
 	}
 
 	@Test

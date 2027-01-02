@@ -112,6 +112,25 @@ public class ParentFrame extends JFrame{
 		this.closeAction = closeAction == null ? ()->{return true;} : closeAction;
 	}
 
+	/** The application is about to close: false = stay. For a window that asks only when it is closed by hand, this is the place to ask */
+	protected boolean confirmExit() {
+		return getCloseAction().isTrue();
+	}
+
+	/** Before the application closes: the close action of every open window, which can ask about unsaved work (plugins too); false = stay */
+	public static boolean confirmOpenFrames() {
+		for (java.awt.Window window : java.awt.Window.getWindows()) {
+			try {
+				if (window instanceof ParentFrame && window.isShowing() && !((ParentFrame) window).confirmExit()) {
+					return false;
+				}
+			} catch (RuntimeException e) { // a window with a fault must not keep the application open
+				logger.error("Close action failed: " + window.getClass().getName(), e);
+			}
+		}
+		return true;
+	}
+
 	public void resizeToDefault(boolean minimum, boolean preferred, boolean maximum) {
 		if(minimum) {
 			setMinimumSize(getDefaultDimension());

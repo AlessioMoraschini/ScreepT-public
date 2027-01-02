@@ -28,6 +28,7 @@ import updater.module.plugins.PluginManager;
 import various.common.light.gui.dialogs.msg.JOptionHelper;
 import various.common.light.i18n.I18n;
 import various.common.light.om.exception.ProgressBarInterruptedException;
+import various.common.light.utility.hash.UnreadableFileException;
 import various.common.light.utility.log.SafeLogger;
 import various.common.light.utility.string.StringWorker;
 
@@ -156,6 +157,9 @@ final class PluginAction implements Runnable {
 			PluginManagerGUI.dialogHelper.info(message, I18n.t("msg.plugin_installed"));
 		} catch (updater.module.plugins.PluginVerificationException e) {
 			logger.warn(e.getMessage());
+			PluginManagerGUI.dialogHelper.error(e.getMessage(), I18n.t("msg.file_verification_failed"));
+		} catch (UnreadableFileException e) {
+			logger.error(e.getMessage(), e);
 			PluginManagerGUI.dialogHelper.error(e.getMessage(), I18n.t("msg.file_verification_failed"));
 		} catch (ProgressBarInterruptedException e) {
 			String message = I18n.t("msg.installation_interrupted");

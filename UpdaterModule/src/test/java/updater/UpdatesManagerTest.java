@@ -133,10 +133,55 @@ public class UpdatesManagerTest {
 				+ UpdatesManager.WEB_UPDATER_JAR_PROP + "=" + base() + "/Updates/updater.jar\n"
 				+ UpdatesManager.WEB_UPDATES_PACK_PROP + "=" + base() + "/Updates/updates.zip\n"
 				+ "updater.jar=" + sha512(files.get("/Updates/updater.jar")) + "\n"
-				+ "updates.zip=" + sha512(files.get("/Updates/updates.zip")) + "\n";
+				+ "updates.zip=" + sha512(files.get("/Updates/updates.zip")) + "\n"
+				+ "License_ScreepT.html=" + sha512("license".getBytes(StandardCharsets.UTF_8)) + "\n";
 		byte[] bytes = manifest.getBytes(StandardCharsets.UTF_8);
 		files.put("/Updates/manifest.properties", bytes);
 		files.put("/Updates/manifest.properties.sig", keys.sign(bytes));
+	}
+
+	/** The same check as for the updater and the zip of the updates */
+	@Test(timeout = 60000)
+	public void aFileThatCannotBeReadIsNeitherAcceptedNorCalledTampered() throws Exception {
+		publish("0.9.91");
+		UpdatesManager m = manager("0.9.90");
+		assertEquals("0.9.91", m.lookForUpdates(true));
+		File license = tmp.newFile("license.html");
+		Files.write(license.toPath(), "license".getBytes(StandardCharsets.UTF_8));
+		m.requireSignedLicense(license);
+
+		if (System.getProperty("os.name").startsWith("Windows")) {
+			java.io.RandomAccessFile held = new java.io.RandomAccessFile(license, "rw");
+			held.getChannel().lock();
+			assertNotReadable(m, license);
+			new Thread(() -> {
+				try {
+					Thread.sleep(1000);
+					held.close();
+				} catch (Exception e) {
+					throw new IllegalStateException(e);
+				}
+			}).start();
+			m.requireSignedLicense(license);
+		}
+
+		Files.write(license.toPath(), "another license".getBytes(StandardCharsets.UTF_8));
+		try {
+			m.requireSignedLicense(license);
+			fail("not the signed one");
+		} catch (updater.signing.UpdateSignatureException e) {
+			assertFalse(license.exists());
+		}
+		assertNotReadable(m, license);
+	}
+
+	private static void assertNotReadable(UpdatesManager m, File file) throws Exception {
+		try {
+			m.requireSignedLicense(file);
+			fail("accepted, though it cannot be read");
+		} catch (various.common.light.utility.hash.UnreadableFileException e) {
+			assertTrue(e.getMessage(), e.getMessage().contains(file.getName()));
+		}
 	}
 
 	private static String sha512(byte[] bytes) throws Exception {

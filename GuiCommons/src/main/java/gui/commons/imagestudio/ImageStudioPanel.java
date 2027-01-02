@@ -18,6 +18,7 @@
  */
 package gui.commons.imagestudio;
 
+import gui.commons.guistyle.scale.UiScaleManager;
 import gui.commons.help.GuideHelp;
 import gui.commons.help.GuideAnchors;
 import various.common.light.i18n.I18n;
@@ -208,7 +209,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		picture.add(canvas, "grow, wmin 0, hmin 0");
 		picture.setMinimumSize(new java.awt.Dimension(420, 0)); // the tool bar stays whole
 		JPanel side = buildSidebar();
-		java.awt.Font font = javax.swing.UIManager.getFont("Label.font");
+		java.awt.Font font = UiScaleManager.derived(javax.swing.UIManager.getFont("Label.font"));
 		int sideWidth = readOnly ? 270 : Math.max(340, font == null ? 0 : font.getSize() * 24);
 		add(new SidebarSplit(picture, side, sideWidth), "cell 0 0, grow, wmin 0, hmin 0");
 
@@ -369,7 +370,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 				ImageViewerFrame.loadIntoLastExistingInstance(file);
 				// the tab stays open: the studio window opens in front of it, no question asked
 			});
-			side.add(edit, "growx, h 32!");
+			side.add(edit, "growx, hmin 32");
 		} else {
 			side.add(settingsPanel, "grow");
 			side.add(buildActions(), "growx");
@@ -393,10 +394,10 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 				exportAs();
 			}
 		});
-		JPanel exportRow = new JPanel(new MigLayout("insets 0, gapx 4", "[grow,fill][]", "[32!]"));
+		JPanel exportRow = new JPanel(new MigLayout("insets 0, gapx 4", "[grow,fill][]", "[32::,fill]"));
 		exportRow.setOpaque(false);
-		exportRow.add(export);
-		exportRow.add(exportKind, "growy");
+		exportRow.add(export, "hmin pref");
+		exportRow.add(exportKind, "hmin pref");
 		actions.add(exportRow, "span 2, growx, wrap");
 		btnApply = ToolStyle.button(I18n.t("gui.apply"), null, "Bake the adjustments, filters, rotation and resize in the image (with undo)");
 		btnApply.addActionListener(e -> applyEdits());
@@ -661,8 +662,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 					psdInfo = PsdReader.read(source);
 					return psdInfo.image;
 				}
-				BufferedImage image = ImageIO.read(source);
-				return image == null ? null : ImageEdit.upright(image, MetadataStripper.orientation(source));
+				return ImageEdit.read(source);
 			}
 
 			@Override
@@ -1117,6 +1117,9 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		try {
 			Transferable data = java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().getContents(null);
 			if (data != null && data.isDataFlavorSupported(DataFlavor.imageFlavor)) {
+				if (!confirmClose(this)) { // it takes the place of the open picture, without undo
+					return;
+				}
 				java.awt.Image image = (java.awt.Image) data.getTransferData(DataFlavor.imageFlavor);
 				BufferedImage buffered = new BufferedImage(image.getWidth(null), image.getHeight(null), BufferedImage.TYPE_INT_ARGB);
 				Graphics2D g = buffered.createGraphics();
@@ -1142,7 +1145,14 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 	/** Writes the shown result to a file chosen by the user, in the format of the export settings */
 	/** Returns true only if the image was written */
 	public boolean exportAs() {
-		BufferedImage result = currentResult();
+		BufferedImage result;
+		try {
+			result = currentResult();
+		} catch (OutOfMemoryError e) {
+			logger.error("Cannot export the image", e);
+			lblStatus.setText("Cannot export the image: " + e.getMessage());
+			return false;
+		}
 		if (result == null) {
 			return false;
 		}
@@ -1171,7 +1181,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 			exported = new Step(base, settings);
 			lblStatus.setText("Exported: " + target.getAbsolutePath() + " (" + ConversionUtils.coolFileSize(target) + ")");
 			return true;
-		} catch (IOException e) {
+		} catch (IOException | OutOfMemoryError e) {
 			logger.error("Cannot export the image", e);
 			lblStatus.setText("Cannot export the image: " + e.getMessage());
 			return false;
@@ -1442,9 +1452,9 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 		try {
 			ImageSettings out = settings.copy();
 			out.format = fileExtension(file);
-			ImageEdit.write(currentResult(), file, out);
-			// the file now holds the edits: they become the new original
 			BufferedImage saved = currentResult();
+			ImageEdit.write(saved, file, out);
+			// the file now holds the edits: they become the new original
 			settings.resetEdits();
 			settingsPanel.syncFromSettings();
 			original = saved;
@@ -1452,7 +1462,7 @@ public class ImageStudioPanel extends JPanel implements TabContent {
 			resetHistory();
 			lblStatus.setText("Saved: " + file.getAbsolutePath());
 			return true;
-		} catch (IOException e) {
+		} catch (IOException | OutOfMemoryError e) {
 			logger.error("Cannot save the image", e);
 			lblStatus.setText("Cannot save the image: " + e.getMessage());
 			return false;

@@ -178,44 +178,25 @@ public class ConversionUtils {
 	 * parse font from a representing string
 	 */
 	public static Font getFontFromString(String stringFont) {
-		String[] font = stringFont.split("-");
-		String type;
-		int style;
-		int size;
-		try {
-			if (font.length != 3) {
-				return Fonts.of("Segoe UI", Font.PLAIN, 18);
-			}
-			type = font[0];
-			style = Integer.parseInt(font[1]);
-			size = Integer.parseInt(font[2]);
-		} catch (Exception e) {
-			return Fonts.of("Segoe UI", Font.PLAIN, 18);
-		}
-
-		return Fonts.of(type, style, size);
+		return getFontFromString(stringFont, Fonts.of("Segoe UI", Font.PLAIN, 18));
 	}
 
 	/**
 	 * parse font from a representing string
 	 */
 	public static Font getFontFromString(String stringFont, Font defaultFont) {
-		String[] font = stringFont.split("-");
-		String type;
-		int style;
-		int size;
-		try {
-			if (font.length != 3) {
-				return defaultFont;
-			}
-			type = font[0];
-			style = Integer.parseInt(font[1]);
-			size = Integer.parseInt(font[2]);
-		} catch (Exception e) {
+		// style and size are the last two: a name can hold the separator ("Menlo-Regular", usual on macOS)
+		int beforeSize = stringFont.lastIndexOf('-');
+		int beforeStyle = stringFont.lastIndexOf('-', beforeSize - 1);
+		if (beforeStyle <= 0) {
 			return defaultFont;
 		}
-
-		return Fonts.of(type, style, size);
+		try {
+			return Fonts.of(stringFont.substring(0, beforeStyle), Integer.parseInt(stringFont.substring(beforeStyle + 1, beforeSize)),
+					Integer.parseInt(stringFont.substring(beforeSize + 1)));
+		} catch (NumberFormatException e) {
+			return defaultFont;
+		}
 	}
 
 	/**
